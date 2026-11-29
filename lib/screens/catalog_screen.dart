@@ -27,11 +27,15 @@ class CatalogScreen extends StatefulWidget {
     required this.onCategorySelected,
     required this.onSearchSubmitted,
     required this.onCartTapped,
+    this.onAllCategories,
   });
 
   final ValueChanged<String> onCategorySelected;
   final VoidCallback onSearchSubmitted;
   final VoidCallback onCartTapped;
+
+  /// «Все категории» tile → Catalog tab grid. Falls back to all products.
+  final VoidCallback? onAllCategories;
 
   @override
   State<CatalogScreen> createState() => _CatalogScreenState();
@@ -152,7 +156,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         HomeCategoryRow(
                           categories: provider.homeCategoryObjects,
                           onSelected: widget.onCategorySelected,
-                          onSeeAll: () => widget.onCategorySelected('All'),
+                          onSeeAll: widget.onAllCategories ??
+                              () => widget.onCategorySelected('All'),
                         ),
                         const SizedBox(height: 14),
                         HomeInfoTiles(

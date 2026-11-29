@@ -22,7 +22,8 @@ It defines:
 
 - Run `flutter analyze` before declaring any code task complete.
 - Run `flutter test` before pushing.
-- Search: Home has a pill search field (client's YO market design, 2026-11); submitting it opens the Catalog tab with the query.
+- Search: Home has a pill search field (client's YO market design, 2026-11); submitting it opens results inside the Catalog tab.
+- Catalog tab has its own Navigator: `CategoriesScreen` (grid) → `CategoryProductsScreen` / `ProductCatalogScreen` (all products, search). Pushes inside it keep the bottom bar; re-tapping the tab returns to the grid.
 - Brand: YO market — orange→red gradient for primary actions (`AppGradients.brand`), warm peach background (`AppGradients.homeBackground`), logo `YoMarketLogo`. New/restyled screens use the `brand*` / `peach*` / `ink` tokens; older screens still use purple until they are restyled.
 - Bottom tabs (fixed order): Главная · Каталог · Избранное · Корзина · Профиль (`YoBottomNav`).
 - New shared UI components go in `lib/widgets/`, not inline in screens.

@@ -30,6 +30,8 @@
 | GET | `/profile/referral-stats` | Bearer | InviteScreen | ready |
 | POST | `/profile/activate-referral` | Bearer | InviteCodeScreen, Cart | ready |
 | GET | `/banners` | нет | Home (hero, «Специальные предложения») | partial (нет `placement`, `image_kind`, `illustration_url` — ожидает бэкенд) |
+| GET | `/products` — sort/фильтры каталога | нет | CategoryProductsScreen, Home («Хиты продаж», «Новинки») | partial (только `sort=popular`; фильтров нет) |
+| GET | `/products/facets` | нет | CategoryProductsScreen (фильтр) | ожидает бэкенд |
 | GET | `/loyalty/rules` | нет | YoCoin, Wallet, Profile, Home | partial (старая форма уровней; нужна месячная модель) |
 | GET | `/wallet` | Bearer | WalletScreen, Profile, Checkout | awaiting-backend |
 | GET | `/wallet/history` | Bearer | WalletScreen | awaiting-backend |
@@ -527,6 +529,43 @@ CTA рисуется только если действие ведёт в сущ
 ### Найдено при проверке: остатки в публичном каталоге
 
 `GET /products` (публичный, без филиала) возвращает `stock_qty: 0` у всех 50 популярных товаров (2026-11-27). Приложение поэтому показывает кнопку «В корзину» неактивной на всех карточках Home и каталога. Нужно решение бэкенда: остатки по филиалу/городу пользователя или отдельный признак наличия.
+
+---
+
+### Каталог: сортировка, фильтры, фасеты
+
+**Статус:** ожидает бэкенд (проверено по `apps/catalog/views.py`, 2026-11-29).  
+**Используется в:** `CategoriesScreen`, `CategoryProductsScreen`, Home («Хиты продаж», «Новинки»).
+
+Сейчас `GET /products` фильтрует только `category` и `search`, сортирует только `sort=popular`, всё остальное — по имени. Поэтому **«Хиты продаж» (`sort=sales`) и «Новинки» (`sort=new`) на Home сейчас фактически отсортированы по алфавиту.**
+
+До готовности API приложение грузит товары категории (`/products?category=…&sort=popular&limit=500`) и сортирует/фильтрует на клиенте (`lib/models/catalog_query.dart`). После — те же параметры уйдут в запрос.
+
+Необязательные параметры `GET /products` (AND, совместимо со старыми клиентами):
+
+| Параметр | Значения |
+|---|---|
+| `sort` | `popular`, `name` (дефолт), `price_asc`, `price_desc` (по эффективной цене: `promo_price` или `price`, с учётом `branch_code`), `new` (сначала `is_new`, затем новее), `sales` (продажи за 90 дней, иначе `popularity_score`) |
+| `subcategory` | Линейка, можно несколько: `subcategory=COMFORT&subcategory=PREMIUM` |
+| `size` | `S`, `M`, `L`, `XL`…, можно несколько |
+| `in_stock` | `true` → только `stock_qty > 0` |
+| `price_min`, `price_max` | По эффективной цене |
+
+Заголовок ответа `X-Total-Count` — число товаров под фильтром до `limit/offset` (+ `Access-Control-Expose-Headers: X-Total-Count`).
+
+`GET /products/facets?category=…[&subcategory=…][&size=…][&in_stock=true]` — новый, публичный:
+
+```json
+{"total": 8,
+ "subcategories": [{"name": "COMFORT", "count": 2}, {"name": "PREMIUM", "count": 4}],
+ "sizes": [{"value": "S", "count": 2}, {"value": "M", "count": 3}],
+ "price_min": 2340, "price_max": 8008, "in_stock_count": 0}
+```
+Фасет не учитывает собственный фильтр (для `subcategories` не применяется `subcategory`, для `sizes` — `size`), чтобы кнопка «Показать N товаров» была точной.
+
+`GET /categories/public` — добавить `product_count` в категорию и в каждую подкатегорию (активные товары с `price > 0`).
+
+**Данные, не код:** у 7 из 13 категорий нет фото (Сумки в роддом, Женская гигиена, Таблетки и соль для ПММ, Порошки, FemCare, Другие, ФАРМАЛАКТ) — загрузить в Dashboard; `stock_qty = 0` у 291 из 296 товаров — синхронизация остатков SalesDoctor.
 
 ---
 
