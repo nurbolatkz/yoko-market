@@ -76,123 +76,155 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
     final provider = context.watch<MarketProvider>();
     final products = provider.filteredProducts;
 
-    return Scaffold(
-      backgroundColor: AppColors.homeBackground,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Title ────────────────────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-              child: Text(
-                'Каталог',
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-            ),
-            // ── Search ───────────────────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: TextField(
-                key: const Key('catalog-search'),
-                controller: _searchController,
-                onChanged: (value) {
-                  provider.setSearchQuery(value);
-                  _searchDebounce?.cancel();
-                  _searchDebounce = Timer(
-                    const Duration(milliseconds: 350),
-                    () {
-                      _scrollToTop();
-                      provider.loadProducts();
-                    },
-                  );
-                },
-                decoration: InputDecoration(
-                  hintText: 'Поиск товаров...',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: provider.searchQuery.isEmpty
-                      ? IconButton(
-                          tooltip: 'Фильтры',
-                          icon: const Icon(Icons.tune_rounded),
-                          onPressed: () =>
-                              _showFilterSheet(context, provider),
-                        )
-                      : IconButton(
-                          tooltip: 'Очистить поиск',
-                          onPressed: () {
-                            _searchController.clear();
-                            provider.setSearchQuery('');
-                            _scrollToTop();
-                            provider.loadProducts();
-                          },
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                ),
-              ),
-            ),
-            // ── Category chips ───────────────────────────────────────
-            SizedBox(
-              height: 54,
-              child: ListView.separated(
-                key: const Key('catalog-categories'),
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 10),
-                itemCount: provider.categories.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final category = provider.categories[index];
-                  final selected =
-                      provider.selectedCategory == category;
-                  return ChoiceChip(
-                    label: Text(category == 'All' ? 'Все' : category),
-                    selected: selected,
-                    onSelected: (_) {
-                      provider.setSelectedCategory(category);
-                      _scrollToTop();
-                      provider.loadProducts();
-                    },
-                    selectedColor: AppColors.purple,
-                    backgroundColor: AppColors.surface,
-                    side: BorderSide(
-                      color: selected
-                          ? AppColors.purple
-                          : AppColors.border,
-                    ),
-                    labelStyle: TextStyle(
-                      color: selected ? Colors.white : AppColors.navy,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                    showCheckmark: false,
-                    visualDensity: VisualDensity.compact,
-                  );
-                },
-              ),
-            ),
-            // ── Product count ────────────────────────────────────────
-            if (!provider.hasMore &&
-                products.isNotEmpty &&
-                !provider.catalogLoading)
+    // Opened from the Catalog grid / Home («Все товары», search results).
+    final pushed = Navigator.of(context).canPop();
+    return PopScope(
+      // Leaving resets the shared catalogue state, so Home's «Популярные
+      // товары» (same MarketProvider list) shows the full catalogue again.
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop || !pushed) return;
+        provider
+          ..setSearchQuery('')
+          ..setSelectedCategory('All')
+          ..loadProducts();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.homeBackground,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ── Title ────────────────────────────────────────────────
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
-                child: Text(
-                  '${products.length} ${_productWord(products.length)}',
-                  key: const Key('catalog-product-count'),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.navyMuted,
-                        fontWeight: FontWeight.w500,
-                      ),
+                padding: EdgeInsets.fromLTRB(
+                  pushed ? 4 : 16,
+                  pushed ? 4 : 14,
+                  16,
+                  0,
                 ),
-              )
-            else
-              const SizedBox(height: 10),
-            // ── Content area ─────────────────────────────────────────
-            Expanded(
-              child: _buildContent(context, provider, products),
-            ),
-          ],
+                child: Row(
+                  children: [
+                    if (pushed)
+                      IconButton(
+                        tooltip: 'Назад',
+                        icon: const Icon(Icons.arrow_back_ios_new_rounded),
+                        color: AppColors.ink,
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
+                    Expanded(
+                      child: Text(
+                        pushed
+                            ? (provider.searchQuery.isNotEmpty
+                                  ? 'Поиск'
+                                  : 'Все товары')
+                            : 'Каталог',
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // ── Search ───────────────────────────────────────────────
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: TextField(
+                  key: const Key('catalog-search'),
+                  controller: _searchController,
+                  onChanged: (value) {
+                    provider.setSearchQuery(value);
+                    _searchDebounce?.cancel();
+                    _searchDebounce = Timer(
+                      const Duration(milliseconds: 350),
+                      () {
+                        _scrollToTop();
+                        provider.loadProducts();
+                      },
+                    );
+                  },
+                  decoration: InputDecoration(
+                    hintText: 'Поиск товаров...',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: provider.searchQuery.isEmpty
+                        ? IconButton(
+                            tooltip: 'Фильтры',
+                            icon: const Icon(Icons.tune_rounded),
+                            onPressed: () =>
+                                _showFilterSheet(context, provider),
+                          )
+                        : IconButton(
+                            tooltip: 'Очистить поиск',
+                            onPressed: () {
+                              _searchController.clear();
+                              provider.setSearchQuery('');
+                              _scrollToTop();
+                              provider.loadProducts();
+                            },
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                  ),
+                ),
+              ),
+              // ── Category chips ───────────────────────────────────────
+              SizedBox(
+                height: 54,
+                child: ListView.separated(
+                  key: const Key('catalog-categories'),
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  itemCount: provider.categories.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final category = provider.categories[index];
+                    final selected = provider.selectedCategory == category;
+                    return ChoiceChip(
+                      label: Text(category == 'All' ? 'Все' : category),
+                      selected: selected,
+                      onSelected: (_) {
+                        provider.setSelectedCategory(category);
+                        _scrollToTop();
+                        provider.loadProducts();
+                      },
+                      selectedColor: AppColors.purple,
+                      backgroundColor: AppColors.surface,
+                      side: BorderSide(
+                        color: selected ? AppColors.purple : AppColors.border,
+                      ),
+                      labelStyle: TextStyle(
+                        color: selected ? Colors.white : AppColors.navy,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
+                    );
+                  },
+                ),
+              ),
+              // ── Product count ────────────────────────────────────────
+              if (!provider.hasMore &&
+                  products.isNotEmpty &&
+                  !provider.catalogLoading)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+                  child: Text(
+                    '${products.length} ${_productWord(products.length)}',
+                    key: const Key('catalog-product-count'),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.navyMuted,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                )
+              else
+                const SizedBox(height: 10),
+              // ── Content area ─────────────────────────────────────────
+              Expanded(child: _buildContent(context, provider, products)),
+            ],
+          ),
         ),
       ),
     );
@@ -239,64 +271,51 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               SliverPadding(
-                padding:
-                    const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                 sliver: SliverGrid(
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
                     childAspectRatio: 0.60,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
                   ),
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final p = products[index];
-                      final cartQty =
-                          provider.cartQuantityFor(p.id);
-                      final canAdd = p.inStock &&
-                          cartQty < p.stockQuantity;
-                      final wishlist =
-                          context.watch<WishlistProvider>();
-                      return AppProductCard(
-                        product: p,
-                        cartQty: cartQty,
-                        isFavorite: wishlist.isFavorite(p.id),
-                        imageKeyPrefix: 'catalog',
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                ProductDetailScreen(product: p),
-                          ),
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    final p = products[index];
+                    final cartQty = provider.cartQuantityFor(p.id);
+                    final canAdd = p.inStock && cartQty < p.stockQuantity;
+                    final wishlist = context.watch<WishlistProvider>();
+                    return AppProductCard(
+                      product: p,
+                      cartQty: cartQty,
+                      isFavorite: wishlist.isFavorite(p.id),
+                      imageKeyPrefix: 'catalog',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ProductDetailScreen(product: p),
                         ),
-                        onFavorite: () async {
-                          final token = await context
-                              .read<AuthProvider>()
-                              .getAccessToken();
-                          if (!context.mounted) return;
-                          context
-                              .read<WishlistProvider>()
-                              .toggle(p, accessToken: token);
-                        },
-                        onAdd: canAdd
-                            ? () => provider.addToCart(p)
-                            : null,
-                        onDecrement: () {
-                          if (cartQty > 1) {
-                            provider.updateQuantity(
-                                p.id, cartQty - 1);
-                          } else {
-                            provider.removeFromCart(p.id);
-                          }
-                        },
-                        onIncrement: canAdd
-                            ? () => provider.addToCart(p)
-                            : null,
-                      );
-                    },
-                    childCount: products.length,
-                  ),
+                      ),
+                      onFavorite: () async {
+                        final token = await context
+                            .read<AuthProvider>()
+                            .getAccessToken();
+                        if (!context.mounted) return;
+                        context.read<WishlistProvider>().toggle(
+                          p,
+                          accessToken: token,
+                        );
+                      },
+                      onAdd: canAdd ? () => provider.addToCart(p) : null,
+                      onDecrement: () {
+                        if (cartQty > 1) {
+                          provider.updateQuantity(p.id, cartQty - 1);
+                        } else {
+                          provider.removeFromCart(p.id);
+                        }
+                      },
+                      onIncrement: canAdd ? () => provider.addToCart(p) : null,
+                    );
+                  }, childCount: products.length),
                 ),
               ),
               if (provider.isLoadingMore)
@@ -308,9 +327,7 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
                     ),
                   ),
                 ),
-              const SliverToBoxAdapter(
-                child: SizedBox(height: 80),
-              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 80)),
             ],
           ),
         ),
@@ -351,8 +368,7 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
               style: Theme.of(ctx).textTheme.titleMedium,
             ),
             const SizedBox(height: 12),
-            const Text(
-                'Сортировка по популярности применяется по умолчанию.'),
+            const Text('Сортировка по популярности применяется по умолчанию.'),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => Navigator.pop(ctx),
@@ -429,9 +445,7 @@ class _EmptyCatalog extends StatelessWidget {
         body: 'Попробуйте другое название или сбросьте фильтры.',
         actionLabel: 'Сбросить фильтры',
         onAction: onReset,
-        bottom: popular.isEmpty
-            ? null
-            : _SearchSuggestions(products: popular),
+        bottom: popular.isEmpty ? null : _SearchSuggestions(products: popular),
       ),
     );
   }
@@ -473,8 +487,7 @@ class _SearchSuggestions extends StatelessWidget {
           itemBuilder: (context, i) {
             final p = products[i];
             final cartQty = market.cartQuantityFor(p.id);
-            final canAdd =
-                p.inStock && cartQty < p.stockQuantity;
+            final canAdd = p.inStock && cartQty < p.stockQuantity;
             return AppProductCard(
               product: p,
               cartQty: cartQty,
@@ -489,9 +502,7 @@ class _SearchSuggestions extends StatelessWidget {
               onFavorite: () async {
                 final token = await auth.getAccessToken();
                 if (!context.mounted) return;
-                context
-                    .read<WishlistProvider>()
-                    .toggle(p, accessToken: token);
+                context.read<WishlistProvider>().toggle(p, accessToken: token);
               },
               onAdd: canAdd ? () => market.addToCart(p) : null,
               onDecrement: () {

@@ -10,7 +10,7 @@ import 'package:yokomarket/preview/preview_fixtures.dart';
 import 'package:yokomarket/providers/market_provider.dart';
 import 'package:yokomarket/screens/cart_screen.dart';
 import 'package:yokomarket/screens/favorites_screen.dart';
-import 'package:yokomarket/screens/product_catalog_screen.dart';
+import 'package:yokomarket/screens/categories_screen.dart';
 import 'package:yokomarket/screens/profile_screen.dart';
 import 'package:yokomarket/widgets/home/home_hero_banner.dart';
 import 'package:yokomarket/widgets/home/home_info_tiles.dart';
@@ -206,7 +206,7 @@ void main() {
     testWidgets('each tab opens its screen in the new order', (tester) async {
       await pumpApp(tester, const Size(390, 844), 1);
       final expected = <String, Finder>{
-        'Каталог': find.byType(ProductCatalogScreen),
+        'Каталог': find.byType(CategoriesScreen),
         'Избранное': find.byType(FavoritesScreen),
         'Корзина': find.byType(CartScreen),
         'Профиль': find.byType(ProfileScreen),

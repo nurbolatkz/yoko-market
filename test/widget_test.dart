@@ -63,6 +63,9 @@ void main() {
 
     await tester.tap(find.byKey(const Key('nav-Каталог')));
     await tester.pumpAndSettle();
+    // Catalog tab opens on the category grid; «Все товары» lists products.
+    await tester.tap(find.byKey(const Key('catalog-all-products')));
+    await tester.pumpAndSettle();
 
     final catalogImage = tester.widget<ProductImage>(
       find.byKey(const Key('catalog-product-image-p1')),
@@ -121,6 +124,8 @@ void main() {
     await _pumpTestApp(tester);
     await tester.tap(find.byKey(const Key('nav-Каталог')));
     await tester.pump();
+    await tester.tap(find.byKey(const Key('catalog-all-products')));
+    await tester.pumpAndSettle();
 
     expect(find.text('8 товаров'), findsOneWidget);
     expect(find.text('Фото скоро'), findsWidgets);

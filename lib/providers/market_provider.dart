@@ -210,6 +210,16 @@ class MarketProvider with ChangeNotifier {
   Future<({Product product, List<ProductVariant> variants})> getProductById(String id) =>
       _catalogDataSource.getProductById(id);
 
+  /// All active products of one category for the category screen, in the
+  /// backend's popularity order. Sorting/filtering happens on the client
+  /// (see CatalogQuery) until the API supports it. Throws on network error.
+  Future<List<Product>> fetchCategoryProducts(String category) =>
+      _catalogDataSource.getProducts(
+        category: category,
+        limit: 500,
+        sort: 'popular',
+      );
+
   /// Product for a banner CTA (`action_type: product`); null if unavailable.
   Future<Product?> fetchProductById(String id) async {
     try {

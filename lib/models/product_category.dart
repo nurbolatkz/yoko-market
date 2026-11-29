@@ -7,6 +7,7 @@ class ProductCategory {
     this.slug,
     this.imageUrl,
     this.setHome = false,
+    this.subcategories = const [],
   });
 
   final String id;
@@ -15,6 +16,9 @@ class ProductCategory {
   final String? imageUrl;
   final bool setHome;
 
+  /// Product lines of this category (`subcategories[].name`), API order.
+  final List<String> subcategories;
+
   factory ProductCategory.fromJson(Map<String, dynamic> json) {
     return ProductCategory(
       id: '${json['id']}',
@@ -22,6 +26,11 @@ class ProductCategory {
       slug: json['slug'] as String?,
       imageUrl: _resolveImageUrl(json['image']),
       setHome: json['set_home'] as bool? ?? false,
+      subcategories: (json['subcategories'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map((s) => (s['name'] as String? ?? '').trim())
+          .where((n) => n.isNotEmpty)
+          .toList(),
     );
   }
 }

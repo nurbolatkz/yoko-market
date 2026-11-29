@@ -16,6 +16,15 @@ class Product {
   final double rating;
   final int reviewCount;
 
+  /// Product line inside its category (API `subcategory`, e.g. «PREMIUM»).
+  final String subcategory;
+
+  /// Size code from the API (`size`: S, M, L, XL…); empty when not sized.
+  final String size;
+
+  /// API `is_new` flag — used by the «Новинки» sort.
+  final bool isNew;
+
   Product({
     required this.id,
     required this.title,
@@ -31,6 +40,9 @@ class Product {
     this.stockQuantity = 1,
     this.rating = 4.5,
     this.reviewCount = 0,
+    this.subcategory = '',
+    this.size = '',
+    this.isNew = false,
   })  : imageUrls = imageUrls ?? (imageUrl.isNotEmpty ? [imageUrl] : const []),
         specs = specs ?? const {};
 
@@ -95,6 +107,11 @@ class Product {
       stockQuantity: stockQuantity,
       rating: _asDouble(json['rating']),
       reviewCount: _asInt(json['review_count']),
+      subcategory: (json['subcategory'] as String? ?? '').trim(),
+      size: json['size'] != null && json['size'] != 'ONE'
+          ? '${json['size']}'.trim()
+          : '',
+      isNew: json['is_new'] == true,
     );
   }
 }

@@ -7,6 +7,8 @@ import '../providers/wishlist_provider.dart';
 import 'catalog_screen.dart';
 import 'cart_screen.dart';
 import 'favorites_screen.dart';
+import 'categories_screen.dart';
+import 'category_products_screen.dart';
 import 'product_catalog_screen.dart';
 import 'profile_screen.dart';
 import '../widgets/yo_bottom_nav.dart';
@@ -19,7 +21,45 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
+  static const _catalogTab = 1;
   int _currentIndex = 0;
+
+  /// The Catalog tab has its own Navigator, so a category or search opened
+  /// in it keeps the bottom bar visible and supports swipe/back to the grid.
+  final _catalogNav = GlobalKey<NavigatorState>();
+
+  /// Switch to the Catalog tab at its root, then optionally push [page].
+  void _openInCatalog([Widget? page]) {
+    setState(() => _currentIndex = _catalogTab);
+    final nav = _catalogNav.currentState;
+    if (nav == null) return;
+    nav.popUntil((r) => r.isFirst);
+    if (page != null) nav.push(MaterialPageRoute(builder: (_) => page));
+  }
+
+  /// Home category tile / section «Все»: a category opens its own screen;
+  /// 'All' opens every product.
+  void _openCategoryByName(MarketProvider market, String name) {
+    if (name == 'All') {
+      market
+        ..setSelectedCategory('All')
+        ..setSearchQuery('')
+        ..loadProducts();
+      _openInCatalog(const ProductCatalogScreen());
+      return;
+    }
+    final category = market.categoryObjects
+        .where((c) => c.name == name)
+        .firstOrNull;
+    if (category != null) {
+      _openInCatalog(CategoryProductsScreen(category: category));
+    } else {
+      market
+        ..setSelectedCategory(name)
+        ..loadProducts();
+      _openInCatalog(const ProductCatalogScreen());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,25 +68,30 @@ class _MainScreenState extends State<MainScreen> {
     final favCount = context.watch<WishlistProvider>().count;
     // Tab order from the client's YO market design:
     // Главная · Каталог · Избранное · Корзина · Профиль.
-    const catalogTab = 1;
     const cartTab = 3;
     final screens = [
       CatalogScreen(
-        onCategorySelected: (category) {
-          marketProvider.setSelectedCategory(category);
-          marketProvider.loadProducts();
-          setState(() => _currentIndex = catalogTab);
-        },
-        onSearchSubmitted: () => setState(() => _currentIndex = catalogTab),
+        onCategorySelected: (category) =>
+            _openCategoryByName(marketProvider, category),
+        onAllCategories: () => _openInCatalog(),
+        // Home already put the query into MarketProvider.
+        onSearchSubmitted: () => _openInCatalog(const ProductCatalogScreen()),
         onCartTapped: () => setState(() => _currentIndex = cartTab),
       ),
-      const ProductCatalogScreen(),
-      FavoritesScreen(
-        onGoToCatalog: () => setState(() => _currentIndex = catalogTab),
+      NavigatorPopHandler(
+        // System back pops inside the Catalog tab only while it is visible.
+        enabled: _currentIndex == _catalogTab,
+        onPopWithResult: (_) => _catalogNav.currentState?.maybePop(),
+        child: Navigator(
+          key: _catalogNav,
+          onGenerateRoute: (settings) => MaterialPageRoute(
+            settings: settings,
+            builder: (_) => const CategoriesScreen(),
+          ),
+        ),
       ),
-      CartScreen(
-        onGoToCatalog: () => setState(() => _currentIndex = catalogTab),
-      ),
+      FavoritesScreen(onGoToCatalog: () => _openInCatalog()),
+      CartScreen(onGoToCatalog: () => _openInCatalog()),
       const ProfileScreen(),
     ];
 
@@ -57,7 +102,13 @@ class _MainScreenState extends State<MainScreen> {
       body: IndexedStack(index: _currentIndex, children: screens),
       bottomNavigationBar: YoBottomNav(
         currentIndex: _currentIndex,
-        onSelected: (index) => setState(() => _currentIndex = index),
+        onSelected: (index) {
+          // Tapping the active Catalog tab returns to the category grid.
+          if (index == _catalogTab && _currentIndex == _catalogTab) {
+            _catalogNav.currentState?.popUntil((r) => r.isFirst);
+          }
+          setState(() => _currentIndex = index);
+        },
         items: [
           const YoNavItem(
             icon: Icons.home_outlined,
