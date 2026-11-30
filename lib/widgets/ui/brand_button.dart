@@ -4,18 +4,26 @@ import '../../theme/app_theme.dart';
 
 /// Primary action in the YO market style: brand gradient, white label.
 /// Disabled = flat border colour with muted label (onPressed == null).
+/// [loading] keeps the gradient, shows a spinner and ignores taps.
 class BrandButton extends StatelessWidget {
-  const BrandButton({super.key, required this.label, required this.onPressed});
+  const BrandButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.loading = false,
+  });
 
   final String label;
   final VoidCallback? onPressed;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onPressed != null;
+    final enabled = onPressed != null || loading;
     return Semantics(
       button: true,
-      enabled: enabled,
+      enabled: enabled && !loading,
+      label: loading ? '$label, выполняется' : null,
       child: Material(
         borderRadius: AppRadii.buttonBorder,
         clipBehavior: Clip.antiAlias,
@@ -25,7 +33,7 @@ class BrandButton extends StatelessWidget {
             gradient: enabled ? AppGradients.brand : null,
           ),
           child: InkWell(
-            onTap: onPressed,
+            onTap: loading ? null : onPressed,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 52),
               child: Center(
@@ -33,15 +41,26 @@ class BrandButton extends StatelessWidget {
                 heightFactor: 1,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: enabled ? AppColors.surface : AppColors.navyMuted,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+                  child: loading
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: AppColors.surface,
+                          ),
+                        )
+                      : Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: enabled
+                                ? AppColors.surface
+                                : AppColors.navyMuted,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                 ),
               ),
             ),

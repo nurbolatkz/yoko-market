@@ -227,11 +227,13 @@ void main() {
         },
       ));
       final api = CheckoutApi(dio: dio);
-      // A non-map detail falls through to rethrow — still a DioException.
+      // Django sends exactly this shape — the screen still shows the
+      // «active order» dialog, without number and total.
       expect(
         () => api.placeOrder(token: 'tok', items: _oneItem(), address: ''),
-        throwsA(isA<DioException>()
-            .having((e) => e.response?.statusCode, 'status', 409)),
+        throwsA(isA<PendingOrderException>()
+            .having((e) => e.orderNumber, 'orderNumber', '')
+            .having((e) => e.total, 'total', 0)),
       );
     });
   });
@@ -400,7 +402,7 @@ void main() {
         ),
         throwsA(isA<PriceChangedException>()
             .having((e) => e.confirmedTotal, 'confirmedTotal', 12000)
-            .having((e) => e.newEstimate.orderTotal, 'newTotal', 13500)),
+            .having((e) => e.newEstimate?.orderTotal, 'newTotal', 13500)),
       );
     });
 

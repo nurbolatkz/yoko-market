@@ -24,6 +24,14 @@ class CheckoutApi {
     return resp.data as Map<String, dynamic>;
   }
 
+  /// GET /settings/delivery — what Checkout needs before the first estimate:
+  /// whether orders are open and which payment methods exist.
+  /// Throws on network error (Checkout shows an error + retry).
+  Future<CheckoutSettings> getCheckoutSettings() async {
+    final resp = await _dio.get<dynamic>('/settings/delivery');
+    return CheckoutSettings.fromJson(resp.data as Map<String, dynamic>);
+  }
+
   /// GET /checkout/cities — public; returns serviced cities for city picker.
   Future<List<BranchCity>> getCities() async {
     final resp = await _dio.get<dynamic>('/checkout/cities');
@@ -43,6 +51,7 @@ class CheckoutApi {
     String? idempotencyKey,
     int? confirmedTotal,
     int bonusUsed = 0,
+    String? promoCode,
   }) async {
     final body = <String, dynamic>{
       'items': items
@@ -57,6 +66,10 @@ class CheckoutApi {
       // ignore: use_null_aware_elements
       if (confirmedTotal != null) 'confirmed_total': confirmedTotal,
       if (bonusUsed > 0) 'bonus_used': bonusUsed,
+      if (promoCode != null && promoCode.isNotEmpty) 'promo_code': promoCode,
+      // Django reads the key from the body; the header is kept for FastAPI.
+      // ignore: use_null_aware_elements
+      if (idempotencyKey != null) 'idempotency_key': idempotencyKey,
     };
 
     final headers = <String, dynamic>{'Authorization': 'Bearer $token'};
@@ -70,8 +83,9 @@ class CheckoutApi {
       );
       return PlaceOrderResult.fromJson(resp.data as Map<String, dynamic>);
     } on DioException catch (e) {
+      final data = e.response?.data;
+      final detail = data is Map ? data['detail'] : null;
       if (e.response?.statusCode == 409) {
-        final detail = (e.response?.data as Map<String, dynamic>?)?['detail'];
         if (detail is Map<String, dynamic> &&
             detail['code'] == 'pending_order_exists') {
           throw PendingOrderException(
@@ -79,14 +93,25 @@ class CheckoutApi {
             total: (detail['total'] as num?)?.toInt() ?? 0,
           );
         }
+        // Django: {"detail": "pending_order_exists"} — no number/total.
+        if (detail == 'pending_order_exists') {
+          throw const PendingOrderException(orderNumber: '', total: 0);
+        }
       }
       if (e.response?.statusCode == 422) {
-        final detail = (e.response?.data as Map<String, dynamic>?)?['detail'];
         if (detail is Map<String, dynamic> &&
             detail['code'] == 'price_changed') {
           throw PriceChangedException(
             newEstimate: CheckoutEstimate.fromJson(detail),
             confirmedTotal: (detail['confirmed_total'] as num?)?.toInt() ?? 0,
+          );
+        }
+        // Django: {"detail": "price_changed", "server_total": N} — no
+        // estimate inside; the screen asks for a fresh one.
+        if (detail == 'price_changed') {
+          throw PriceChangedException(
+            newEstimate: null,
+            confirmedTotal: confirmedTotal ?? 0,
           );
         }
       }
@@ -99,6 +124,7 @@ class CheckoutApi {
     required List<CartItem> items,
     String? address,
     int bonusUsed = 0,
+    String? promoCode,
   }) async {
     final body = <String, dynamic>{
       'items': items
@@ -111,6 +137,7 @@ class CheckoutApi {
           .toList(),
       if (address != null && address.isNotEmpty) 'address': address,
       if (bonusUsed > 0) 'bonus_used': bonusUsed,
+      if (promoCode != null && promoCode.isNotEmpty) 'promo_code': promoCode,
     };
 
     final resp = await _dio.post<dynamic>(

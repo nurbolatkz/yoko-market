@@ -433,6 +433,23 @@
 
 ---
 
+### Checkout на Django: что уже есть и что расходится (проверено 2026-11-30)
+
+Приложение уже отправляет `promo_code` в `/checkout/estimate` и `/checkout` (Django его принимает) и показывает `promo_discount` / `promo_error`.
+
+| Что | Django сейчас | Приложение | Нужно |
+|---|---|---|---|
+| Ключ идемпотентности | читает `idempotency_key` **из тела** | шлёт и заголовок `Idempotency-Key`, и поле в теле | ничего — работает с обоими |
+| 409 активный заказ | `{"detail": "pending_order_exists"}` | понимает и строку, и `{"code","order_number","total"}` | вернуть `order_number` и `total`, чтобы диалог показал номер |
+| 422 цены изменились | `{"detail": "price_changed", "server_total": N}` | при строке сам запрашивает новый estimate | можно оставить; лучше вернуть estimate в `detail` |
+| 503 приём закрыт | `orders_disabled` | понимает `orders_disabled` и `b2c_orders_unavailable` | — |
+| Способ оплаты | нет поля в заказе; `/settings/delivery.payment_methods` = только Kaspi Pay | показывает список как информацию, без выбора | `payment_method` в заказе — когда появится второй способ |
+| Списание бонусов | максимум 50 % суммы товаров | показывает только `bonus_applied` | согласовать с правилом «до 100 %» (AGENTS.md) |
+
+`promo_error` → текст: `promo_not_found` «Такого промокода нет — проверьте написание», `promo_expired` «Срок действия промокода истёк», `promo_not_started` «Промокод ещё не действует», `promo_usage_limit_reached` «Промокод больше недоступен», `promo_min_amount_not_met` «Сумма заказа меньше минимальной для этого промокода».
+
+---
+
 ### GET /profile, PATCH /profile — новые поля
 
 **Статус:** partial  
