@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../config/app_config.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/legal_settings_api.dart';
 import '../../theme/app_theme.dart';
@@ -95,13 +96,13 @@ class _PhoneScreenState extends State<PhoneScreen> {
       _serviceError = null;
     });
     try {
-      final ttl = await context.read<AuthProvider>().requestOtp(phone);
+      final request = await context.read<AuthProvider>().requestLoginCode(phone);
       if (!mounted) return;
       final success = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
           builder: (_) => OtpScreen(
             phone: phone,
-            ttl: ttl,
+            request: request,
             onSuccess: widget.onSuccess,
             fromCheckout: widget.fromCheckout,
           ),
@@ -130,6 +131,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
     'sms_not_configured' =>
       'SMS-сервис временно недоступен.\nОбратитесь в поддержку.',
     'sms_send_failed' => 'Не удалось отправить SMS. Попробуйте снова через минуту.',
+    'otp_send_failed' => 'Не удалось отправить код. Попробуйте снова через минуту.',
     _ => 'Ошибка соединения. Проверьте интернет и повторите попытку.',
   };
 
@@ -175,9 +177,13 @@ class _PhoneScreenState extends State<PhoneScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              widget.forgotPin
-                  ? 'Отправим SMS-код для подтверждения личности.'
-                  : 'Отправим SMS с кодом.',
+              AppConfig.otpWhatsapp
+                  ? (widget.forgotPin
+                      ? 'Отправим код в WhatsApp для подтверждения личности.'
+                      : 'Отправим код в WhatsApp. Нет WhatsApp — пришлём SMS.')
+                  : (widget.forgotPin
+                      ? 'Отправим SMS-код для подтверждения личности.'
+                      : 'Отправим SMS с кодом.'),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppColors.navyMuted,
               ),

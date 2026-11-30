@@ -12,6 +12,11 @@ abstract final class AppConfig {
   /// Mock until the backend is ready: --dart-define=MOCK_WALLET=false
   static const mockWallet = bool.fromEnvironment('MOCK_WALLET', defaultValue: true);
 
+  /// Login code via WhatsApp first, SMS as the reserve
+  /// (waiting-backend-endpoints/whatsapp-otp.md). Off until the server has
+  /// the WhatsApp gateway: --dart-define=OTP_WHATSAPP=true
+  static const otpWhatsapp = bool.fromEnvironment('OTP_WHATSAPP');
+
   /// «Уведомления» feed (`/notifications`, waiting-backend-endpoints/
   /// notifications.md). Mock until the backend is ready:
   /// --dart-define=MOCK_NOTIFICATIONS=false

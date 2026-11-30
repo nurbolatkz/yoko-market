@@ -75,7 +75,7 @@ void main() {
 
     testWidgets('renders all three feature rows', (tester) async {
       await tester.pumpWidget(_wrap(const FastLoginSetupScreen()));
-      expect(find.text('Вход за секунду — без ожидания SMS'), findsOneWidget);
+      expect(find.text('Вход за секунду — без ожидания кода'), findsOneWidget);
       expect(find.text('Работает без интернета'), findsOneWidget);
       expect(find.text('PIN из 4 цифр как запасной вариант'), findsOneWidget);
     });

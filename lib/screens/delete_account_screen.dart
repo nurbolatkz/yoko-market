@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../models/otp_request.dart';
 import '../providers/address_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/market_provider.dart';
@@ -80,9 +81,9 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       _error = null;
     });
 
-    int ttl;
+    OtpRequest request;
     try {
-      ttl = await auth.requestOtp(phone);
+      request = await auth.requestLoginCode(phone);
     } on DioException catch (e) {
       if (!mounted) return;
       setState(() => _error = _mapOtpRequestError(e));
@@ -97,7 +98,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       MaterialPageRoute(
         builder: (_) => OtpScreen(
           phone: phone,
-          ttl: ttl,
+          request: request,
           returnResultOnSuccess: true,
         ),
       ),
@@ -141,6 +142,8 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     return switch (detail) {
       'too_many_requests' => 'Слишком много запросов. Подождите минуту.',
       'sms_not_configured' => 'SMS-сервис временно недоступен.',
+      'sms_send_failed' || 'otp_send_failed' =>
+        'Не удалось отправить код. Попробуйте через минуту.',
       _ => 'Ошибка соединения. Проверьте сеть.',
     };
   }
