@@ -13,6 +13,7 @@ class BrandStepper extends StatelessWidget {
     required this.onDecrement,
     required this.onIncrement,
     this.keyPrefix,
+    this.removesAtOne = true,
   });
 
   final int value;
@@ -22,6 +23,9 @@ class BrandStepper extends StatelessWidget {
   /// When set: Keys '$keyPrefix-dec', '$keyPrefix-qty', '$keyPrefix-inc'.
   final String? keyPrefix;
 
+  /// Cart: «−» at 1 removes the line, so it shows a bin. Product page: off.
+  final bool removesAtOne;
+
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -29,10 +33,10 @@ class BrandStepper extends StatelessWidget {
       children: [
         _StepButton(
           key: keyPrefix == null ? null : Key('$keyPrefix-dec'),
-          icon: value <= 1
+          icon: removesAtOne && value <= 1
               ? Icons.delete_outline_rounded
               : Icons.remove_rounded,
-          tooltip: value <= 1 ? 'Удалить' : 'Меньше',
+          tooltip: removesAtOne && value <= 1 ? 'Удалить' : 'Меньше',
           onTap: onDecrement,
         ),
         ConstrainedBox(
