@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import 'app_button.dart';
+import 'brand_button.dart';
 
 class EmptyState extends StatelessWidget {
   const EmptyState({
@@ -12,6 +13,7 @@ class EmptyState extends StatelessWidget {
     this.onAction,
     this.bottom,
     this.icon,
+    this.brandAction = false,
   });
 
   final String? title;
@@ -21,6 +23,9 @@ class EmptyState extends StatelessWidget {
   final VoidCallback? onAction;
   final Widget? bottom;
   final Widget? icon;
+
+  /// YO market screens: gradient [BrandButton] instead of the purple one.
+  final bool brandAction;
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +74,9 @@ class EmptyState extends StatelessWidget {
           ),
           if (actionLabel != null) ...[
             const SizedBox(height: AppSpacing.x2l),
-            AppButton(label: actionLabel!, onPressed: onAction),
+            brandAction
+                ? BrandButton(label: actionLabel!, onPressed: onAction)
+                : AppButton(label: actionLabel!, onPressed: onAction),
           ],
           if (bottom != null) ...[
             const SizedBox(height: AppSpacing.x3l),

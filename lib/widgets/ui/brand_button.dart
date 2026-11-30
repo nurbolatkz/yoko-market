@@ -29,6 +29,8 @@ class BrandButton extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 52),
               child: Center(
+                // Height = content (min 52), not whatever the parent offers.
+                heightFactor: 1,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(
