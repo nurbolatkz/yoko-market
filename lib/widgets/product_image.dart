@@ -3,9 +3,22 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
 class ProductImage extends StatelessWidget {
-  const ProductImage({super.key, required this.imageUrl});
+  const ProductImage({
+    super.key,
+    required this.imageUrl,
+    this.background = const Color(0xFFF6F4FB),
+    this.cacheWidth = 400,
+    this.padding = const EdgeInsets.all(10),
+  });
 
   final String imageUrl;
+
+  /// Behind the photo (product shots have a white background of their own).
+  final Color background;
+
+  /// Decode width in pixels — 400 for cards; larger for a full-width photo.
+  final int cacheWidth;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
@@ -14,9 +27,9 @@ class ProductImage extends StatelessWidget {
     }
 
     return ColoredBox(
-      color: const Color(0xFFF6F4FB),
+      color: background,
       child: Padding(
-        padding: const EdgeInsets.all(10),
+        padding: padding,
         child: imageUrl.startsWith('assets/')
             ? Image.asset(
                 imageUrl,
@@ -26,7 +39,7 @@ class ProductImage extends StatelessWidget {
             : Image.network(
                 imageUrl,
                 fit: BoxFit.contain,
-                cacheWidth: 400,
+                cacheWidth: cacheWidth,
                 loadingBuilder: (context, child, loadingProgress) {
                   if (loadingProgress == null) return child;
                   return const ColoredBox(color: Color(0xFFD8D0F0));
