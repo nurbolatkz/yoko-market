@@ -9,6 +9,37 @@ class BranchCity {
       );
 }
 
+/// A way to pay, from `/settings/delivery` → `payment_methods`.
+class PaymentMethod {
+  const PaymentMethod({required this.code, required this.name});
+  final String code;
+  final String name;
+
+  factory PaymentMethod.fromJson(Map<String, dynamic> j) => PaymentMethod(
+        code: j['code'] as String? ?? '',
+        name: j['name'] as String? ?? '',
+      );
+}
+
+/// The part of `/settings/delivery` the checkout screen uses.
+class CheckoutSettings {
+  const CheckoutSettings({
+    required this.ordersEnabled,
+    this.paymentMethods = const [],
+  });
+
+  final bool ordersEnabled;
+  final List<PaymentMethod> paymentMethods;
+
+  factory CheckoutSettings.fromJson(Map<String, dynamic> j) => CheckoutSettings(
+        ordersEnabled: j['orders_enabled'] as bool? ?? false,
+        paymentMethods: [
+          for (final e in j['payment_methods'] as List<dynamic>? ?? const [])
+            if (e is Map<String, dynamic>) PaymentMethod.fromJson(e),
+        ].where((m) => m.code.isNotEmpty && m.name.isNotEmpty).toList(),
+      );
+}
+
 class EstimateItem {
   const EstimateItem({
     required this.productId,
@@ -71,7 +102,9 @@ class PriceChangedException implements Exception {
     required this.newEstimate,
     required this.confirmedTotal,
   });
-  final CheckoutEstimate newEstimate;
+
+  /// Null when the server sent no estimate — request a fresh one.
+  final CheckoutEstimate? newEstimate;
   final int confirmedTotal;
 }
 

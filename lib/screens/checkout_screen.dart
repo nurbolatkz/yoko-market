@@ -11,6 +11,12 @@ import '../providers/auth_provider.dart';
 import '../providers/market_provider.dart';
 import '../services/checkout_api.dart';
 import '../theme/app_theme.dart';
+import '../utils/format.dart';
+import '../widgets/checkout/promo_code_field.dart';
+import '../widgets/ui/brand_button.dart';
+import '../widgets/ui/brand_card.dart';
+import '../widgets/ui/empty_state.dart';
+import '../widgets/ui/skeleton.dart';
 import 'delivery_info_screen.dart';
 import 'order_confirmation_screen.dart';
 import 'support_screen.dart';
@@ -42,23 +48,36 @@ class _AddrResult {
   final String comment;
 }
 
+/// «Оформление заказа» in the YO market style (client mockup 18.jpg,
+/// «Оплата»): address, items, payment method, promo code, YoCoin, summary.
+///
+/// Every amount comes from `POST /checkout/estimate`; nothing is calculated
+/// here. Payment itself happens outside the app (the manager sends a Kaspi
+/// link), so payment methods are shown as information, not as a choice.
 class CheckoutScreen extends StatefulWidget {
-  const CheckoutScreen({super.key});
+  const CheckoutScreen({super.key, this.api});
+
+  /// Injected in tests; the real client otherwise.
+  final CheckoutApi? api;
 
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
 }
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
-  final _api = CheckoutApi();
+  late final CheckoutApi _api = widget.api ?? CheckoutApi();
 
-  // ── Pre-launch gate ──────────────────────────────────────────────────────────
+  // ── Pre-launch gate / settings ───────────────────────────────────────────────
 
   bool _ordersBlocked = false;
+  List<PaymentMethod> _paymentMethods = const [];
 
   // ── Estimate state ───────────────────────────────────────────────────────────
 
   int _requestVersion = 0;
+
+  /// Last estimate the server returned. Kept on screen while a new one is
+  /// being calculated; ordering is allowed only when it is fresh.
   CheckoutEstimate? _estimate;
   bool _loading = true;
   bool _placing = false;
@@ -72,15 +91,37 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   bool _useBonus = false;
 
-  int get _bonusBalance =>
-      context.read<AuthProvider>().user?.bonusBalance ?? 0;
+  int get _bonusBalance => context.read<AuthProvider>().user?.bonusBalance ?? 0;
 
   void _onToggleBonus(bool value) {
     setState(() {
       _useBonus = value;
-      _estimate = null;
       // Changing bonus_used alters the idempotency hash — reset so a new key
       // is generated if the user proceeds to place the order.
+      _idempotencyKey = null;
+    });
+    _runEstimate();
+  }
+
+  // ── Promo code state ─────────────────────────────────────────────────────────
+
+  /// Code sent with estimate/checkout. Cleared when the server rejects it.
+  String? _promoCode;
+  String? _promoError;
+
+  void _onApplyPromo(String code) {
+    setState(() {
+      _promoCode = code;
+      _promoError = null;
+      _idempotencyKey = null;
+    });
+    _runEstimate();
+  }
+
+  void _onRemovePromo() {
+    setState(() {
+      _promoCode = null;
+      _promoError = null;
       _idempotencyKey = null;
     });
     _runEstimate();
@@ -113,12 +154,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // ── Checkout gate ─────────────────────────────────────────────────────────────
 
   // Only allow checkout when:
-  //   • A fresh estimate exists
+  //   • A fresh estimate exists (none is being recalculated)
   //   • Delivery is confirmed free (explicit whitelist, server mirrors this guard)
   //   • An address has been provided
   bool get _canPlace {
     final est = _estimate;
-    if (est == null) return false;
+    if (est == null || _loading) return false;
     if (_assembledAddress.isEmpty) return false;
     return est.delivery.isFree && est.orderTotal != null;
   }
@@ -150,28 +191,36 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } else {
       _street = context.read<AuthProvider>().user?.address ?? '';
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      try {
-        final enabled = await _api.getOrdersEnabled();
-        if (!mounted) return;
-        if (!enabled) {
-          setState(() {
-            _ordersBlocked = true;
-            _loading = false;
-          });
-          return;
-        }
-      } catch (_) {
-        if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  Future<void> _start() async {
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final settings = await _api.getCheckoutSettings();
+      if (!mounted) return;
+      if (!settings.ordersEnabled) {
         setState(() {
-          _error = 'Не удалось загрузить настройки. Проверьте подключение.';
+          _ordersBlocked = true;
           _loading = false;
         });
         return;
       }
-      _loadCities();
-      _runEstimate();
-    });
+      _paymentMethods = settings.paymentMethods;
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Не удалось загрузить настройки. Проверьте подключение.';
+        _loading = false;
+      });
+      return;
+    }
+    _loadCities();
+    _runEstimate();
   }
 
   // ── Data loading ──────────────────────────────────────────────────────────────
@@ -220,17 +269,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       final items = context.read<MarketProvider>().cartItems;
       final addr = _assembledAddress;
+      final promo = _promoCode;
       final result = await _api.estimate(
         token: token,
         items: items,
         address: addr.isEmpty ? null : addr,
         bonusUsed: _useBonus ? _bonusBalance : 0,
+        promoCode: promo,
       );
 
       if (!mounted || version != _requestVersion) return;
       setState(() {
         _loading = false;
         _estimate = result;
+        // A rejected code changes nothing in the totals; drop it so the
+        // order is not sent with it, and say why.
+        if (promo != null && result.promoError != null) {
+          _promoCode = null;
+          _promoError = promoErrorMessage(result.promoError!);
+        }
       });
     } on DioException catch (e) {
       if (!mounted || version != _requestVersion) return;
@@ -256,16 +313,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   static String? _detail(DioException e) {
     final data = e.response?.data;
-    if (data is Map) return data['detail'] as String?;
-    return null;
+    final detail = data is Map ? data['detail'] : null;
+    return detail is String ? detail : null;
   }
 
   static bool _isStockError(String? d) => const {
-        'product_not_found',
-        'insufficient_stock',
-        'product_inactive',
-        'no_valid_products',
-      }.contains(d);
+    'product_not_found',
+    'insufficient_stock',
+    'product_inactive',
+    'no_valid_products',
+  }.contains(d);
 
   // ── Address sheet ─────────────────────────────────────────────────────────────
 
@@ -289,7 +346,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
     if (!mounted || result == null) return;
 
-    // Clear stale estimate so _canPlace is false until the new estimate arrives.
     setState(() {
       _cityCode = result.cityCode;
       _cityName = result.cityName;
@@ -297,7 +353,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _house = result.house;
       _aptOffice = result.aptOffice;
       _comment = result.comment;
-      _estimate = null;
     });
     _runEstimate();
   }
@@ -319,7 +374,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _house = selected.house;
       _aptOffice = selected.aptOffice;
       _comment = selected.comment;
-      _estimate = null;
     });
     _runEstimate();
   }
@@ -337,14 +391,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final authProvider = context.read<AuthProvider>();
     final marketProvider = context.read<MarketProvider>();
     final items = marketProvider.cartItems;
-    final snapshot =
-        items.map((ci) => MapEntry(ci.product.id, ci.quantity)).toList();
-    // Snapshot address and bonus at place-time so retries are idempotent.
-    // Using bonusApplied (server-confirmed) rather than _bonusBalance ensures
-    // the request hash is stable across retries even if the balance changed.
+    final snapshot = items
+        .map((ci) => MapEntry(ci.product.id, ci.quantity))
+        .toList();
+    // Snapshot address, bonus and promo at place-time so retries are
+    // idempotent. Using bonusApplied (server-confirmed) rather than
+    // _bonusBalance keeps the request hash stable even if the balance changed.
     final address = _assembledAddress;
     final confirmedTotal = _estimate!.orderTotal;
     final bonusToApply = _estimate!.bonusApplied;
+    final promo = _promoCode;
 
     try {
       String? token = await authProvider.getAccessToken();
@@ -364,10 +420,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           idempotencyKey: idemKey,
           confirmedTotal: confirmedTotal,
           bonusUsed: bonusToApply,
+          promoCode: promo,
         );
       } on DioException catch (e) {
         if (!mounted) return;
-        if ((e.response?.statusCode ?? 0) == 401) {
+        final status = e.response?.statusCode ?? 0;
+        final detail = _detail(e);
+        if (status == 401) {
           final fresh = await authProvider.ensureFreshToken();
           if (!mounted) return;
           if (fresh == null) throw _SessionExpiredError();
@@ -378,13 +437,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             idempotencyKey: idemKey,
             confirmedTotal: confirmedTotal,
             bonusUsed: bonusToApply,
+            promoCode: promo,
           );
-        } else if ((e.response?.statusCode ?? 0) == 503 &&
-            (e.response?.data as Map?)?['detail'] == 'b2c_orders_unavailable') {
+        } else if (status == 503 &&
+            (detail == 'b2c_orders_unavailable' ||
+                detail == 'orders_disabled')) {
           if (mounted) setState(() => _ordersBlocked = true);
           return;
-        } else if (_isStockError(_detail(e))) {
-          throw _StockChangedError(_detail(e) ?? '');
+        } else if (_isStockError(detail)) {
+          throw _StockChangedError(detail ?? '');
         } else {
           rethrow;
         }
@@ -409,13 +470,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _showPendingOrderDialog(p.orderNumber, p.total);
     } on PriceChangedException catch (p) {
       if (!mounted) return;
-      setState(() {
-        _estimate = p.newEstimate;
-        _idempotencyKey = null;
-      });
+      _idempotencyKey = null;
+      final fresh = p.newEstimate;
+      if (fresh != null) {
+        setState(() => _estimate = fresh);
+      } else {
+        await _runEstimate();
+        if (!mounted) return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Цены изменились — проверьте новый расчёт и повторите.'),
+          content: Text(
+            'Цены изменились — проверьте новый расчёт и повторите.',
+          ),
           duration: Duration(seconds: 4),
         ),
       );
@@ -423,9 +490,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (!mounted) return;
       await _runEstimate();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_stockMessage(e.detail))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_stockMessage(e.detail))));
     } on _SessionExpiredError {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -436,16 +502,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final isNetwork = e.response == null;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(isNetwork
-              ? 'Нет подключения. Корзина сохранена — повторите попытку.'
-              : 'Не удалось оформить заказ. Попробуйте позже.'),
+          content: Text(
+            isNetwork
+                ? 'Нет подключения. Корзина сохранена — повторите попытку.'
+                : 'Не удалось оформить заказ. Попробуйте позже.',
+          ),
         ),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Не удалось оформить заказ. Попробуйте позже.')),
+          content: Text('Не удалось оформить заказ. Попробуйте позже.'),
+        ),
       );
     } finally {
       if (mounted) setState(() => _placing = false);
@@ -453,24 +522,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   static String _stockMessage(String detail) => switch (detail) {
-        'insufficient_stock' =>
-          'Остатки изменились — уменьшите количество в корзине.',
-        'product_inactive' => 'Один из товаров больше не продаётся.',
-        'product_not_found' => 'Один из товаров был снят с продажи.',
-        _ => 'Состав заказа изменился — проверьте корзину.',
-      };
+    'insufficient_stock' =>
+      'Остатки изменились — уменьшите количество в корзине.',
+    'product_inactive' => 'Один из товаров больше не продаётся.',
+    'product_not_found' => 'Один из товаров был снят с продажи.',
+    _ => 'Состав заказа изменился — проверьте корзину.',
+  };
 
   void _showPendingOrderDialog(String orderNumber, int total) {
+    final which = orderNumber.isEmpty
+        ? 'У вас уже есть заказ, который ожидает оплаты.'
+        : 'Заказ № $orderNumber на сумму ${formatMoney(total)} ожидает оплаты.';
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Уже есть активный заказ'),
         content: Text(
-          'Заказ № $orderNumber на сумму ${_fmt(total)} ₸ ожидает обработки.\n\n'
-          'Новый заказ можно оформить после его завершения.',
+          '$which\n\nНовый заказ можно оформить после его завершения.',
         ),
         actions: [
-          FilledButton(
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.brandRed),
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Понятно'),
           ),
@@ -483,27 +555,36 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
-    final phone = auth.user?.phone ?? '';
+    final est = _estimate;
+    final showBar =
+        !_ordersBlocked && _stockError == null && _error == null && est != null;
     return Scaffold(
-      backgroundColor: AppColors.homeBackground,
-      appBar: AppBar(
-        backgroundColor: AppColors.homeBackground,
-        title: const Text(
-          'Оформление заказа',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-      ),
+      backgroundColor: AppColors.peachBottom,
       body: SafeArea(
         bottom: false,
-        child: _buildBody(context, phone),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _Header(),
+            Expanded(child: _buildBody(context)),
+          ],
+        ),
       ),
+      bottomNavigationBar: showBar
+          ? _BottomBar(
+              estimate: est,
+              onPlaceOrder: _onPlaceOrder,
+              placing: _placing,
+              canPlace: _canPlace,
+              recalculating: _loading,
+              hasAddress: _assembledAddress.isNotEmpty,
+            )
+          : null,
     );
   }
 
-  Widget _buildBody(BuildContext context, String phone) {
-    if (_ordersBlocked) return _buildOrdersBlockedView(context);
-    if (_loading) return const Center(child: CircularProgressIndicator());
+  Widget _buildBody(BuildContext context) {
+    if (_ordersBlocked) return const _OrdersBlockedView();
 
     if (_stockError != null) {
       return _StockErrorView(
@@ -513,180 +594,128 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     if (_error != null) {
-      return _ErrorView(message: _error!, onRetry: _runEstimate);
+      return _ErrorView(
+        message: _error!,
+        onRetry: _paymentMethods.isEmpty && _estimate == null
+            ? _start
+            : _runEstimate,
+      );
     }
 
-    final est = _estimate!;
-    return Column(
+    final est = _estimate;
+    if (est == null) return const _CheckoutSkeleton();
+
+    final auth = context.watch<AuthProvider>();
+    final phone = auth.user?.phone ?? '';
+    final hasSaved = context.watch<AddressProvider>().addresses.isNotEmpty;
+
+    return ListView(
+      key: const Key('checkout-list'),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-            children: [
-              _SectionLabel(title: 'Товары (${est.items.length})'),
-              const SizedBox(height: 8),
-              _ItemsCard(items: est.items),
-              const SizedBox(height: 20),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  const _SectionLabel(title: 'Доставка'),
-                  const Spacer(),
-                  GestureDetector(
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const DeliveryInfoScreen()),
-                    ),
-                    child: const Text(
-                      'Условия →',
-                      style: TextStyle(
-                        color: AppColors.purple,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              _DeliveryCard(
-                phone: phone,
-                address: _assembledAddress,
-                onEditAddress: _onOpenAddressSheet,
-                citiesLoading: _citiesLoading,
-                onSelectSaved: context.read<AddressProvider>().addresses.isNotEmpty
-                    ? _onSelectSavedAddress
-                    : null,
-              ),
-              const SizedBox(height: 20),
-              const _SectionLabel(title: 'YoCoin'),
-              const SizedBox(height: 8),
-              _YoCoinCard(
-                bonusBalance: _bonusBalance,
-                useBonus: _useBonus,
-                onToggle: _onToggleBonus,
-                bonusApplied: est.bonusApplied,
-              ),
-              const SizedBox(height: 20),
-              const _SectionLabel(title: 'Расчёт'),
-              const SizedBox(height: 8),
-              _SummaryCard(estimate: est),
-            ],
+        _DeliveryCard(
+          phone: phone,
+          address: _assembledAddress,
+          onEditAddress: _onOpenAddressSheet,
+          citiesLoading: _citiesLoading,
+          onSelectSaved: hasSaved ? _onSelectSavedAddress : null,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        _ItemsCard(items: est.items),
+        const SizedBox(height: AppSpacing.md),
+        _PaymentCard(methods: _paymentMethods),
+        const SizedBox(height: AppSpacing.md),
+        BrandCard(
+          title: 'Промокод',
+          child: PromoCodeField(
+            key: const Key('checkout-promo'),
+            appliedCode: _promoCode != null && est.promoError == null
+                ? _promoCode
+                : null,
+            discount: est.promoDiscount,
+            error: _promoError,
+            busy: _loading,
+            onApply: _onApplyPromo,
+            onRemove: _onRemovePromo,
           ),
         ),
-        _BottomBar(
-          estimate: est,
-          onPlaceOrder: _onPlaceOrder,
-          placing: _placing,
-          canPlace: _canPlace,
+        const SizedBox(height: AppSpacing.md),
+        _YoCoinCard(
+          bonusBalance: _bonusBalance,
+          useBonus: _useBonus,
+          onToggle: _loading ? null : _onToggleBonus,
+          bonusApplied: est.bonusApplied,
         ),
+        const SizedBox(height: AppSpacing.md),
+        _SummaryCard(estimate: est),
       ],
     );
   }
 }
 
-// ── Section label ──────────────────────────────────────────────────────────────
+// ── Header ─────────────────────────────────────────────────────────────────────
 
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.title});
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: AppColors.navyMuted,
-            letterSpacing: .3,
-          ),
-    );
-  }
-}
-
-// ── Items card ─────────────────────────────────────────────────────────────────
-
-class _ItemsCard extends StatelessWidget {
-  const _ItemsCard({required this.items});
-  final List<EstimateItem> items;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadii.cardBorder,
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x0D000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          for (int i = 0; i < items.length; i++) ...[
-            if (i > 0)
-              const Divider(
-                  height: 1, indent: 16, endIndent: 16, color: AppColors.border),
-            _ItemRow(item: items[i]),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _ItemRow extends StatelessWidget {
-  const _ItemRow({required this.item});
-  final EstimateItem item;
+class _Header extends StatelessWidget {
+  const _Header();
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Text(
-              item.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppColors.navy,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                height: 1.3,
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+      child: ConstrainedBox(
+        // Grows for a two-line title at large text sizes.
+        constraints: const BoxConstraints(minHeight: 52),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: 'Назад',
+              icon: const Icon(Icons.arrow_back_ios_new_rounded),
+              color: AppColors.ink,
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+            const Expanded(
+              child: Text(
+                'Оформление заказа',
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: AppColors.ink,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  height: 1.15,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${item.qty} × ${_fmt(item.serverPrice)} ₸',
-                style: const TextStyle(
-                  color: AppColors.navyMuted,
-                  fontSize: 12,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '${_fmt(item.lineTotal)} ₸',
-                style: const TextStyle(
-                  color: AppColors.navy,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ],
+            // Balances the back button so the title stays centred.
+            const SizedBox(width: 48),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+// ── Skeleton ───────────────────────────────────────────────────────────────────
+
+class _CheckoutSkeleton extends StatelessWidget {
+  const _CheckoutSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      key: const Key('checkout-skeleton'),
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      children: const [
+        Skeleton(height: 132, radius: AppRadii.card),
+        SizedBox(height: AppSpacing.md),
+        Skeleton(height: 168, radius: AppRadii.card),
+        SizedBox(height: AppSpacing.md),
+        Skeleton(height: 96, radius: AppRadii.card),
+        SizedBox(height: AppSpacing.md),
+        Skeleton(height: 140, radius: AppRadii.card),
+      ],
     );
   }
 }
@@ -710,121 +739,716 @@ class _DeliveryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadii.cardBorder,
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x0D000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
+    final empty = address.isEmpty;
+    return BrandCard(
+      title: 'Доставка',
+      trailing: TextButton(
+        key: const Key('checkout-delivery-terms'),
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const DeliveryInfoScreen()),
+        ),
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.navyMuted,
+          minimumSize: const Size(48, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+        ),
+        child: const Text(
+          'Условия',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Phone — read-only
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.phone_outlined,
-                  size: 18,
-                  color: AppColors.navyMuted,
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  phone,
-                  style: const TextStyle(
-                    color: AppColors.navy,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1, color: AppColors.border),
-          // Address — tappable, opens structured form
-          InkWell(
-            onTap: onEditAddress,
-            borderRadius: onSelectSaved != null
-                ? BorderRadius.zero
-                : const BorderRadius.vertical(bottom: Radius.circular(12)),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 1),
-                    child: Icon(
-                      Icons.location_on_outlined,
-                      size: 18,
-                      color: AppColors.navyMuted,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      address.isEmpty ? 'Укажите адрес доставки' : address,
-                      style: TextStyle(
-                        color: address.isEmpty
-                            ? AppColors.navyMuted
-                            : AppColors.navy,
-                        fontSize: 14,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  if (citiesLoading)
-                    const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: AppColors.purple),
-                    )
-                  else
-                    Text(
-                      address.isEmpty ? 'Добавить' : 'Изменить',
-                      style: const TextStyle(
-                        color: AppColors.purple,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          if (onSelectSaved != null) ...[
-            const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.border),
-            InkWell(
-              onTap: onSelectSaved,
-              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          // Address — the mockup's rounded «Адрес» field; opens the form.
+          Material(
+            color: empty ? AppColors.peachSoft : AppColors.peachBottom,
+            borderRadius: AppRadii.inputBorder,
+            child: InkWell(
+              key: const Key('checkout-address'),
+              borderRadius: AppRadii.inputBorder,
+              onTap: onEditAddress,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
                 child: Row(
                   children: [
-                    Icon(Icons.bookmarks_outlined, size: 16, color: AppColors.purple),
-                    SizedBox(width: 8),
-                    Text(
-                      'Выбрать из сохранённых',
-                      style: TextStyle(
-                        color: AppColors.purple,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                    const Icon(
+                      Icons.location_on_rounded,
+                      size: 22,
+                      color: AppColors.brandOrange,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Адрес доставки',
+                            style: TextStyle(
+                              color: AppColors.navyMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            empty ? 'Укажите адрес' : address,
+                            style: TextStyle(
+                              color: empty ? AppColors.brandRed : AppColors.ink,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              height: 1.3,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    if (citiesLoading)
+                      const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.brandOrange,
+                        ),
+                      )
+                    else
+                      Text(
+                        empty ? 'Добавить' : 'Изменить',
+                        style: const TextStyle(
+                          color: AppColors.brandRed,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                   ],
                 ),
               ),
             ),
+          ),
+          if (onSelectSaved != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const Key('checkout-saved-addresses'),
+                onPressed: onSelectSaved,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.brandRed,
+                  minimumSize: const Size(48, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                ),
+                icon: const Icon(Icons.bookmarks_outlined, size: 18),
+                label: const Text(
+                  'Выбрать из сохранённых',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          if (phone.isNotEmpty) ...[
+            SizedBox(height: onSelectSaved != null ? 0 : AppSpacing.md),
+            Semantics(
+              label: 'Телефон получателя $phone',
+              excludeSemantics: true,
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.phone_rounded,
+                    size: 18,
+                    color: AppColors.navyMuted,
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      phone,
+                      key: const Key('checkout-phone'),
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.fade,
+                      style: const TextStyle(
+                        color: AppColors.ink,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+// ── Items card ─────────────────────────────────────────────────────────────────
+
+class _ItemsCard extends StatelessWidget {
+  const _ItemsCard({required this.items});
+  final List<EstimateItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return BrandCard(
+      title: 'Товары · ${items.length}',
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+      child: Column(
+        children: [
+          for (int i = 0; i < items.length; i++) ...[
+            if (i > 0) const Divider(height: 1, color: AppColors.border),
+            _ItemRow(item: items[i]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ItemRow extends StatelessWidget {
+  const _ItemRow({required this.item});
+  final EstimateItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              item.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.ink,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                height: 1.3,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                formatMoney(item.lineTotal),
+                style: const TextStyle(
+                  color: AppColors.ink,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (item.qty > 1)
+                Text(
+                  '${item.qty} × ${formatMoney(item.serverPrice)}',
+                  style: const TextStyle(
+                    color: AppColors.navyMuted,
+                    fontSize: 12.5,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Payment card ───────────────────────────────────────────────────────────────
+
+/// What `/settings/delivery` lists. There is no payment in the app and no
+/// `payment_method` in the order, so nothing here is selectable.
+class _PaymentCard extends StatelessWidget {
+  const _PaymentCard({required this.methods});
+  final List<PaymentMethod> methods;
+
+  @override
+  Widget build(BuildContext context) {
+    return BrandCard(
+      title: 'Оплата',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (methods.isEmpty)
+            const Text(
+              'Способ оплаты подтвердит менеджер.',
+              style: TextStyle(color: AppColors.ink, fontSize: 14.5),
+            )
+          else
+            for (final m in methods)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  key: Key('payment-${m.code}'),
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: const BoxDecoration(
+                        color: AppColors.peachSoft,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.account_balance_wallet_rounded,
+                        size: 20,
+                        color: AppColors.brandRed,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Text(
+                        m.name,
+                        style: const TextStyle(
+                          color: AppColors.ink,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (methods.length == 1)
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.brandOrange,
+                      ),
+                  ],
+                ),
+              ),
+          const SizedBox(height: AppSpacing.sm),
+          const Text(
+            'После оформления менеджер подтвердит заказ и пришлёт ссылку '
+            'на оплату.',
+            style: TextStyle(
+              color: AppColors.navyMuted,
+              fontSize: 13,
+              height: 1.3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── YoCoin card ───────────────────────────────────────────────────────────────
+
+class _YoCoinCard extends StatelessWidget {
+  const _YoCoinCard({
+    required this.bonusBalance,
+    required this.useBonus,
+    required this.onToggle,
+    required this.bonusApplied,
+  });
+
+  final int bonusBalance;
+  final bool useBonus;
+
+  /// Null while an estimate is running.
+  final ValueChanged<bool>? onToggle;
+  final int bonusApplied;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasBalance = bonusBalance > 0;
+    return BrandCard(
+      title: 'Бонусы YoCoin',
+      trailing: TextButton(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const YoCoinScreen()),
+        ),
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.navyMuted,
+          minimumSize: const Size(48, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+        ),
+        child: const Text(
+          'Как это работает',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      child: !hasBalance
+          ? const Text(
+              'Бонусов пока нет — они начисляются за покупки.',
+              style: TextStyle(color: AppColors.navyMuted, fontSize: 14),
+            )
+          : Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'На счёте ${formatMoney(bonusBalance)}',
+                        style: const TextStyle(
+                          color: AppColors.ink,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (useBonus && bonusApplied > 0)
+                        Text(
+                          'Спишется ${formatMoney(bonusApplied)}',
+                          key: const Key('checkout-bonus-applied'),
+                          style: const TextStyle(
+                            color: AppColors.success,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )
+                      else
+                        const Text(
+                          'Списать бонусами часть заказа',
+                          style: TextStyle(
+                            color: AppColors.navyMuted,
+                            fontSize: 13,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  key: const Key('checkout-bonus-switch'),
+                  value: useBonus,
+                  onChanged: onToggle,
+                  activeThumbColor: AppColors.surface,
+                  activeTrackColor: AppColors.brandOrange,
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+// ── Summary card ──────────────────────────────────────────────────────────────
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({required this.estimate});
+  final CheckoutEstimate estimate;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = estimate.delivery;
+    return BrandCard(
+      child: Column(
+        children: [
+          _SummaryRow(label: 'Товары', value: formatMoney(estimate.subtotal)),
+          if (estimate.promoDiscount > 0) ...[
+            const SizedBox(height: AppSpacing.sm),
+            _SummaryRow(
+              key: const Key('summary-promo'),
+              label: 'Скидка по промокоду',
+              value: '−${formatMoney(estimate.promoDiscount)}',
+              valueColor: AppColors.success,
+            ),
+          ],
+          if (estimate.bonusApplied > 0) ...[
+            const SizedBox(height: AppSpacing.sm),
+            _SummaryRow(
+              key: const Key('summary-bonus'),
+              label: 'Бонусы YoCoin',
+              value: '−${formatMoney(estimate.bonusApplied)}',
+              valueColor: AppColors.success,
+            ),
+          ],
+          const SizedBox(height: AppSpacing.sm),
+          _SummaryRow(
+            label: 'Доставка',
+            value: d.isFree
+                ? 'Бесплатно'
+                : d.fee != null
+                ? formatMoney(d.fee!)
+                : 'Не рассчитана',
+            valueColor: d.isFree ? AppColors.success : AppColors.ink,
+          ),
+          if (!d.isFree && d.shortfall > 0) ...[
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                'Ещё ${formatMoney(d.shortfall)} до бесплатной доставки',
+                key: const Key('summary-shortfall'),
+                textAlign: TextAlign.right,
+                style: const TextStyle(
+                  color: AppColors.brandRed,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+            child: Divider(height: 1, color: AppColors.border),
+          ),
+          _SummaryRow(
+            label: estimate.orderTotal != null
+                ? 'Итого к оплате'
+                : 'Итого без доставки',
+            value: formatMoney(estimate.orderTotal ?? estimate.itemsTotal),
+            strong: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.valueColor = AppColors.ink,
+    this.strong = false,
+  });
+
+  final String label;
+  final String value;
+  final Color valueColor;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: strong ? AppColors.ink : AppColors.navyMuted,
+              fontSize: strong ? 16 : 14.5,
+              fontWeight: strong ? FontWeight.w800 : FontWeight.w500,
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Text(
+          value,
+          style: TextStyle(
+            color: valueColor,
+            fontSize: strong ? 18 : 14.5,
+            fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Bottom action bar ──────────────────────────────────────────────────────────
+
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({
+    required this.estimate,
+    required this.onPlaceOrder,
+    required this.placing,
+    required this.canPlace,
+    required this.recalculating,
+    required this.hasAddress,
+  });
+
+  final CheckoutEstimate estimate;
+  final VoidCallback onPlaceOrder;
+  final bool placing;
+  final bool canPlace;
+  final bool recalculating;
+  final bool hasAddress;
+
+  /// Why «Оформить заказ» is disabled, in the shopper's words.
+  String? get _blocker {
+    if (recalculating) return null;
+    if (!hasAddress) return 'Укажите адрес доставки';
+    final d = estimate.delivery;
+    if (!d.isFree && d.shortfall > 0) {
+      return 'Добавьте товаров ещё на ${formatMoney(d.shortfall)} — '
+          'доставка станет бесплатной';
+    }
+    if (!d.isFree || estimate.orderTotal == null) {
+      return 'Стоимость доставки пока не рассчитана';
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final totalKnown = estimate.orderTotal != null;
+    final blocker = canPlace ? null : _blocker;
+    final reduce = MediaQuery.disableAnimationsOf(context);
+
+    final total = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          totalKnown ? 'Итого' : 'Без доставки',
+          style: const TextStyle(color: AppColors.navyMuted, fontSize: 13),
+        ),
+        AnimatedOpacity(
+          // Dimmed while the server recalculates — the number may change.
+          opacity: recalculating ? 0.4 : 1,
+          duration: reduce ? Duration.zero : const Duration(milliseconds: 150),
+          child: Text(
+            formatMoney(
+              totalKnown ? estimate.orderTotal! : estimate.itemsTotal,
+            ),
+            key: const Key('checkout-total'),
+            maxLines: 1,
+            style: const TextStyle(
+              color: AppColors.ink,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ],
+    );
+    final button = BrandButton(
+      key: const Key('checkout-place-order'),
+      label: 'Оформить заказ',
+      loading: placing,
+      onPressed: canPlace ? onPlaceOrder : null,
+    );
+    final large = MediaQuery.textScalerOf(context).scale(16) / 16 > 1.3;
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        16,
+        12 + MediaQuery.paddingOf(context).bottom,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.ink.withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (blocker != null) ...[
+            Text(
+              blocker,
+              key: const Key('checkout-blocker'),
+              style: const TextStyle(
+                color: AppColors.brandRed,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          if (large) ...[
+            total,
+            const SizedBox(height: AppSpacing.sm),
+            button,
+          ] else
+            Row(
+              children: [
+                total,
+                const SizedBox(width: AppSpacing.lg),
+                Expanded(child: button),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Orders blocked / error views ────────────────────────────────────────────────
+
+class _OrdersBlockedView extends StatelessWidget {
+  const _OrdersBlockedView();
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      child: EmptyState(
+        icon: const Icon(
+          Icons.schedule_rounded,
+          size: 56,
+          color: AppColors.brandOrange,
+        ),
+        headline: 'Приём заказов скоро откроется',
+        body:
+            'Мы готовим сервис к запуску. Корзина сохранится — '
+            'оформить заказ можно будет сразу после открытия.',
+        actionLabel: 'Написать в поддержку',
+        brandAction: true,
+        onAction: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SupportScreen()),
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorView extends StatelessWidget {
+  const _ErrorView({required this.message, required this.onRetry});
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      child: EmptyState(
+        icon: const Icon(
+          Icons.cloud_off_rounded,
+          size: 56,
+          color: AppColors.brandOrange,
+        ),
+        headline: 'Не получилось',
+        body: message,
+        actionLabel: 'Повторить',
+        brandAction: true,
+        onAction: onRetry,
+      ),
+    );
+  }
+}
+
+class _StockErrorView extends StatelessWidget {
+  const _StockErrorView({required this.errorCode, required this.onBack});
+  final String errorCode;
+  final VoidCallback onBack;
+
+  String get _message => switch (errorCode) {
+    'insufficient_stock' =>
+      'Недостаточно товара на складе. Уменьшите количество в корзине.',
+    'product_inactive' =>
+      'Один из товаров больше не продаётся. Удалите его из корзины.',
+    'product_not_found' =>
+      'Один из товаров не найден — возможно, он снят с продажи.',
+    _ => 'В корзине нет действующих товаров.',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      child: EmptyState(
+        icon: const Icon(
+          Icons.remove_shopping_cart_outlined,
+          size: 56,
+          color: AppColors.brandRed,
+        ),
+        headline: 'Состав заказа изменился',
+        body: _message,
+        actionLabel: 'Вернуться в корзину',
+        brandAction: true,
+        onAction: onBack,
       ),
     );
   }
@@ -914,7 +1538,7 @@ class _AddressSheetState extends State<_AddressSheet> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return Container(
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Padding(
@@ -938,9 +1562,7 @@ class _AddressSheetState extends State<_AddressSheet> {
               ),
               Text(
                 'Адрес доставки',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
+                style: Theme.of(context).textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 16),
@@ -950,7 +1572,9 @@ class _AddressSheetState extends State<_AddressSheet> {
                 const Center(
                   child: Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
-                    child: CircularProgressIndicator(),
+                    child: CircularProgressIndicator(
+                      color: AppColors.brandOrange,
+                    ),
                   ),
                 ),
               ] else if (widget.citiesError != null) ...[
@@ -958,6 +1582,9 @@ class _AddressSheetState extends State<_AddressSheet> {
                   icon: Icons.wifi_off_rounded,
                   text: widget.citiesError!,
                   action: TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.brandRed,
+                    ),
                     onPressed: widget.onRetryLoadCities,
                     child: const Text('Повторить'),
                   ),
@@ -974,21 +1601,27 @@ class _AddressSheetState extends State<_AddressSheet> {
                   decoration: InputDecoration(
                     labelText: 'Город',
                     errorText: _cityError,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                    border: const OutlineInputBorder(
+                      borderRadius: AppRadii.inputBorder,
+                    ),
                     contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 14),
+                      horizontal: 12,
+                      vertical: 14,
+                    ),
                   ),
                   items: widget.cities
-                      .map((c) => DropdownMenuItem(
-                            value: c.code,
-                            child: Text(c.name),
-                          ))
+                      .map(
+                        (c) => DropdownMenuItem(
+                          value: c.code,
+                          child: Text(c.name),
+                        ),
+                      )
                       .toList(),
                   onChanged: (code) {
                     if (code == null) return;
-                    final city =
-                        widget.cities.firstWhere((c) => c.code == code);
+                    final city = widget.cities.firstWhere(
+                      (c) => c.code == code,
+                    );
                     setState(() {
                       _cityCode = code;
                       _cityName = city.name;
@@ -1038,17 +1671,10 @@ class _AddressSheetState extends State<_AddressSheet> {
               ),
               const SizedBox(height: 20),
 
-              FilledButton(
+              BrandButton(
+                key: const Key('address-save'),
+                label: 'Сохранить адрес',
                 onPressed: _save,
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-                child: const Text(
-                  'Сохранить адрес',
-                  style: TextStyle(fontSize: 16),
-                ),
               ),
             ],
           ),
@@ -1075,10 +1701,15 @@ class _AddressField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        border:
-            OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        border: const OutlineInputBorder(borderRadius: AppRadii.inputBorder),
+        focusedBorder: const OutlineInputBorder(
+          borderRadius: AppRadii.inputBorder,
+          borderSide: BorderSide(color: AppColors.brandOrange, width: 1.5),
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 14,
+        ),
       ),
       textInputAction: TextInputAction.next,
     );
@@ -1107,540 +1738,10 @@ class _InfoBanner extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
-                  color: AppColors.navyMuted, fontSize: 13),
+              style: const TextStyle(color: AppColors.navyMuted, fontSize: 13),
             ),
           ),
           ?action,
-        ],
-      ),
-    );
-  }
-}
-
-// ── Summary breakdown card ─────────────────────────────────────────────────────
-
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.estimate});
-  final CheckoutEstimate estimate;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasDiscount =
-        estimate.promoDiscount > 0 || estimate.bonusApplied > 0;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadii.cardBorder,
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x0D000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          _SummaryRow(
-            label: 'Товары',
-            value: '${_fmt(estimate.subtotal)} ₸',
-          ),
-          if (estimate.promoDiscount > 0) ...[
-            const SizedBox(height: 8),
-            _SummaryRow(
-              label: 'Промокод',
-              value: '−${_fmt(estimate.promoDiscount)} ₸',
-              valueColor: AppColors.success,
-            ),
-          ],
-          if (estimate.bonusApplied > 0) ...[
-            const SizedBox(height: 8),
-            _SummaryRow(
-              label: 'Бонусы',
-              value: '−${_fmt(estimate.bonusApplied)} ₸',
-              valueColor: AppColors.success,
-            ),
-          ],
-          if (hasDiscount) ...[
-            const SizedBox(height: 10),
-            const Divider(height: 1, color: AppColors.border),
-            const SizedBox(height: 10),
-            _SummaryRow(
-              label: 'Итого товаров',
-              value: '${_fmt(estimate.itemsTotal)} ₸',
-              labelWeight: FontWeight.w600,
-              valueWeight: FontWeight.w600,
-            ),
-          ],
-          const SizedBox(height: 8),
-          _DeliveryRow(delivery: estimate.delivery),
-        ],
-      ),
-    );
-  }
-}
-
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({
-    required this.label,
-    required this.value,
-    this.valueColor = AppColors.navy,
-    this.labelWeight = FontWeight.w500,
-    this.valueWeight = FontWeight.w600,
-  });
-
-  final String label;
-  final String value;
-  final Color valueColor;
-  final FontWeight labelWeight;
-  final FontWeight valueWeight;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: TextStyle(
-                color: AppColors.navyMuted,
-                fontSize: 14,
-                fontWeight: labelWeight),
-          ),
-        ),
-        Text(
-          value,
-          style: TextStyle(
-              color: valueColor, fontSize: 14, fontWeight: valueWeight),
-        ),
-      ],
-    );
-  }
-}
-
-class _DeliveryRow extends StatelessWidget {
-  const _DeliveryRow({required this.delivery});
-  final EstimateDelivery delivery;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Expanded(
-          child: Text(
-            'Доставка',
-            style: TextStyle(
-                color: AppColors.navyMuted,
-                fontSize: 14,
-                fontWeight: FontWeight.w500),
-          ),
-        ),
-        if (delivery.isFree)
-          const Text(
-            'Бесплатно',
-            style: TextStyle(
-              color: AppColors.success,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          )
-        else
-          Flexible(
-            child: Text(
-              delivery.shortfall > 0
-                  ? 'Ещё ${_fmt(delivery.shortfall)} ₸\nдо бесплатной доставки'
-                  : 'Стоимость доставки\nпока не рассчитана',
-              textAlign: TextAlign.right,
-              style: const TextStyle(
-                color: AppColors.navyMuted,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                height: 1.3,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-// ── Bottom action bar ──────────────────────────────────────────────────────────
-
-class _BottomBar extends StatelessWidget {
-  const _BottomBar({
-    required this.estimate,
-    required this.onPlaceOrder,
-    required this.placing,
-    required this.canPlace,
-  });
-
-  final CheckoutEstimate estimate;
-  final VoidCallback onPlaceOrder;
-  final bool placing;
-  final bool canPlace;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final delivery = estimate.delivery;
-    final totalKnown = estimate.orderTotal != null;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    totalKnown ? 'Итого к оплате' : 'Итого без учёта доставки',
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(color: AppColors.navyMuted),
-                  ),
-                ),
-                Text(
-                  '${_fmt(totalKnown ? estimate.orderTotal! : estimate.itemsTotal)} ₸',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
-                  ),
-                ),
-              ],
-            ),
-            if (!totalKnown && delivery.shortfall > 0) ...[
-              const SizedBox(height: 3),
-              Text(
-                'Добавьте ещё ${_fmt(delivery.shortfall)} ₸ до бесплатной доставки',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: AppColors.navyMuted),
-              ),
-            ],
-            const SizedBox(height: 12),
-            FilledButton(
-              key: const Key('checkout-place-order'),
-              onPressed: canPlace && !placing ? onPlaceOrder : null,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: placing
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(Colors.white),
-                      ),
-                    )
-                  : const Text(
-                      'Оформить заказ',
-                      style: TextStyle(fontSize: 16),
-                    ),
-            ),
-            const SizedBox(height: 6),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Orders blocked view ────────────────────────────────────────────────────────
-
-Widget _buildOrdersBlockedView(BuildContext context) {
-  return Center(
-    child: Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.schedule_rounded, size: 56, color: AppColors.purple),
-          const SizedBox(height: 16),
-          Text(
-            'Приём заказов скоро откроется',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.navy,
-                ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Мы готовим сервис к запуску.\nСледите за обновлениями.',
-            textAlign: TextAlign.center,
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
-                ?.copyWith(color: AppColors.navyMuted),
-          ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const SupportScreen()),
-            ),
-            icon: const Icon(Icons.headset_mic_outlined, size: 18),
-            label: const Text('Поддержка'),
-            style: FilledButton.styleFrom(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-// ── Error views ────────────────────────────────────────────────────────────────
-
-class _ErrorView extends StatelessWidget {
-  const _ErrorView({required this.message, required this.onRetry});
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.cloud_off_rounded,
-                size: 52, color: AppColors.purple),
-            const SizedBox(height: 12),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Повторить'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StockErrorView extends StatelessWidget {
-  const _StockErrorView({required this.errorCode, required this.onBack});
-  final String errorCode;
-  final VoidCallback onBack;
-
-  String get _message => switch (errorCode) {
-        'insufficient_stock' =>
-          'Недостаточно товара на складе.\nУменьшите количество в корзине.',
-        'product_inactive' =>
-          'Один из товаров больше не продаётся.\nУдалите его из корзины.',
-        'product_not_found' =>
-          'Один из товаров не найден.\nВозможно, он был снят с продажи.',
-        _ => 'В корзине нет действующих товаров.',
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.remove_shopping_cart_outlined,
-              size: 52,
-              color: Colors.red.shade400,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              _message,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: onBack,
-              icon: const Icon(Icons.arrow_back_rounded),
-              label: const Text('Вернуться в корзину'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── YoCoin card ───────────────────────────────────────────────────────────────
-
-class _YoCoinCard extends StatelessWidget {
-  const _YoCoinCard({
-    required this.bonusBalance,
-    required this.useBonus,
-    required this.onToggle,
-    required this.bonusApplied,
-  });
-
-  final int bonusBalance;
-  final bool useBonus;
-  final ValueChanged<bool> onToggle;
-  final int bonusApplied;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasBalance = bonusBalance > 0;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadii.cardBorder,
-        border: (useBonus && hasBalance)
-            ? Border.all(color: AppColors.purple, width: 1.5)
-            : null,
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0D000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header row: icon + label + balance chip
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, hasBalance ? 0 : 10),
-            child: Row(
-              children: [
-                const Icon(Icons.toll_rounded,
-                    size: 18, color: AppColors.purple),
-                const SizedBox(width: 8),
-                const Text(
-                  'YoCoin',
-                  style: TextStyle(
-                    color: AppColors.navy,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const Spacer(),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: hasBalance
-                        ? AppColors.purpleSoft
-                        : AppColors.border,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    '${_fmt(bonusBalance)} ₸',
-                    style: TextStyle(
-                      color: hasBalance
-                          ? AppColors.purple
-                          : AppColors.navyMuted,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          if (!hasBalance) ...[
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: Text(
-                'Бонусов пока нет — зарабатывайте за каждый заказ',
-                style: TextStyle(color: AppColors.navyMuted, fontSize: 13),
-              ),
-            ),
-          ] else ...[
-            SwitchListTile(
-              value: useBonus,
-              onChanged: onToggle,
-              title: const Text(
-                'Использовать YoCoin',
-                style: TextStyle(
-                  color: AppColors.navy,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              subtitle: useBonus && bonusApplied > 0
-                  ? Text(
-                      'Спишется ${_fmt(bonusApplied)} ₸',
-                      style: const TextStyle(
-                          color: AppColors.purple,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500),
-                    )
-                  : null,
-              activeThumbColor: AppColors.purple,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-              visualDensity: VisualDensity.compact,
-            ),
-          ],
-
-          const Divider(height: 1, color: AppColors.border),
-          // "Как это работает" link
-          InkWell(
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const YoCoinScreen()),
-            ),
-            borderRadius:
-                const BorderRadius.vertical(bottom: Radius.circular(12)),
-            child: const Padding(
-              padding: EdgeInsets.fromLTRB(16, 9, 16, 9),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.info_outline_rounded,
-                      size: 14, color: AppColors.purple),
-                  SizedBox(width: 4),
-                  Text(
-                    'Как это работает',
-                    style: TextStyle(
-                      color: AppColors.purple,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -1657,7 +1758,7 @@ class _SavedAddressPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       constraints: BoxConstraints(
@@ -1710,7 +1811,7 @@ class _SavedAddressPicker extends StatelessWidget {
                         ? Icons.location_on_rounded
                         : Icons.location_on_outlined,
                     color: addr.isDefault
-                        ? AppColors.purple
+                        ? AppColors.brandRed
                         : AppColors.navyMuted,
                     size: 20,
                   ),
@@ -1718,21 +1819,25 @@ class _SavedAddressPicker extends StatelessWidget {
                     text.isEmpty ? 'Адрес не заполнен' : text,
                     style: TextStyle(
                       fontSize: 14,
-                      color: text.isEmpty ? AppColors.navyMuted : AppColors.navy,
+                      color: text.isEmpty
+                          ? AppColors.navyMuted
+                          : AppColors.navy,
                     ),
                   ),
                   trailing: addr.isDefault
                       ? Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
-                            color: AppColors.purpleSoft,
+                            color: AppColors.peachSoft,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: const Text(
                             'Основной',
                             style: TextStyle(
-                              color: AppColors.purple,
+                              color: AppColors.brandRed,
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
@@ -1750,10 +1855,3 @@ class _SavedAddressPicker extends StatelessWidget {
     );
   }
 }
-
-// ── Formatting ─────────────────────────────────────────────────────────────────
-
-String _fmt(int amount) => amount.toString().replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-      (m) => '${m[1]} ',
-    );
