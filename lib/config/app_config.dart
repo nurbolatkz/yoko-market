@@ -12,6 +12,12 @@ abstract final class AppConfig {
   /// Mock until the backend is ready: --dart-define=MOCK_WALLET=false
   static const mockWallet = bool.fromEnvironment('MOCK_WALLET', defaultValue: true);
 
+  /// «Уведомления» feed (`/notifications`, waiting-backend-endpoints/
+  /// notifications.md). Mock until the backend is ready:
+  /// --dart-define=MOCK_NOTIFICATIONS=false
+  static const mockNotifications =
+      bool.fromEnvironment('MOCK_NOTIFICATIONS', defaultValue: true);
+
   /// «Мой кошелёк» entry point. Hidden in release builds while the wallet is
   /// mocked, so real users never see demo balances; visible in debug /
   /// UI-preview builds and as soon as `MOCK_WALLET=false`.

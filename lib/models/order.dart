@@ -52,15 +52,7 @@ class OrderSummary {
   final int promoDiscount;
   final int bonusUsed;
 
-  String get statusLabel => switch (status) {
-        'pending_payment' => 'Ожидает оплаты',
-        'payment_received' => 'Оплата получена',
-        'confirmed' => 'Подтверждён',
-        'shipped' => 'В доставке',
-        'delivered' => 'Доставлен',
-        'cancelled' => 'Отменён',
-        _ => status,
-      };
+  String get statusLabel => orderStatusLabel(status);
 
   Color get statusColor => switch (status) {
         'delivered' => const Color(0xFF23804A),
@@ -86,3 +78,14 @@ class OrderSummary {
         bonusUsed: (j['bonus_used'] as num?)?.toInt() ?? 0,
       );
 }
+
+/// Russian label of an order status (orders list, notifications).
+String orderStatusLabel(String status) => switch (status) {
+      'pending_payment' => 'Ожидает оплаты',
+      'payment_received' => 'Оплата получена',
+      'confirmed' => 'Подтверждён',
+      'shipped' => 'В доставке',
+      'delivered' => 'Доставлен',
+      'cancelled' => 'Отменён',
+      _ => status,
+    };

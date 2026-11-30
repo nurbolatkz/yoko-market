@@ -77,6 +77,15 @@ abstract final class AppGradients {
     end: Alignment.bottomRight,
   );
 
+  /// Large cards with white text (Profile level card): red → magenta keeps
+  /// small white text above 4.5 : 1 contrast, unlike the orange end of
+  /// [brand].
+  static const level = LinearGradient(
+    colors: [AppColors.brandRed, AppColors.brandMagenta],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
   /// Home page background.
   static const homeBackground = LinearGradient(
     colors: [AppColors.peachTop, AppColors.peachBottom],

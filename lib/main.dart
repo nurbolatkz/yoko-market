@@ -11,6 +11,7 @@ import 'providers/address_provider.dart';
 import 'providers/auth_provider.dart';
 import 'preview/preview_fixtures.dart';
 import 'providers/market_provider.dart';
+import 'providers/notifications_provider.dart';
 import 'providers/orders_provider.dart';
 import 'providers/wishlist_provider.dart';
 import 'screens/auth/phone_screen.dart';
@@ -119,6 +120,9 @@ class YokoMarketApp extends StatelessWidget {
         ),
         ChangeNotifierProvider<OrdersProvider>(
           create: (_) => OrdersProvider(),
+        ),
+        ChangeNotifierProvider<NotificationsProvider>(
+          create: (_) => NotificationsProvider(),
         ),
         // AddressProvider loads saved addresses when authenticated, clears on logout.
         ChangeNotifierProxyProvider<AuthProvider, AddressProvider>(

@@ -1,174 +1,271 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_config.dart';
+import '../models/loyalty.dart';
+import '../models/wallet.dart';
 import '../providers/address_provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/notifications_provider.dart';
 import '../providers/orders_provider.dart';
+import '../services/loyalty_api.dart';
+import '../services/wallet_api.dart';
 import '../theme/app_theme.dart';
-import '../widgets/ui/error_state.dart';
+import '../utils/format.dart';
+import '../widgets/profile/profile_extras.dart';
+import '../widgets/profile/profile_level_card.dart';
+import '../widgets/profile/profile_menu.dart';
+import '../widgets/ui/brand_button.dart';
+import '../widgets/ui/empty_state.dart';
 import 'addresses_screen.dart';
 import 'auth/account_recovery_screen.dart';
 import 'auth/phone_screen.dart';
 import 'delivery_info_screen.dart';
 import 'invite_screen.dart';
+import 'notifications_screen.dart';
 import 'orders_screen.dart';
+import 'personal_data_screen.dart';
 import 'reorder_screen.dart';
 import 'settings_screen.dart';
-import 'personal_data_screen.dart';
 import 'support_screen.dart';
-import 'yocoin_history_screen.dart';
-import '../config/app_config.dart';
 import 'wallet_screen.dart';
+import 'yocoin_history_screen.dart';
 
-// Profile screen uses a light-lavender tint (#F8F7FC) rather than the app's
-// default warm-white (#FAF9F6) to match the design reference.
-const _kProfileBg = Color(0xFFF8F7FC);
-
+/// «Профиль» in the YO market style (client mockup 18.jpg, last screen;
+/// grouping after the Sandyq profile the client liked): header card, level
+/// card (monthly cashback), «Пригласите друга», quick tiles, grouped menu.
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, this.walletApi, this.loyaltyApi});
+
+  /// Injected in tests.
+  final WalletApi? walletApi;
+  final LoyaltyApi? loyaltyApi;
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
 
     if (auth.state == AuthState.unknown) {
-      return const Scaffold(backgroundColor: _kProfileBg);
+      return const Scaffold(backgroundColor: AppColors.peachBottom);
     }
-
     if (auth.state == AuthState.sessionExpired) {
-      return Scaffold(
-        appBar: AppBar(
-          title: const Text('Профиль',
-              style: TextStyle(fontWeight: FontWeight.w700)),
-        ),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.lock_outline_rounded,
-                    size: 64, color: AppColors.navyMuted),
-                const SizedBox(height: 16),
-                Text(
-                  'Сессия истекла',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.navy,
-                      ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Войдите снова, чтобы увидеть заказы и бонусы.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.navyMuted, height: 1.4),
-                ),
-                const SizedBox(height: 28),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const PhoneScreen()),
-                    ),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: const Text('Войти', style: TextStyle(fontSize: 16)),
-                  ),
-                ),
-              ],
-            ),
+      return _Frame(
+        child: EmptyState(
+          icon: const Icon(
+            Icons.lock_outline_rounded,
+            size: 56,
+            color: AppColors.brandOrange,
           ),
+          headline: 'Сессия истекла',
+          body: 'Войдите снова, чтобы увидеть заказы и бонусы.',
+          actionLabel: 'Войти',
+          brandAction: true,
+          onAction: () => _openLogin(context),
         ),
       );
     }
-
     if (auth.state == AuthState.sessionError) {
-      return Scaffold(
-        appBar: AppBar(
-          title: const Text('Профиль',
-              style: TextStyle(fontWeight: FontWeight.w700)),
-        ),
-        body: Center(
-          child: ErrorState(
-            message: 'Проверьте интернет и попробуйте ещё раз.',
-            onRetry: () => context.read<AuthProvider>().retryInit(),
+      return _Frame(
+        child: EmptyState(
+          icon: const Icon(
+            Icons.cloud_off_rounded,
+            size: 56,
+            color: AppColors.brandOrange,
           ),
+          headline: 'Не получилось',
+          body: 'Проверьте интернет и попробуйте ещё раз.',
+          actionLabel: 'Повторить',
+          brandAction: true,
+          onAction: () => context.read<AuthProvider>().retryInit(),
         ),
       );
     }
-
     if (!auth.isAuthenticated) {
       return _GuestView(
-        onLogin: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const PhoneScreen()),
-        ),
+        loyaltyApi: loyaltyApi,
+        onLogin: () => _openLogin(context),
       );
     }
+    return _AuthenticatedView(
+      auth: auth,
+      walletApi: walletApi,
+      loyaltyApi: loyaltyApi,
+    );
+  }
 
-    return _AuthenticatedView(auth: auth);
+  static void _openLogin(BuildContext context) =>
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const PhoneScreen()));
+}
+
+/// Peach page with the centred «Профиль» title.
+class _Frame extends StatelessWidget {
+  const _Frame({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.peachBottom,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _Title(),
+            Expanded(child: SingleChildScrollView(child: child)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Title extends StatelessWidget {
+  const _Title();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(16, 14, 16, 8),
+      child: Text(
+        'Профиль',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: AppColors.brandRed,
+          fontSize: 21,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
   }
 }
 
 // ── Guest view ────────────────────────────────────────────────────────────────
 
-class _GuestView extends StatelessWidget {
-  const _GuestView({required this.onLogin});
+class _GuestView extends StatefulWidget {
+  const _GuestView({required this.onLogin, this.loyaltyApi});
 
   final VoidCallback onLogin;
+  final LoyaltyApi? loyaltyApi;
+
+  @override
+  State<_GuestView> createState() => _GuestViewState();
+}
+
+class _GuestViewState extends State<_GuestView> {
+  LoyaltyRules? _rules;
+
+  @override
+  void initState() {
+    super.initState();
+    (widget.loyaltyApi ?? LoyaltyApi())
+        .getRules()
+        .then((r) {
+          if (mounted) setState(() => _rules = r);
+        })
+        .catchError((_) {});
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Профиль', style: TextStyle(fontWeight: FontWeight.bold)),
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.person_outline_rounded,
-                size: 72,
-                color: AppColors.purple,
+    final r = _rules;
+    final perks = <(IconData, String)>[
+      if (r != null && r.registrationBonus > 0)
+        (
+          Icons.redeem_rounded,
+          '${formatNumber(r.registrationBonus)} YoCoin за регистрацию',
+        ),
+      if (r != null && r.maxPercent > 0)
+        (Icons.toll_rounded, 'Кэшбэк до ${r.maxPercent} % каждый месяц'),
+      (Icons.local_shipping_rounded, 'Статусы заказов и уведомления'),
+    ];
+    return _Frame(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: AppRadii.cardBorder,
               ),
-              const SizedBox(height: 16),
-              Text(
-                'Войдите в аккаунт',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Чтобы отслеживать заказы и накапливать бонусы',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: onLogin,
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 72,
+                      height: 72,
+                      decoration: const BoxDecoration(
+                        color: AppColors.peachSoft,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.person_rounded,
+                        size: 40,
+                        color: AppColors.brandRed,
+                      ),
                     ),
                   ),
-                  child: const Text('Войти', style: TextStyle(fontSize: 16)),
-                ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Войдите в аккаунт',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  for (final (icon, text) in perks)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        children: [
+                          Icon(icon, color: AppColors.brandOrange, size: 22),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              text,
+                              style: const TextStyle(
+                                color: AppColors.ink,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  BrandButton(
+                    key: const Key('profile-login'),
+                    label: 'Войти по номеру телефона',
+                    onPressed: widget.onLogin,
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            ProfileMenuGroup(
+              children: [
+                ProfileMenuRow(
+                  icon: Icons.local_shipping_outlined,
+                  title: 'Доставка и оплата',
+                  onTap: () => _push(context, const DeliveryInfoScreen()),
+                ),
+                ProfileMenuRow(
+                  icon: Icons.support_agent_rounded,
+                  title: 'Поддержка и вопросы',
+                  onTap: () => _push(context, const SupportScreen()),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -178,194 +275,207 @@ class _GuestView extends StatelessWidget {
 // ── Authenticated view ────────────────────────────────────────────────────────
 
 class _AuthenticatedView extends StatefulWidget {
-  const _AuthenticatedView({required this.auth});
+  const _AuthenticatedView({
+    required this.auth,
+    this.walletApi,
+    this.loyaltyApi,
+  });
 
   final AuthProvider auth;
+  final WalletApi? walletApi;
+  final LoyaltyApi? loyaltyApi;
 
   @override
   State<_AuthenticatedView> createState() => _AuthenticatedViewState();
 }
 
 class _AuthenticatedViewState extends State<_AuthenticatedView> {
+  Wallet? _wallet;
+  LoyaltyRules? _rules;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      context.read<OrdersProvider>().fetchOrders(context.read<AuthProvider>());
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    final auth = context.read<AuthProvider>();
+    context.read<OrdersProvider>().fetchOrders(auth);
+    final token = await auth.getAccessToken();
+    if (!mounted || token == null) return;
+    context.read<NotificationsProvider>().load(token);
+
+    (widget.loyaltyApi ?? LoyaltyApi())
+        .getRules()
+        .then((r) {
+          if (mounted) setState(() => _rules = r);
+        })
+        .catchError((_) {});
+
+    // Wallet is a mock until the backend serves it — only where the
+    // wallet itself is visible (debug / preview), never as real numbers in
+    // a release build.
+    if (AppConfig.walletVisible || widget.walletApi != null) {
+      (widget.walletApi ?? WalletApi())
+          .getWallet(token)
+          .then((w) {
+            if (mounted) setState(() => _wallet = w);
+          })
+          .catchError((_) {});
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final user = widget.auth.user!;
     final op = context.watch<OrdersProvider>();
+    final unread = context.watch<NotificationsProvider>().unreadCount;
     final lastDelivered = (!op.loading && op.error == null)
         ? op.orders.where((o) => o.status == 'delivered').firstOrNull
         : null;
+    final rules = _rules;
+    final wallet = _wallet;
+    final walletAvailable = AppConfig.walletVisible || widget.walletApi != null;
+
+    final inviteText = rules != null && rules.referralBonus > 0
+        ? 'Поделитесь кодом — ${formatNumber(rules.referralBonus)} YoCoin '
+              'за каждого друга'
+        : 'Поделитесь своим кодом с друзьями';
 
     return Scaffold(
-      backgroundColor: _kProfileBg,
-      appBar: AppBar(
-        backgroundColor: _kProfileBg,
-        title: const Text('Профиль'),
-        actions: [
-          TextButton.icon(
-            onPressed: () => _confirmLogout(context, widget.auth),
-            icon: const Icon(Icons.logout, size: 18),
-            label: const Text('Выйти'),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-        children: [
-          // 1. Header: greeting + phone
-          _ProfileHeader(phone: user.phone, fullName: user.fullName),
-          const SizedBox(height: 16),
-
-          // 2. Loyalty card — taps through to YoCoin history
-          GestureDetector(
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const YoCoinHistoryScreen(),
+      backgroundColor: AppColors.peachBottom,
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          color: AppColors.brandOrange,
+          onRefresh: _load,
+          child: ListView(
+            key: const Key('profile-list'),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+            children: [
+              const _Title(),
+              _HeaderCard(
+                name: user.fullName,
+                phone: user.phone,
+                onEdit: () => _push(context, const PersonalDataScreen()),
               ),
-            ),
-            child: _LoyaltyCard(
-              balance: user.bonusBalance,
-              tierLabel: user.loyaltyTierLabel,
-            ),
-          ),
-
-          // 3. Reorder button — only visible when a delivered order exists
-          if (lastDelivered != null) ...[
-            const SizedBox(height: 12),
-            _ReorderButton(
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ReorderScreen(order: lastDelivered),
+              const SizedBox(height: AppSpacing.md),
+              ProfileLevelCard(
+                yocoin: user.bonusBalance,
+                giftBalance: wallet?.giftBalance ?? 0,
+                cashback: wallet?.cashback,
+                rules: rules,
+                onTap: () => _push(
+                  context,
+                  walletAvailable
+                      ? const WalletScreen()
+                      : const YoCoinHistoryScreen(),
                 ),
               ),
-            ),
-          ],
-
-          // 4. Menu
-          const SizedBox(height: 16),
-          _buildMenu(context),
-        ],
+              const SizedBox(height: AppSpacing.md),
+              InviteBanner(
+                subtitle: inviteText,
+                onTap: () => _push(context, const InviteScreen()),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: ProfileQuickTile(
+                      key: const Key('profile-orders'),
+                      icon: Icons.receipt_long_rounded,
+                      label: 'Мои заказы',
+                      onTap: () => _push(context, const OrdersScreen()),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: ProfileQuickTile(
+                      key: const Key('profile-notifications'),
+                      icon: Icons.notifications_rounded,
+                      label: 'Уведомления',
+                      badge: unread,
+                      onTap: () => _push(context, const NotificationsScreen()),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              ProfileMenuGroup(
+                children: [
+                  if (lastDelivered != null)
+                    ProfileMenuRow(
+                      icon: Icons.replay_rounded,
+                      title: 'Повторить последний заказ',
+                      onTap: () =>
+                          _push(context, ReorderScreen(order: lastDelivered)),
+                    ),
+                  if (walletAvailable)
+                    ProfileMenuRow(
+                      key: const Key('profile-wallet'),
+                      icon: Icons.account_balance_wallet_rounded,
+                      title: 'Мой кошелёк',
+                      value: (wallet?.giftBalance ?? 0) > 0
+                          ? formatMoney(wallet!.giftBalance)
+                          : null,
+                      onTap: () => _push(context, const WalletScreen()),
+                    ),
+                  ProfileMenuRow(
+                    icon: Icons.toll_rounded,
+                    title: 'История YoCoin',
+                    value: formatNumber(user.bonusBalance),
+                    onTap: () => _push(context, const YoCoinHistoryScreen()),
+                  ),
+                  ProfileMenuRow(
+                    icon: Icons.location_on_rounded,
+                    title: 'Мои адреса',
+                    onTap: () => _push(context, const AddressesScreen()),
+                  ),
+                  ProfileMenuRow(
+                    icon: Icons.local_shipping_rounded,
+                    title: 'Доставка и оплата',
+                    onTap: () => _push(context, const DeliveryInfoScreen()),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              ProfileMenuGroup(
+                children: [
+                  ProfileMenuRow(
+                    icon: Icons.support_agent_rounded,
+                    title: 'Поддержка и вопросы',
+                    onTap: () => _push(context, const SupportScreen()),
+                  ),
+                  ProfileMenuRow(
+                    icon: Icons.manage_search_rounded,
+                    title: 'Найти старые заказы',
+                    onTap: () => _push(context, const AccountRecoveryScreen()),
+                  ),
+                  ProfileMenuRow(
+                    icon: Icons.settings_rounded,
+                    title: 'Настройки',
+                    onTap: () => _push(context, const SettingsScreen()),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              ProfileMenuGroup(
+                children: [
+                  ProfileMenuRow(
+                    key: const Key('profile-logout'),
+                    icon: Icons.logout_rounded,
+                    title: 'Выйти',
+                    destructive: true,
+                    onTap: () => _confirmLogout(context, widget.auth),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
-    );
-  }
-
-  Widget _buildMenu(BuildContext context) {
-    return Column(
-      children: [
-        // Мои заказы → existing OrdersScreen
-        _MenuItem(
-          title: 'Мои заказы',
-          subtitle: 'Статусы и история',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const OrdersScreen()),
-          ),
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (_) => const AccountRecoveryScreen()),
-            ),
-            icon: const Icon(Icons.history_rounded,
-                size: 18, color: AppColors.navyMuted),
-            label: const Text('Не видите старые заказы?',
-                style:
-                    TextStyle(color: AppColors.navyMuted, fontSize: 13)),
-          ),
-        ),
-        const SizedBox(height: 8),
-        _MenuItem(
-          title: 'История монет',
-          subtitle: 'Начисления и списания',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const YoCoinHistoryScreen()),
-          ),
-        ),
-        if (AppConfig.walletVisible) ...[
-          const SizedBox(height: 8),
-          _MenuItem(
-            title: 'Мой кошелёк',
-            subtitle: 'Подарочные карты, YoCoin и кэшбэк',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const WalletScreen()),
-            ),
-          ),
-        ],
-        const SizedBox(height: 8),
-        _MenuItem(
-          title: 'Пригласить друга',
-          subtitle: 'Код и условия приглашения',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const InviteScreen()),
-          ),
-        ),
-        const SizedBox(height: 8),
-        const _MenuItem(
-          title: 'Игры',
-          subtitle: 'Развлечения и награды',
-        ),
-        const SizedBox(height: 8),
-        _MenuItem(
-          title: 'Мои адреса',
-          subtitle: 'Адреса доставки',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AddressesScreen()),
-          ),
-        ),
-        const SizedBox(height: 8),
-        _MenuItem(
-          title: 'Доставка и оплата',
-          subtitle: 'Условия, города, способы оплаты',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const DeliveryInfoScreen()),
-          ),
-        ),
-        const SizedBox(height: 8),
-        _MenuItem(
-          title: 'Личные данные',
-          subtitle: 'Имя и контактная информация',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const PersonalDataScreen()),
-          ),
-        ),
-        const SizedBox(height: 8),
-        _MenuItem(
-          title: 'Поддержка / FAQ',
-          subtitle: 'Вопросы, доставка, возврат',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const SupportScreen()),
-          ),
-        ),
-        const SizedBox(height: 8),
-        _MenuItem(
-          title: 'Настройки',
-          subtitle: 'Версия, политика, выход',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const SettingsScreen()),
-          ),
-        ),
-      ],
     );
   }
 
@@ -374,15 +484,19 @@ class _AuthenticatedViewState extends State<_AuthenticatedView> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Выйти из аккаунта?'),
+        content: const Text('Корзина и избранное останутся на телефоне.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Отмена'),
           ),
-          FilledButton(
+          TextButton(
+            key: const Key('profile-logout-confirm'),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
             onPressed: () {
               ctx.read<OrdersProvider>().clearOrders();
               ctx.read<AddressProvider>().clear();
+              ctx.read<NotificationsProvider>().clear();
               auth.logout();
               Navigator.pop(ctx);
             },
@@ -394,255 +508,100 @@ class _AuthenticatedViewState extends State<_AuthenticatedView> {
   }
 }
 
-// ── Profile header ────────────────────────────────────────────────────────────
-
-class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({required this.phone, required this.fullName});
-
-  final String phone;
-  final String? fullName;
-
-  @override
-  Widget build(BuildContext context) {
-    final first = _firstName(fullName);
-    final greeting = first != null ? 'Сәлем, $first' : 'Сәлем!';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          greeting,
-          style: const TextStyle(
-            color: AppColors.navy,
-            fontSize: 26,
-            fontWeight: FontWeight.w800,
-            height: 1.15,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          _formatPhone(phone),
-          style: const TextStyle(
-            color: AppColors.navyMuted,
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ── Loyalty card ──────────────────────────────────────────────────────────────
-
-class _LoyaltyCard extends StatelessWidget {
-  const _LoyaltyCard({required this.balance, required this.tierLabel});
-
-  final int balance;
-  final String? tierLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = (tierLabel ?? 'МОИ YOCOIN').toUpperCase();
-    return Semantics(
-      label: 'Бонусный баланс: $balance YoCoin',
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: const BoxDecoration(
-          color: AppColors.purple,
-          borderRadius: AppRadii.cardBorder,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.70),
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.8,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _fmtBalance(balance),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 38,
-                fontWeight: FontWeight.w800,
-                height: 1.1,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'Бонусы для следующих покупок',
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.75),
-                fontSize: 13,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Container(height: 1, color: Colors.white.withValues(alpha: 0.15)),
-            const SizedBox(height: 14),
-            const Text(
-              'До 10% кэшбэка · До 100% заказа бонусами',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Бесплатная доставка от 10 000 ₸',
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.75),
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Reorder button ────────────────────────────────────────────────────────────
-
-class _ReorderButton extends StatelessWidget {
-  const _ReorderButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: FilledButton.icon(
-        onPressed: onTap,
-        icon: const Icon(Icons.replay_rounded, size: 18),
-        label: const Text('Повторить заказ'),
-        style: FilledButton.styleFrom(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadii.button),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Menu item ─────────────────────────────────────────────────────────────────
-
-class _MenuItem extends StatelessWidget {
-  const _MenuItem({
-    required this.title,
-    required this.subtitle,
-    this.onTap,
+/// Avatar with the initial · name · phone · edit (mockup header card).
+class _HeaderCard extends StatelessWidget {
+  const _HeaderCard({
+    required this.name,
+    required this.phone,
+    required this.onEdit,
   });
 
-  final String title;
-  final String subtitle;
-  final VoidCallback? onTap;
-
-  bool get _available => onTap != null;
+  final String? name;
+  final String phone;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: _available,
-      enabled: _available,
-      label: _available ? null : '$title — скоро',
-      child: Material(
+    final n = name?.trim() ?? '';
+    final initial = n.isEmpty ? null : n.characters.first.toUpperCase();
+    return Container(
+      key: const Key('profile-header'),
+      padding: const EdgeInsets.fromLTRB(16, 14, 6, 14),
+      decoration: const BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppRadii.cardBorder,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: AppRadii.cardBorder,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Row(
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: const BoxDecoration(
+              gradient: AppGradients.level,
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: initial != null
+                ? Text(
+                    initial,
+                    style: const TextStyle(
+                      color: AppColors.surface,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  )
+                : const Icon(
+                    Icons.person_rounded,
+                    color: AppColors.surface,
+                    size: 28,
+                  ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          color: _available ? AppColors.navy : AppColors.navyMuted,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: const TextStyle(
-                          color: AppColors.navyMuted,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w400,
-                          height: 1.3,
-                        ),
-                      ),
-                    ],
+                Text(
+                  n.isEmpty ? 'Сәлем!' : n,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    height: 1.2,
                   ),
                 ),
-                const SizedBox(width: 12),
-                if (_available)
-                  const Icon(
-                    Icons.chevron_right_rounded,
+                const SizedBox(height: 2),
+                Text(
+                  formatPhone(phone),
+                  style: const TextStyle(
                     color: AppColors.navyMuted,
-                    size: 20,
-                  )
-                else
-                  const _SoonBadge(),
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
           ),
-        ),
+          IconButton(
+            key: const Key('profile-edit'),
+            tooltip: 'Личные данные',
+            onPressed: onEdit,
+            color: AppColors.ink,
+            icon: const Icon(Icons.edit_square),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _SoonBadge extends StatelessWidget {
-  const _SoonBadge();
+void _push(BuildContext context, Widget screen) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.purpleSoft,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: const Text(
-        'Скоро',
-        style: TextStyle(
-          color: AppColors.purple,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.2,
-        ),
-      ),
-    );
-  }
-}
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-// Returns the first name from a full name string, or null if unavailable.
-String? _firstName(String? fullName) {
-  if (fullName == null || fullName.trim().isEmpty) return null;
-  return fullName.trim().split(RegExp(r'\s+')).first;
-}
-
-// Formats an E.164 KZ phone number (+7XXXXXXXXXX) as +7 XXX XXX XX XX.
-String _formatPhone(String phone) {
+/// +77012345678 → «+7 701 234 56 78».
+String formatPhone(String phone) {
   final digits = phone.replaceAll(RegExp(r'\D'), '');
   if (digits.length == 11 && digits.startsWith('7')) {
     final n = digits.substring(1);
@@ -650,13 +609,4 @@ String _formatPhone(String phone) {
         '${n.substring(6, 8)} ${n.substring(8, 10)}';
   }
   return phone;
-}
-
-// Formats an integer balance with thousands separators (space-separated).
-String _fmtBalance(int amount) {
-  if (amount == 0) return '0';
-  return amount.toString().replaceAllMapped(
-    RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-    (m) => '${m[1]} ',
-  );
 }

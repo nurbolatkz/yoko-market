@@ -1,0 +1,237 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yokomarket/models/order.dart';
+import 'package:yokomarket/providers/address_provider.dart';
+import 'package:yokomarket/providers/auth_provider.dart';
+import 'package:yokomarket/providers/notifications_provider.dart';
+import 'package:yokomarket/providers/orders_provider.dart';
+import 'package:yokomarket/screens/notifications_screen.dart';
+import 'package:yokomarket/screens/order_detail_screen.dart';
+import 'package:yokomarket/screens/profile_screen.dart';
+import 'package:yokomarket/services/auth_service.dart';
+import 'package:yokomarket/services/loyalty_api.dart';
+import 'package:yokomarket/services/notifications_api.dart';
+import 'package:yokomarket/services/orders_api.dart';
+import 'package:yokomarket/services/preview_auth.dart';
+import 'package:yokomarket/services/wallet_api.dart';
+import 'package:yokomarket/theme/app_theme.dart';
+
+final _now = DateTime(2026, 11, 20, 15, 0);
+
+class _Orders extends OrdersApi {
+  _Orders(this.orders);
+  final List<OrderSummary> orders;
+
+  @override
+  Future<List<OrderSummary>> getOrders({required String token}) async => orders;
+}
+
+class _Guest extends AuthService {
+  @override
+  Future<bool> hasSession() async => false;
+
+  @override
+  Future<String?> getAccessToken() async => null;
+}
+
+OrderSummary _order(String status) => OrderSummary(
+  id: 'demo-order-1042',
+  orderNumber: 'A-1042',
+  status: status,
+  totalAmount: 13170,
+  items: const [],
+  address: 'г. Алматы, пр. Абая, 10',
+  createdAt: _now,
+  promoDiscount: 0,
+  bonusUsed: 0,
+);
+
+late NotificationsProvider _notifications;
+
+Future<void> _pump(
+  WidgetTester tester, {
+  required Widget home,
+  bool guest = false,
+  List<OrderSummary> orders = const [],
+  Size size = const Size(390, 844),
+  double scale = 1,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final auth = AuthProvider(
+    authService: guest ? _Guest() : PreviewAuthService(),
+  );
+  await auth.init();
+  _notifications = NotificationsProvider(
+    api: MockNotificationsApi(delay: Duration.zero, now: _now),
+  );
+  await tester.pumpWidget(
+    MediaQuery(
+      data: MediaQueryData(size: size, textScaler: TextScaler.linear(scale)),
+      child: MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: auth),
+          ChangeNotifierProvider(
+            create: (_) => OrdersProvider(api: _Orders(orders)),
+          ),
+          ChangeNotifierProvider(create: (_) => AddressProvider()),
+          ChangeNotifierProvider.value(value: _notifications),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light,
+          debugShowCheckedModeBanner: false,
+          home: home,
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+ProfileScreen _profile() => ProfileScreen(
+  walletApi: MockWalletApi(delay: Duration.zero, clock: () => _now),
+  loyaltyApi: MockLoyaltyApi(delay: Duration.zero),
+);
+
+void main() {
+  setUpAll(() async {
+    final loader = FontLoader('NunitoSans');
+    for (final w in ['Regular', 'SemiBold', 'Bold', 'ExtraBold']) {
+      loader.addFont(
+        Future.value(
+          ByteData.sublistView(
+            File('assets/fonts/NunitoSans_$w.ttf').readAsBytesSync(),
+          ),
+        ),
+      );
+    }
+    await loader.load();
+  });
+
+  group('Profile', () {
+    testWidgets('header, level card from the server numbers, invite, unread', (
+      tester,
+    ) async {
+      await _pump(tester, home: _profile());
+
+      expect(find.text('Айгерим Бекова'), findsOneWidget);
+      expect(find.text('+7 701 234 56 78'), findsOneWidget);
+
+      // MockWalletApi: 62 500 ₸ this month → 3 %, 37 500 ₸ to 5 %.
+      expect(find.text('Кэшбэк 3 %'), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('profile-level-caption')))
+            .data,
+        startsWith('Ещё 37 500 ₸ до 5 %'),
+      );
+      // Ladder from LoyaltyRules.
+      for (final p in ['3 %', '5 %', '10 %']) {
+        expect(find.text(p), findsOneWidget);
+      }
+      // YoCoin from the profile, not from the mock wallet.
+      expect(find.text('YoCoin 4 200'), findsOneWidget);
+
+      expect(
+        find.textContaining('300 YoCoin за каждого друга'),
+        findsOneWidget,
+      );
+      // 4 unread in the mock feed.
+      expect(_notifications.unreadCount, 4);
+      expect(find.bySemanticsLabel('Уведомления, 4 новых'), findsOneWidget);
+      // The old «Игры — скоро» row did nothing.
+      expect(find.text('Игры'), findsNothing);
+    });
+
+    testWidgets('logout asks first', (tester) async {
+      await _pump(tester, home: _profile());
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('profile-logout')),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.byKey(const Key('profile-logout')));
+      await tester.pumpAndSettle();
+      expect(find.text('Выйти из аккаунта?'), findsOneWidget);
+      await tester.tap(find.text('Отмена'));
+      await tester.pumpAndSettle();
+      expect(find.text('Выйти из аккаунта?'), findsNothing);
+    });
+
+    testWidgets('guest: perks from the loyalty rules and a login button', (
+      tester,
+    ) async {
+      await _pump(tester, home: _profile(), guest: true);
+      expect(find.text('Войдите в аккаунт'), findsOneWidget);
+      expect(find.text('1 000 YoCoin за регистрацию'), findsOneWidget);
+      expect(find.text('Кэшбэк до 10 % каждый месяц'), findsOneWidget);
+      expect(find.byKey(const Key('profile-login')), findsOneWidget);
+    });
+
+    testWidgets('no overflow at 360 dp × 1.5', (tester) async {
+      await _pump(
+        tester,
+        home: _profile(),
+        size: const Size(360, 740),
+        scale: 1.5,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.drag(
+        find.byKey(const Key('profile-list')),
+        const Offset(0, -3000),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Notifications', () {
+    testWidgets('grouped by day, unread dots, «Прочитать все»', (tester) async {
+      await _pump(tester, home: NotificationsScreen(now: _now));
+
+      expect(find.text('Сегодня'), findsOneWidget);
+      expect(find.text('Вчера'), findsOneWidget);
+      expect(find.text('Заказ A-1042 доставлен'), findsOneWidget);
+      expect(find.text('Доставлен'), findsOneWidget); // status chip
+      expect(find.byKey(const Key('unread-n1')), findsOneWidget);
+      expect(find.byKey(const Key('unread-n5')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('notifications-read-all')));
+      await tester.pumpAndSettle();
+      expect(_notifications.unreadCount, 0);
+      expect(find.byKey(const Key('unread-n1')), findsNothing);
+      expect(find.byKey(const Key('notifications-read-all')), findsNothing);
+    });
+
+    testWidgets('order notification opens that order and is marked read', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        home: NotificationsScreen(now: _now),
+        orders: [_order('delivered')],
+      );
+      await tester.tap(find.text('Заказ A-1042 в пути'));
+      await tester.pumpAndSettle();
+      expect(find.byType(OrderDetailScreen), findsOneWidget);
+      expect(_notifications.unreadCount, 3);
+    });
+
+    testWidgets('no overflow at 360 dp × 1.5', (tester) async {
+      await _pump(
+        tester,
+        home: NotificationsScreen(now: _now),
+        size: const Size(360, 740),
+        scale: 1.5,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+}
