@@ -104,11 +104,12 @@ class _HomeCityChipState extends State<HomeCityChip> {
         ),
         const SizedBox(width: 4),
         Flexible(
+          // Wraps at large text instead of «Выберит…».
           child: Text(
             name,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: AppType.subhead.copyWith(fontWeight: FontWeight.w600),
+            style: AppType.subhead.copyWith(fontWeight: FontWeight.w500),
           ),
         ),
         const SizedBox(width: 2),

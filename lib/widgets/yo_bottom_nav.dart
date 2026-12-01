@@ -27,9 +27,11 @@ class YoNavItem {
 /// covers page content: every tab's last card scrolls fully above it. With
 /// Increase Contrast the capsule turns solid white (transparency fallback).
 ///
-/// Labels are never shrunk below the user's text size. When they do not all
-/// fit, the active tab keeps its label and the others show icons only (with
-/// tooltips and full semantics). VoiceOver reads each tab as «Каталог,
+/// Five equal-width destinations, every label always visible. Like the iOS
+/// tab bar, labels grow with the user's text size only up to 1.3× (HIG: tab
+/// bar labels don't need to scale with the content); a label that still
+/// doesn't fit a narrow slot is scaled down to fit rather than hidden. Long
+/// press shows the full name; VoiceOver reads each tab as «Каталог,
 /// вкладка 2 из 5» with its selected state.
 class YoBottomNav extends StatelessWidget {
   const YoBottomNav({
@@ -47,34 +49,39 @@ class YoBottomNav extends StatelessWidget {
   static const _barPadding = 6.0;
   static const _slotPadding = 4.0;
 
+  /// Largest text scale the tab bar follows.
+  static const maxLabelScale = 1.3;
+
   @override
   Widget build(BuildContext context) {
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: maxLabelScale,
+      child: Builder(builder: _build),
+    );
+  }
+
+  Widget _build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
     final labelHeight = scaler.scale(labelStyle.fontSize!) * labelStyle.height!;
     // icon 24 + gap 2 + label + slot padding 2 × 6 + bar padding + border.
     final barHeight = 24 + 2 + labelHeight + 12 + 2 * _barPadding + 2;
     final solid = MediaQuery.highContrastOf(context);
 
-    final content = LayoutBuilder(
-      builder: (context, c) {
-        final allFit = _labelsFit(
-          context,
-          c.maxWidth / items.length - 2 * _slotPadding,
-        );
+    final content = Builder(
+      builder: (context) {
         return Semantics(
           role: SemanticsRole.tabBar,
           explicitChildNodes: true,
           child: Row(
             children: [
               for (var i = 0; i < items.length; i++)
+                // Equal widths: the selected tab never takes more room.
                 Expanded(
-                  flex: !allFit && i == currentIndex ? 2 : 1,
                   child: _NavButton(
                     key: Key('nav-${items[i].label}'),
                     item: items[i],
                     position: '${i + 1} из ${items.length}',
                     selected: i == currentIndex,
-                    showLabel: allFit || i == currentIndex,
                     onTap: () => onSelected(i),
                   ),
                 ),
@@ -132,27 +139,6 @@ class YoBottomNav extends StatelessWidget {
       ),
     );
   }
-
-  bool _labelsFit(BuildContext context, double slotWidth) {
-    final scaler = MediaQuery.textScalerOf(context);
-    // Measure with the exact style the label is painted with (theme font,
-    // selected weight — the widest case).
-    final style = DefaultTextStyle.of(context).style
-        .merge(labelStyle)
-        .copyWith(fontWeight: FontWeight.w600);
-    for (final item in items) {
-      final painter = TextPainter(
-        text: TextSpan(text: item.label, style: style),
-        textScaler: scaler,
-        textDirection: Directionality.of(context),
-        maxLines: 1,
-      )..layout();
-      final fits = painter.width <= slotWidth;
-      painter.dispose();
-      if (!fits) return false;
-    }
-    return true;
-  }
 }
 
 class _NavButton extends StatelessWidget {
@@ -161,14 +147,12 @@ class _NavButton extends StatelessWidget {
     required this.item,
     required this.position,
     required this.selected,
-    required this.showLabel,
     required this.onTap,
   });
 
   final YoNavItem item;
   final String position;
   final bool selected;
-  final bool showLabel;
   final VoidCallback onTap;
 
   @override
@@ -208,23 +192,30 @@ class _NavButton extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           icon,
-          if (showLabel) ...[
-            const SizedBox(height: 2),
-            Text(
+          const SizedBox(height: 2),
+          // Always visible; scaled down only if a narrow slot needs it.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
               item.label,
               maxLines: 1,
               softWrap: false,
-              overflow: TextOverflow.visible,
               style: YoBottomNav.labelStyle.copyWith(
                 color: fg,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
-          ],
+          ),
         ],
       ),
     );
-    if (!showLabel) body = Tooltip(message: item.label, child: body);
+    body = Tooltip(
+      message: item.label,
+      // Long press (Large Content Viewer-like); taps go to the tab.
+      triggerMode: TooltipTriggerMode.longPress,
+      excludeFromSemantics: true,
+      child: body,
+    );
     return Semantics(
       role: SemanticsRole.tab,
       button: true,

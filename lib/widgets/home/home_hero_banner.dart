@@ -9,16 +9,38 @@ import '../ui/skeleton.dart';
 /// ready banner fits exactly and its baked-in text is never cropped.
 const double kHeroBannerAspect = 2.4;
 
+/// How an illustration banner arranges its Flutter-drawn copy and photo.
+enum HeroBannerLayout {
+  /// Standard widths: copy over the left part of the photo, faces clear on
+  /// the right (the approved composition).
+  horizontal,
+
+  /// Narrow screens (< 340 pt): copy and photo in separate regions side by
+  /// side — the copy never covers the faces.
+  compact,
+
+  /// Large accessibility text: photo on top, then heading, description and
+  /// CTA at full width.
+  stacked;
+
+  /// Chosen from the available width and the user's text size.
+  static HeroBannerLayout of(BuildContext context, double width) {
+    if (MediaQuery.textScalerOf(context).scale(10) > 13) return stacked;
+    if (width < 340) return compact;
+    return horizontal;
+  }
+}
+
 /// Home hero carousel (YO market design).
 ///
 /// Two image formats, decided by [BannerItem.imageKind]:
 /// - **ready** — the image already contains the text: shown whole
-///   (`BoxFit.contain`), Flutter adds no text on top;
-/// - **illustration** — an image without text: Flutter draws title, subtitle
-///   and — only when the banner has a working action — a CTA in the free
-///   left area, away from the faces on the right.
-/// A banner without an image becomes a compact text card, never a large
-/// empty fill.
+///   (`BoxFit.contain`, 2.4:1), Flutter adds no text on top;
+/// - **illustration** — an image without text: Flutter draws the full title,
+///   subtitle and — only when the banner has a working action — the CTA, in
+///   one of three [HeroBannerLayout]s. Nothing is truncated: the carousel
+///   height is measured from the actual copy, not fixed.
+/// A banner without an image becomes a text card.
 class HomeHeroCarousel extends StatefulWidget {
   const HomeHeroCarousel({
     super.key,
@@ -53,22 +75,21 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
   Widget build(BuildContext context) {
     final banners = widget.banners;
     if (banners.isEmpty) return const SizedBox.shrink();
-    final allTextOnly = banners.every((b) => b.imageUrl == null);
     final reduce = MediaQuery.disableAnimationsOf(context);
     return LayoutBuilder(
       builder: (context, c) {
-        // Ready banners keep the image's own proportions (text baked in,
-        // never cropped). Illustration banners draw their copy in Flutter,
-        // so they are at least as tall as that copy needs at the current
-        // width and text size — nothing is clipped at 320 pt or 2× text.
-        final imageHeight = c.maxWidth / kHeroBannerAspect;
-        final height = allTextOnly
-            ? _textCardHeight(context)
-            : banners.any((b) => b.isIllustration && b.imageUrl != null)
-            ? (imageHeight > _copyHeight(context, c.maxWidth)
-                  ? imageHeight
-                  : _copyHeight(context, c.maxWidth))
-            : imageHeight;
+        final width = c.maxWidth;
+        final layout = HeroBannerLayout.of(context, width);
+        // Every page gets the height of the tallest one — measured, so the
+        // copy is always complete.
+        var height = 0.0;
+        // Pages before the last have an 8 pt gap on the right, so a card
+        // is that much narrower than the carousel — measure at card width.
+        final cardWidth = banners.length > 1 ? width - AppSpacing.sm : width;
+        for (final b in banners) {
+          final h = heroBannerHeight(context, b, cardWidth, layout);
+          if (h > height) height = h;
+        }
         void go(int i) {
           if (i < 0 || i >= banners.length) return;
           reduce
@@ -93,6 +114,7 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
               child: SizedBox(
                 height: height,
                 child: PageView.builder(
+                  key: const Key('home-hero'),
                   controller: _ctrl,
                   itemCount: banners.length,
                   onPageChanged: (i) => setState(() => _current = i),
@@ -102,6 +124,7 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
                     ),
                     child: _HeroCard(
                       banner: banners[i],
+                      layout: layout,
                       onOpen: () => widget.onOpen(banners[i]),
                       onAction: () => widget.onAction(banners[i]),
                     ),
@@ -118,24 +141,108 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
       },
     );
   }
+}
 
-  double _textCardHeight(BuildContext context) =>
-      96 + (MediaQuery.textScalerOf(context).scale(16) - 16) * 3;
+// ── Sizes and measuring ───────────────────────────────────────────────────────
 
-  /// Height the Flutter-drawn copy of an illustration banner needs:
-  /// padding + title (2–3 lines) + subtitle + 44 pt CTA, at the current
-  /// text size and the copy column width (56 % of the card).
-  double _copyHeight(BuildContext context, double width) {
-    final t = MediaQuery.textScalerOf(context);
-    final copyWidth = width * _copyFactor(context);
-    final titleLines = copyWidth < 190 || t.scale(20) > 26 ? 3 : 2;
-    final title = t.scale(_titleSize) * 1.15 * titleLines;
-    final subtitle = t.scale(_subtitleSize) * 1.25 * (t.scale(10) > 13 ? 1 : 2);
-    final ctaText = t.scale(_ctaSize) * 1.25 * (t.scale(10) > 15 ? 2 : 1);
-    final cta = ctaText + 16 < AppSpacing.minTouch
-        ? AppSpacing.minTouch
-        : ctaText + 16;
-    return 2 * AppSpacing.md + title + 4 + subtitle + AppSpacing.sm + cta;
+const double _titleSize = 20;
+const double _subtitleSize = 14;
+const double _ctaSize = 15;
+const _copyPadding = EdgeInsets.fromLTRB(16, 14, 12, 14);
+
+/// Share of the card width used by the copy in [HeroBannerLayout.horizontal]
+/// (faces on the right stay clear) and [HeroBannerLayout.compact].
+const double _horizontalCopy = 0.56;
+const double _compactCopy = 0.6;
+
+/// Photo height in [HeroBannerLayout.stacked]: a 2:1 band above the copy.
+const double _stackedPhotoAspect = 2.0;
+
+TextStyle _title(BuildContext c) => DefaultTextStyle.of(c).style.merge(
+  const TextStyle(
+    color: AppColors.ink,
+    fontSize: _titleSize,
+    height: 1.15,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.3,
+  ),
+);
+
+TextStyle _subtitle(BuildContext c) => DefaultTextStyle.of(c).style.merge(
+  const TextStyle(color: AppColors.ink, fontSize: _subtitleSize, height: 1.3),
+);
+
+TextStyle _cta(BuildContext c) => DefaultTextStyle.of(c).style.merge(
+  const TextStyle(
+    color: AppColors.surface,
+    fontSize: _ctaSize,
+    height: 1.25,
+    fontWeight: FontWeight.w600,
+  ),
+);
+
+String _ctaLabel(BannerItem b) => b.actionLabel?.isNotEmpty == true
+    ? b.actionLabel!
+    : (b.actionType == 'product' ? 'Смотреть товар' : 'К покупкам');
+
+double _textHeight(
+  BuildContext context,
+  String text,
+  TextStyle style,
+  double w,
+) {
+  final tp = TextPainter(
+    text: TextSpan(text: text, style: style),
+    textScaler: MediaQuery.textScalerOf(context),
+    textDirection: Directionality.of(context),
+  )..layout(maxWidth: w < 1 ? 1 : w);
+  final h = tp.height;
+  tp.dispose();
+  return h;
+}
+
+/// Height of the full copy block (title, subtitle, CTA) at [width].
+double _copyHeight(BuildContext context, BannerItem b, double width) {
+  final inner = width - _copyPadding.horizontal;
+  var h =
+      _copyPadding.vertical +
+      _textHeight(context, b.title, _title(context), inner);
+  final sub = b.subtitle;
+  if (sub != null && sub.isNotEmpty) {
+    h += 4 + _textHeight(context, sub, _subtitle(context), inner);
+  }
+  if (b.hasAction) {
+    // CTA: 16 + label + 4 + 16 icon + 16 padding; the label wraps if needed.
+    final label = _textHeight(context, _ctaLabel(b), _cta(context), inner - 52);
+    final cta = label + 16;
+    h +=
+        AppSpacing.sm + (cta < AppSpacing.minTouch ? AppSpacing.minTouch : cta);
+  }
+  return h;
+}
+
+/// Height one banner needs at [width] in [layout]. Public for tests.
+double heroBannerHeight(
+  BuildContext context,
+  BannerItem b,
+  double width,
+  HeroBannerLayout layout,
+) {
+  final image = width / kHeroBannerAspect;
+  if (b.imageUrl == null) {
+    final copy = _copyHeight(context, b, width - 32);
+    return copy < 96 ? 96 : copy;
+  }
+  if (!b.isIllustration) return image;
+  switch (layout) {
+    case HeroBannerLayout.horizontal:
+      final copy = _copyHeight(context, b, width * _horizontalCopy);
+      return copy > image ? copy : image;
+    case HeroBannerLayout.compact:
+      final copy = _copyHeight(context, b, width * _compactCopy);
+      return copy > image ? copy : image;
+    case HeroBannerLayout.stacked:
+      return width / _stackedPhotoAspect + _copyHeight(context, b, width);
   }
 }
 
@@ -152,14 +259,18 @@ class HomeHeroSkeleton extends StatelessWidget {
   }
 }
 
+// ── Cards ─────────────────────────────────────────────────────────────────────
+
 class _HeroCard extends StatelessWidget {
   const _HeroCard({
     required this.banner,
+    required this.layout,
     required this.onOpen,
     required this.onAction,
   });
 
   final BannerItem banner;
+  final HeroBannerLayout layout;
   final VoidCallback onOpen;
   final VoidCallback onAction;
 
@@ -170,7 +281,12 @@ class _HeroCard extends StatelessWidget {
     if (url == null) {
       child = _TextCard(banner: banner);
     } else if (banner.isIllustration) {
-      child = _IllustrationCard(banner: banner, url: url, onAction: onAction);
+      child = _IllustrationCard(
+        banner: banner,
+        url: url,
+        layout: layout,
+        onAction: onAction,
+      );
     } else {
       child = _ReadyImage(banner: banner, url: url);
     }
@@ -218,111 +334,126 @@ class _ReadyImage extends StatelessWidget {
   }
 }
 
-/// Image without text: Flutter draws the copy on the left free area.
+/// Image without text: Flutter draws the complete copy, never over faces.
 class _IllustrationCard extends StatelessWidget {
   const _IllustrationCard({
     required this.banner,
     required this.url,
+    required this.layout,
     required this.onAction,
   });
 
   final BannerItem banner;
   final String url;
+  final HeroBannerLayout layout;
   final VoidCallback onAction;
+
+  Widget _photo(BuildContext context, double width) {
+    final px = (width * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(
+      600,
+      2048,
+    );
+    return Image(
+      image: appImageProviderSized(url, px),
+      fit: BoxFit.cover,
+      // Faces sit on the right of the illustration — keep them in frame.
+      alignment: Alignment.centerRight,
+      excludeFromSemantics: true,
+      errorBuilder: (_, _, _) => const ColoredBox(color: AppColors.peachSoft),
+    );
+  }
+
+  Widget _copy(BuildContext context) {
+    final sub = banner.subtitle;
+    return Padding(
+      padding: _copyPadding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // No maxLines: the carousel is measured to fit the full copy.
+          Text(banner.title, style: _title(context)),
+          if (sub != null && sub.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(sub, style: _subtitle(context)),
+          ],
+          if (banner.hasAction) ...[
+            const SizedBox(height: AppSpacing.sm),
+            _Cta(label: _ctaLabel(banner), onTap: onAction),
+          ],
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final subtitle = banner.subtitle;
-    final largeText = MediaQuery.textScalerOf(context).scale(10) > 13;
     return LayoutBuilder(
       builder: (context, c) {
-        final px = (c.maxWidth * MediaQuery.devicePixelRatioOf(context))
-            .ceil()
-            .clamp(600, 2048);
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            Image(
-              image: appImageProviderSized(url, px),
-              fit: BoxFit.cover,
-              // Faces sit on the right of the illustration — keep them.
-              alignment: Alignment.centerRight,
-              errorBuilder: (_, _, _) =>
-                  const ColoredBox(color: AppColors.peachSoft),
-            ),
-            // Soft wash behind the copy only; the right side stays clear.
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.peachTop,
-                    AppColors.peachTop.withValues(alpha: 0),
-                  ],
-                  // Wider wash when the copy column widens at large text sizes.
-                  stops: _copyFactor(context) > 0.6
-                      ? const [0.55, 0.95]
-                      : const [0.25, 0.62],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.md,
-              ),
-              child: FractionallySizedBox(
-                widthFactor: _copyFactor(context),
-                alignment: Alignment.centerLeft,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        banner.title,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.ink,
-                          fontSize: _titleSize,
-                          height: 1.15,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
+        switch (layout) {
+          case HeroBannerLayout.horizontal:
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                _photo(context, c.maxWidth),
+                // Soft wash behind the copy only; the faces stay clear.
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        AppColors.peachTop,
+                        AppColors.peachTop.withValues(alpha: 0),
+                      ],
+                      stops: const [0.3, 0.62],
                     ),
-                    if (subtitle != null && subtitle.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        maxLines: largeText ? 1 : 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.ink,
-                          fontSize: _subtitleSize,
-                          height: 1.25,
-                        ),
-                      ),
-                    ],
-                    if (banner.hasAction) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      _Cta(
-                        label: banner.actionLabel?.isNotEmpty == true
-                            ? banner.actionLabel!
-                            : (banner.actionType == 'product'
-                                  ? 'Смотреть товар'
-                                  : 'К покупкам'),
-                        onTap: onAction,
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(
+                    width: c.maxWidth * _horizontalCopy,
+                    child: _copy(context),
+                  ),
+                ),
+              ],
+            );
+          case HeroBannerLayout.compact:
+            // Separate regions: copy on a solid panel, photo beside it.
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  flex: (_compactCopy * 100).round(),
+                  child: ColoredBox(
+                    color: AppColors.peachTop,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _copy(context),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: ((1 - _compactCopy) * 100).round(),
+                  child: _photo(context, c.maxWidth * (1 - _compactCopy)),
+                ),
+              ],
+            );
+          case HeroBannerLayout.stacked:
+            return ColoredBox(
+              color: AppColors.peachTop,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: c.maxWidth / _stackedPhotoAspect,
+                    child: _photo(context, c.maxWidth),
+                  ),
+                  _copy(context),
+                ],
               ),
-            ),
-          ],
-        );
+            );
+        }
       },
     );
   }
@@ -343,6 +474,7 @@ class _Cta extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
+          key: const Key('hero-cta'),
           constraints: const BoxConstraints(minHeight: AppSpacing.minTouch),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: const BoxDecoration(
@@ -352,20 +484,8 @@ class _Cta extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Flexible(
-                // Wraps instead of «К покуп…» at large text sizes.
-                child: Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.surface,
-                    fontSize: _ctaSize,
-                    height: 1.25,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
+              // Wraps — never «К покуп…».
+              Flexible(child: Text(label, style: _cta(context))),
               const SizedBox(width: 4),
               const Icon(
                 Icons.arrow_forward_rounded,
@@ -380,7 +500,7 @@ class _Cta extends StatelessWidget {
   }
 }
 
-/// No image (or the image failed): compact soft card, never a large fill.
+/// No image (or the image failed): soft text card with the full copy.
 class _TextCard extends StatelessWidget {
   const _TextCard({required this.banner});
 
@@ -390,13 +510,7 @@ class _TextCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final subtitle = banner.subtitle;
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppColors.surface, AppColors.peachSoft],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
+      decoration: const BoxDecoration(color: AppColors.peachTop),
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
@@ -409,26 +523,9 @@ class _TextCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    banner.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.ink,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+                  Text(banner.title, style: _title(context)),
                   if (subtitle != null && subtitle.isNotEmpty)
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.navyMuted,
-                        fontSize: 13,
-                      ),
-                    ),
+                    Text(subtitle, style: _subtitle(context)),
                 ],
               ),
             ),
@@ -475,13 +572,3 @@ class _Dots extends StatelessWidget {
     );
   }
 }
-
-const double _titleSize = 20;
-const double _subtitleSize = 13;
-const double _ctaSize = 15;
-
-/// Width share of the Flutter-drawn copy on an illustration banner: 56 %
-/// (faces stay clear on the right); 80 % at large text sizes, so the title
-/// and the button are not cut to «К покуп…».
-double _copyFactor(BuildContext context) =>
-    MediaQuery.textScalerOf(context).scale(10) > 13 ? 0.8 : 0.56;

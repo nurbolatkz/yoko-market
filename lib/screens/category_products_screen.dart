@@ -11,6 +11,7 @@ import '../utils/format.dart';
 import '../widgets/catalog/catalog_filter_sheet.dart';
 import '../widgets/catalog/catalog_sort_button.dart';
 import '../widgets/connected_product_card.dart';
+import '../widgets/ui/app_product_card.dart';
 import '../widgets/ui/brand_chip.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/error_state.dart';
@@ -343,8 +344,7 @@ class _Toolbar extends StatelessWidget {
 double productCardExtent(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
   final card = (width - 2 * 16 - 12) / 2;
-  final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
-  return card / 0.6 + (scale - 1) * 80;
+  return AppProductCard.heightFor(context, card);
 }
 
 class _ProductGridSkeleton extends StatelessWidget {

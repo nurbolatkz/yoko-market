@@ -101,8 +101,11 @@ abstract final class AppRadii {
   static const chip = 20.0;
   static const image = 16.0;
 
-  /// iOS search field / text field.
+  /// iOS text field.
   static const field = 12.0;
+
+  /// Home search field: softer, close to the capsule of the tab bar.
+  static const search = 22.0;
 
   /// Floating tab bar capsule.
   static const capsule = 30.0;

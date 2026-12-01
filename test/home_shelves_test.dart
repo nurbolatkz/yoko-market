@@ -99,12 +99,13 @@ void main() {
     final scroll = find.byKey(const Key('home-scroll'));
     for (
       var i = 0;
-      i < 10 && find.text('Нет в наличии').evaluate().isEmpty;
+      i < 10 && find.textContaining('Нет в наличии').evaluate().isEmpty;
       i++
     ) {
       await tester.drag(scroll, const Offset(0, -300));
       await tester.pump();
     }
-    expect(find.text('Нет в наличии'), findsWidgets);
+    // In the meta line under the name («Размер M · Нет в наличии»).
+    expect(find.textContaining('Нет в наличии'), findsWidgets);
   });
 }

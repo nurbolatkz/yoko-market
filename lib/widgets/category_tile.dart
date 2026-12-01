@@ -12,6 +12,7 @@ class CategoryTile extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.labelSize = 11,
+    this.maxLines = 2,
     required this.child,
   });
 
@@ -19,8 +20,12 @@ class CategoryTile extends StatelessWidget {
   final VoidCallback onTap;
   final Widget child;
 
-  /// 11 on the Home row, 12.5 in the Catalog grid.
+  /// 12 on the Home row, 12.5 in the Catalog grid.
   final double labelSize;
+
+  /// 2 in the fixed-height Catalog grid; null on Home, where the row is
+  /// measured to fit every label in full.
+  final int? maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -52,8 +57,8 @@ class CategoryTile extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             label,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+            maxLines: maxLines,
+            overflow: maxLines == null ? null : TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: TextStyle(
               color: AppColors.ink,
@@ -79,7 +84,7 @@ class CategoryTileImage extends StatelessWidget {
     // so no product is cropped and every tile reads at the same scale.
     return LayoutBuilder(
       builder: (context, c) => Padding(
-        padding: EdgeInsets.all(c.maxWidth * 0.06),
+        padding: EdgeInsets.all(c.maxWidth * 0.04),
         child: Image(
           image: appImageProviderSized(
             url,

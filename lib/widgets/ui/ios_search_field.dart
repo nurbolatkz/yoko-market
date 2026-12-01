@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 
-/// iOS-style search field (HIG › Search fields): 44 pt rounded field with a
+/// iOS-style search field (HIG › Search fields): 46 pt rounded field with a
 /// magnifier, a clear button while there is text, and «Отмена» while it is
 /// focused — Cancel clears the text and dismisses the keyboard.
 ///
@@ -95,20 +95,20 @@ class _IosSearchFieldState extends State<IosSearchField> {
               )
             : null,
         isDense: true,
-        constraints: const BoxConstraints(minHeight: AppSpacing.minTouch),
-        contentPadding: const EdgeInsets.symmetric(vertical: 11),
+        constraints: const BoxConstraints(minHeight: 46),
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
         filled: true,
         fillColor: AppColors.surface.withValues(alpha: 0.92),
         border: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(AppRadii.field)),
+          borderRadius: BorderRadius.all(Radius.circular(AppRadii.search)),
           borderSide: BorderSide.none,
         ),
         enabledBorder: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(AppRadii.field)),
+          borderRadius: BorderRadius.all(Radius.circular(AppRadii.search)),
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(AppRadii.field)),
+          borderRadius: const BorderRadius.all(Radius.circular(AppRadii.search)),
           borderSide: BorderSide(
             color: AppColors.brandOrange.withValues(alpha: 0.6),
           ),

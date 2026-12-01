@@ -18,8 +18,23 @@ import '../ui/pressable_scale.dart';
 /// Two items only (HIG › Toolbars: keep bars uncluttered). The balance is the
 /// real profile `bonus_balance`; the unread count comes from
 /// [NotificationsProvider], the same one Profile uses.
+///
+/// At large text sizes the header has no room for the balance next to the
+/// logo, so [HomeHeaderActions] keeps only the bell (or «Войти») and
+/// [HomeHeaderActions.secondRow] shows the YoCoin pill — with its amount —
+/// on its own line under the logo.
 class HomeHeaderActions extends StatefulWidget {
-  const HomeHeaderActions({super.key});
+  const HomeHeaderActions({super.key}) : secondRow = false;
+
+  /// The YoCoin pill on its own row; empty unless the text is large and the
+  /// shopper is signed in.
+  const HomeHeaderActions.secondRow({super.key}) : secondRow = true;
+
+  final bool secondRow;
+
+  /// Text large enough that the balance moves to the second row.
+  static bool largeText(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
 
   @override
   State<HomeHeaderActions> createState() => _HomeHeaderActionsState();
@@ -51,8 +66,17 @@ class _HomeHeaderActionsState extends State<HomeHeaderActions> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    // Large text: the pill keeps only its icon so the logo is not squeezed.
-    final compact = MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
+    final large = HomeHeaderActions.largeText(context);
+    const compact = false;
+
+    if (widget.secondRow) {
+      if (!large || !auth.isAuthenticated) return const SizedBox.shrink();
+      final balance = auth.user?.bonusBalance ?? 0;
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: _yocoin(balance, compact),
+      );
+    }
 
     if (!auth.isAuthenticated) {
       return _Pill(
@@ -68,27 +92,30 @@ class _HomeHeaderActionsState extends State<HomeHeaderActions> {
     _loadNotifications();
     final balance = auth.user?.bonusBalance ?? 0;
     final unread = context.watch<NotificationsProvider>().unreadCount;
+    final bell = _Bell(
+      unread: unread,
+      onTap: () => _push(const NotificationsScreen()),
+    );
+    if (large) return bell;
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: [
-        _Pill(
-          key: const Key('home-yocoin'),
-          icon: Icons.toll_rounded,
-          iconColor: AppColors.brandAmber,
-          label: formatNumber(balance),
-          semanticLabel: 'YoCoin: ${formatNumber(balance)}',
-          compact: compact,
-          onTap: () => _push(
-            AppConfig.walletVisible
-                ? const WalletScreen()
-                : const YoCoinHistoryScreen(),
-          ),
-        ),
-        const SizedBox(width: 6),
-        _Bell(unread: unread, onTap: () => _push(const NotificationsScreen())),
-      ],
+      children: [_yocoin(balance, compact), const SizedBox(width: 6), bell],
     );
   }
+
+  Widget _yocoin(int balance, bool compact) => _Pill(
+    key: const Key('home-yocoin'),
+    icon: Icons.toll_rounded,
+    iconColor: AppColors.brandAmber,
+    label: formatNumber(balance),
+    semanticLabel: 'YoCoin: ${formatNumber(balance)}',
+    compact: compact,
+    onTap: () => _push(
+      AppConfig.walletVisible
+          ? const WalletScreen()
+          : const YoCoinHistoryScreen(),
+    ),
+  );
 }
 
 /// White pill: icon + short label (balance or «Войти»).

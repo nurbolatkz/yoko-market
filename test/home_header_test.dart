@@ -70,9 +70,41 @@ void main() {
     expect(find.byType(NotificationsScreen), findsOneWidget);
   });
 
-  testWidgets('large text: the pill keeps only its icon', (tester) async {
-    await _pump(tester, service: PreviewAuthService(), scale: 1.5);
-    expect(find.text('4 200'), findsNothing);
-    expect(find.bySemanticsLabel('YoCoin: 4 200'), findsOneWidget);
+  testWidgets('large text: bell in the header, balance on its own row', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final auth = AuthProvider(authService: PreviewAuthService());
+    await auth.init();
+    final np = NotificationsProvider(
+      api: MockNotificationsApi(delay: Duration.zero),
+    );
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: auth),
+          ChangeNotifierProvider.value(value: np),
+        ],
+        child: const MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: Scaffold(
+              body: Column(
+                children: [HomeHeaderActions(), HomeHeaderActions.secondRow()],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Exactly one balance pill — on the second row — and it keeps the amount.
+    expect(find.byKey(const Key('home-yocoin')), findsOneWidget);
+    expect(find.text('4 200'), findsOneWidget);
+    expect(find.byKey(const Key('home-bell')), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('home-yocoin'))).dy,
+      greaterThan(tester.getTopLeft(find.byKey(const Key('home-bell'))).dy),
+    );
   });
 }

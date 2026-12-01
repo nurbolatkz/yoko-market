@@ -109,7 +109,15 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
     // Each row only when it adds something: the live API may ignore
     // sort=sales / sort=new and return the popular list again.
-    final popular = provider.featuredProducts.take(_rowLimit).toList();
+    // Home is a shop window: products that can be bought come first. Stable
+    // order inside each group; nothing is hidden and the backend order is
+    // otherwise kept (no merchandising rule is changed).
+    List<Product> inStockFirst(List<Product> l) => [
+      ...l.where((p) => p.inStock),
+      ...l.where((p) => !p.inStock),
+    ];
+    final popular =
+        inStockFirst(provider.featuredProducts.take(_rowLimit).toList());
     List<Product> distinct(List<Product> list) {
       final l = list.take(_rowLimit).toList();
       final same = l.length == popular.length &&
@@ -120,10 +128,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
     final bestSellers = provider.bestSellersLoading
         ? const <Product>[]
-        : distinct(provider.bestSellerProducts);
+        : inStockFirst(distinct(provider.bestSellerProducts));
     final newArrivals = provider.newArrivalsLoading
         ? const <Product>[]
-        : distinct(provider.newArrivalProducts.where((p) => p.isNew).toList());
+        : inStockFirst(
+            distinct(provider.newArrivalProducts.where((p) => p.isNew).toList()),
+          );
 
     return Scaffold(
       // Below the decorative image the page continues in its bottom colour.
@@ -159,6 +169,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     sliver: SliverList.list(
                       children: [
                         const _Header(),
+                        // Large text: YoCoin balance on its own row.
+                        const HomeHeaderActions.secondRow(),
                         const SizedBox(height: AppSpacing.sm),
                         IosSearchField(
                           fieldKey: const Key('home-search'),
@@ -187,6 +199,16 @@ class _CatalogScreenState extends State<CatalogScreen> {
                             onAction: _openBannerAction,
                           ),
                           const SizedBox(height: AppSpacing.related),
+                        ],
+                        // Accessible entry to the whole catalogue, also at
+                        // the end of the list («Все категории»).
+                        if (provider.homeCategoryObjects.isNotEmpty) ...[
+                          _SectionHeader(
+                            title: 'Категории',
+                            onSeeAll: widget.onAllCategories ??
+                                () => widget.onCategorySelected('All'),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
                         ],
                         HomeCategoryRow(
                           categories: provider.homeCategoryObjects,
@@ -446,7 +468,7 @@ class _Header extends StatelessWidget {
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
-              child: YoMarketLogo(height: 32),
+              child: YoMarketLogo(height: 34),
             ),
           ),
           SizedBox(width: AppSpacing.sm),
@@ -608,9 +630,8 @@ class _HorizontalProductRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final wishlist = context.watch<WishlistProvider>();
     // Same proportions as the 2-column grid card, grown with text scale.
-    final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
-    // A little more compact than the grid card (client mockup shelf).
-    final height = _cardWidth / 0.66 + (scale - 1) * 60;
+    // Exactly the height the card content needs at this text size.
+    final height = AppProductCard.heightFor(context, _cardWidth);
     return SizedBox(
       height: height,
       child: ListView.separated(

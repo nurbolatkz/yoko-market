@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'category_products_screen.dart' show productCardExtent;
 import '../models/product.dart';
 import '../providers/auth_provider.dart';
 import '../providers/market_provider.dart';
@@ -273,9 +274,10 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                 sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  // Height from the card's own content (all text sizes).
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
-                    childAspectRatio: 0.60,
+                    mainAxisExtent: productCardExtent(context),
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
                   ),
@@ -473,47 +475,56 @@ class _SearchSuggestions extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            childAspectRatio: 0.60,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-          ),
-          itemCount: products.length,
-          itemBuilder: (context, i) {
-            final p = products[i];
-            final cartQty = market.cartQuantityFor(p.id);
-            final canAdd = p.inStock && cartQty < p.stockQuantity;
-            return AppProductCard(
-              product: p,
-              cartQty: cartQty,
-              isFavorite: wishlist.isFavorite(p.id),
-              imageKeyPrefix: 'catalog-suggest',
-              onTap: () => Navigator.push(
+        // Card height from its content at the actual column width.
+        LayoutBuilder(
+          builder: (context, c) => GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisExtent: AppProductCard.heightFor(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => ProductDetailScreen(product: p),
-                ),
+                (c.maxWidth - 12) / 2,
               ),
-              onFavorite: () async {
-                final token = await auth.getAccessToken();
-                if (!context.mounted) return;
-                context.read<WishlistProvider>().toggle(p, accessToken: token);
-              },
-              onAdd: canAdd ? () => market.addToCart(p) : null,
-              onDecrement: () {
-                if (cartQty > 1) {
-                  market.updateQuantity(p.id, cartQty - 1);
-                } else {
-                  market.removeFromCart(p.id);
-                }
-              },
-              onIncrement: canAdd ? () => market.addToCart(p) : null,
-            );
-          },
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+            ),
+            itemCount: products.length,
+            itemBuilder: (context, i) {
+              final p = products[i];
+              final cartQty = market.cartQuantityFor(p.id);
+              final canAdd = p.inStock && cartQty < p.stockQuantity;
+              return AppProductCard(
+                product: p,
+                cartQty: cartQty,
+                isFavorite: wishlist.isFavorite(p.id),
+                imageKeyPrefix: 'catalog-suggest',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ProductDetailScreen(product: p),
+                  ),
+                ),
+                onFavorite: () async {
+                  final token = await auth.getAccessToken();
+                  if (!context.mounted) return;
+                  context.read<WishlistProvider>().toggle(
+                    p,
+                    accessToken: token,
+                  );
+                },
+                onAdd: canAdd ? () => market.addToCart(p) : null,
+                onDecrement: () {
+                  if (cartQty > 1) {
+                    market.updateQuantity(p.id, cartQty - 1);
+                  } else {
+                    market.removeFromCart(p.id);
+                  }
+                },
+                onIncrement: canAdd ? () => market.addToCart(p) : null,
+              );
+            },
+          ),
         ),
       ],
     );
