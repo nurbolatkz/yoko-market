@@ -577,7 +577,8 @@ class _HeaderCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    formatPhone(phone),
+                    _phoneForWrap(formatPhone(phone)),
+                    semanticsLabel: formatPhone(phone),
                     style: AppType.subhead.copyWith(color: AppColors.navyMuted),
                   ),
                 ],
@@ -603,6 +604,15 @@ class _HeaderCard extends StatelessWidget {
 
 void _push(BuildContext context, Widget screen) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+
+/// «+7 701 234 56 78» → may break only after the operator code
+/// («+7 701 / 234 56 78»), never as «… 56 / 78», at large text sizes.
+String _phoneForWrap(String formatted) {
+  final parts = formatted.split(' ');
+  if (parts.length != 5) return formatted;
+  const nb = '\u00A0';
+  return '${parts[0]}$nb${parts[1]} ${parts.sublist(2).join(nb)}';
+}
 
 /// +77012345678 → «+7 701 234 56 78».
 String formatPhone(String phone) {

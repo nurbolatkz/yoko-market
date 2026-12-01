@@ -127,7 +127,12 @@ void main() {
       await _pump(tester, home: _profile());
 
       expect(find.text('Айгерим Бекова'), findsOneWidget);
-      expect(find.text('+7 701 234 56 78'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Text && w.semanticsLabel == '+7 701 234 56 78',
+        ),
+        findsOneWidget,
+      );
 
       // MockWalletApi: 62 500 ₸ this month → 3 %, 37 500 ₸ to 5 %.
       expect(find.text('Кэшбэк 3 %'), findsOneWidget);
