@@ -26,14 +26,7 @@ Future<GiftCardActivation?> showGiftCardActivationSheet(
     ),
     // YO market accents (cursor, focus border) instead of the old purple.
     builder: (ctx) => Theme(
-      data: Theme.of(ctx).copyWith(
-        colorScheme: Theme.of(
-          ctx,
-        ).colorScheme.copyWith(primary: AppColors.brandRed),
-        textSelectionTheme: const TextSelectionThemeData(
-          cursorColor: AppColors.brandRed,
-        ),
-      ),
+      data: AppTheme.brandAccent(Theme.of(ctx)),
       child: _ActivationSheet(api: api, token: token),
     ),
   );

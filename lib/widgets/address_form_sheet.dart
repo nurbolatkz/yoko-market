@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/checkout_estimate.dart';
 import '../models/user_address.dart';
 import '../theme/app_theme.dart';
+import 'ui/brand_button.dart';
 
 /// Result returned by [AddressFormSheet].
 class AddressFormResult {
@@ -27,15 +28,15 @@ class AddressFormResult {
   final bool isDefault;
 
   UserAddress toAddress({String id = '', bool? forceDefault}) => UserAddress(
-        id: id,
-        cityCode: cityCode,
-        cityName: cityName,
-        street: street,
-        house: house,
-        aptOffice: aptOffice,
-        comment: comment,
-        isDefault: forceDefault ?? isDefault,
-      );
+    id: id,
+    cityCode: cityCode,
+    cityName: cityName,
+    street: street,
+    house: house,
+    aptOffice: aptOffice,
+    comment: comment,
+    isDefault: forceDefault ?? isDefault,
+  );
 }
 
 /// Opens a scrollable bottom sheet form for adding / editing a delivery address.
@@ -54,13 +55,16 @@ Future<AddressFormResult?> showAddressFormSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _AddressFormSheet(
-      cities: cities,
-      citiesLoading: citiesLoading,
-      citiesError: citiesError,
-      onRetryLoadCities: onRetryLoadCities,
-      initial: initial,
-      showDefaultToggle: showDefaultToggle,
+    builder: (ctx) => Theme(
+      data: AppTheme.brandAccent(Theme.of(ctx)),
+      child: _AddressFormSheet(
+        cities: cities,
+        citiesLoading: citiesLoading,
+        citiesError: citiesError,
+        onRetryLoadCities: onRetryLoadCities,
+        initial: initial,
+        showDefaultToggle: showDefaultToggle,
+      ),
     ),
   );
 }
@@ -142,140 +146,152 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final isEditing = widget.initial != null;
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    // Material (not a coloured box) so the switch row's ink is visible.
+    return Material(
+      color: AppColors.surface,
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(AppRadii.card),
       ),
-      padding: EdgeInsets.fromLTRB(16, 0, 16, max(20.0, bottomInset + 20.0)),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(2),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, max(20.0, bottomInset + 20.0)),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-            ),
-            Text(
-              isEditing ? 'Редактировать адрес' : 'Новый адрес',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 16),
+              Text(
+                isEditing ? 'Редактировать адрес' : 'Новый адрес',
+                style: AppType.title2,
+              ),
+              const SizedBox(height: 16),
 
-            // ── City picker ───────────────────────────────────────────────────
-            if (widget.citiesLoading) ...[
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: CircularProgressIndicator(),
+              // ── City picker ───────────────────────────────────────────────────
+              if (widget.citiesLoading) ...[
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: CircularProgressIndicator(
+                      color: AppColors.brandOrange,
+                    ),
+                  ),
                 ),
-              ),
-            ] else if (widget.citiesError != null) ...[
-              _FormInfoBanner(
-                icon: Icons.wifi_off_rounded,
-                text: widget.citiesError!,
-                action: widget.onRetryLoadCities != null
-                    ? TextButton(
-                        onPressed: widget.onRetryLoadCities,
-                        child: const Text('Повторить'),
-                      )
-                    : null,
-              ),
-            ] else if (widget.cities.isEmpty) ...[
-              const _FormInfoBanner(
-                icon: Icons.location_off_outlined,
-                text: 'Доставка временно недоступна в вашем регионе',
-              ),
-            ] else ...[
-              DropdownButtonFormField<String>(
-                initialValue: _cityCode.isEmpty ? null : _cityCode,
-                hint: const Text('Выберите город'),
-                decoration: InputDecoration(
-                  labelText: 'Город',
-                  errorText: _cityError,
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              ] else if (widget.citiesError != null) ...[
+                _FormInfoBanner(
+                  icon: Icons.wifi_off_rounded,
+                  text: widget.citiesError!,
+                  action: widget.onRetryLoadCities != null
+                      ? TextButton(
+                          onPressed: widget.onRetryLoadCities,
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.brandRed,
+                            minimumSize: const Size(44, 44),
+                          ),
+                          child: const Text('Повторить'),
+                        )
+                      : null,
                 ),
-                items: widget.cities
-                    .map((c) => DropdownMenuItem(
+              ] else if (widget.cities.isEmpty) ...[
+                const _FormInfoBanner(
+                  icon: Icons.location_off_outlined,
+                  text: 'Доставка временно недоступна в вашем регионе',
+                ),
+              ] else ...[
+                DropdownButtonFormField<String>(
+                  initialValue: _cityCode.isEmpty ? null : _cityCode,
+                  hint: const Text('Выберите город'),
+                  decoration: InputDecoration(
+                    labelText: 'Город',
+                    errorText: _cityError,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 14,
+                    ),
+                  ),
+                  items: widget.cities
+                      .map(
+                        (c) => DropdownMenuItem(
                           value: c.code,
                           child: Text(c.name),
-                        ))
-                    .toList(),
-                onChanged: (code) {
-                  if (code == null) return;
-                  final city = widget.cities.firstWhere((c) => c.code == code);
-                  setState(() {
-                    _cityCode = code;
-                    _cityName = city.name;
-                    _cityError = null;
-                  });
-                },
-              ),
-            ],
-
-            const SizedBox(height: 12),
-            _Field(controller: _streetCtrl, label: 'Улица', hint: 'пр. Абая'),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _Field(controller: _houseCtrl, label: 'Дом', hint: '10'),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _Field(
-                      controller: _aptCtrl,
-                      label: 'Кв. / офис',
-                      hint: '5'),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (code) {
+                    if (code == null) return;
+                    final city = widget.cities.firstWhere(
+                      (c) => c.code == code,
+                    );
+                    setState(() {
+                      _cityCode = code;
+                      _cityName = city.name;
+                      _cityError = null;
+                    });
+                  },
                 ),
               ],
-            ),
-            const SizedBox(height: 12),
-            _Field(
-              controller: _commentCtrl,
-              label: 'Комментарий',
-              hint: 'Код домофона, этаж, ориентир',
-            ),
 
-            if (widget.showDefaultToggle) ...[
-              const SizedBox(height: 4),
-              SwitchListTile(
-                value: _isDefault,
-                onChanged: (v) => setState(() => _isDefault = v),
-                title: const Text(
-                  'Адрес по умолчанию',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+              const SizedBox(height: 12),
+              _Field(controller: _streetCtrl, label: 'Улица', hint: 'пр. Абая'),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _Field(
+                      controller: _houseCtrl,
+                      label: 'Дом',
+                      hint: '10',
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _Field(
+                      controller: _aptCtrl,
+                      label: 'Кв. / офис',
+                      hint: '5',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _Field(
+                controller: _commentCtrl,
+                label: 'Комментарий',
+                hint: 'Код домофона, этаж, ориентир',
+              ),
+
+              if (widget.showDefaultToggle) ...[
+                const SizedBox(height: 4),
+                SwitchListTile(
+                  value: _isDefault,
+                  onChanged: (v) => setState(() => _isDefault = v),
+                  title: Text('Адрес по умолчанию', style: AppType.body),
+                  contentPadding: EdgeInsets.zero,
+                  activeThumbColor: AppColors.surface,
+                  activeTrackColor: AppColors.brandRed,
                 ),
-                contentPadding: EdgeInsets.zero,
-                activeThumbColor: AppColors.purple,
+              ],
+
+              const SizedBox(height: 8),
+              BrandButton(
+                key: const Key('address-save'),
+                label: 'Сохранить адрес',
+                onPressed: _save,
               ),
             ],
-
-            const SizedBox(height: 8),
-            FilledButton(
-              onPressed: _save,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-              ),
-              child: const Text('Сохранить адрес', style: TextStyle(fontSize: 16)),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -301,8 +317,10 @@ class _Field extends StatelessWidget {
         labelText: label,
         hintText: hint,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 14,
+        ),
       ),
       textInputAction: TextInputAction.next,
     );
@@ -330,8 +348,10 @@ class _FormInfoBanner extends StatelessWidget {
           Icon(icon, size: 20, color: AppColors.navyMuted),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(text,
-                style: const TextStyle(color: AppColors.navyMuted, fontSize: 13)),
+            child: Text(
+              text,
+              style: const TextStyle(color: AppColors.navyMuted, fontSize: 13),
+            ),
           ),
           ?action,
         ],

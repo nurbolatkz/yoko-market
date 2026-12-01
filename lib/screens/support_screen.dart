@@ -2,19 +2,26 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../theme/app_theme.dart';
-import 'auth/account_recovery_screen.dart';
 import '../services/support_api.dart';
+import '../theme/app_theme.dart';
+import '../widgets/profile/profile_menu.dart';
+import '../widgets/ui/empty_state.dart';
+import '../widgets/ui/skeleton.dart';
+import '../widgets/ui/subpage_header.dart';
+import 'auth/account_recovery_screen.dart';
 
 class SupportScreen extends StatefulWidget {
-  const SupportScreen({super.key});
+  const SupportScreen({super.key, this.api});
+
+  /// Injected in tests; defaults to [SupportApi()].
+  final SupportApi? api;
 
   @override
   State<SupportScreen> createState() => _SupportScreenState();
 }
 
 class _SupportScreenState extends State<SupportScreen> {
-  final _api = SupportApi();
+  late final _api = widget.api ?? SupportApi();
 
   List<_FaqNode> _roots = [];
   bool _loading = true;
@@ -52,13 +59,15 @@ class _SupportScreenState extends State<SupportScreen> {
 
   List<_FaqNode> _buildTree(List<Map<String, dynamic>> raw) {
     final roots = raw.where((n) => n['parent_id'] == null).toList();
-    roots.sort((a, b) => (a['sort_order'] as int).compareTo(b['sort_order'] as int));
+    roots.sort(
+      (a, b) => (a['sort_order'] as int).compareTo(b['sort_order'] as int),
+    );
 
     return roots.map((r) {
-      final children = raw
-          .where((n) => n['parent_id'] == r['id'])
-          .toList()
-        ..sort((a, b) => (a['sort_order'] as int).compareTo(b['sort_order'] as int));
+      final children = raw.where((n) => n['parent_id'] == r['id']).toList()
+        ..sort(
+          (a, b) => (a['sort_order'] as int).compareTo(b['sort_order'] as int),
+        );
 
       return _FaqNode(
         label: r['button_label'] as String,
@@ -88,127 +97,177 @@ class _SupportScreenState extends State<SupportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Поддержка',
-          style: TextStyle(fontWeight: FontWeight.bold),
+      backgroundColor: AppColors.peachBottom,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SubpageHeader(title: 'Поддержка'),
+            Expanded(child: _buildBody()),
+          ],
         ),
       ),
-      body: _buildBody(),
     );
   }
 
   Widget _buildBody() {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        children: const [
+          Skeleton(height: 76, radius: AppRadii.card),
+          SizedBox(height: AppSpacing.section),
+          Skeleton(height: 220, radius: AppRadii.card),
+        ],
+      );
     }
 
     if (_error != null) {
-      return _ErrorView(message: _error!, onRetry: _load);
+      return SingleChildScrollView(
+        child: EmptyState(
+          key: const Key('support-error'),
+          icon: const Icon(
+            Icons.cloud_off_rounded,
+            size: 56,
+            color: AppColors.brandOrange,
+          ),
+          headline: 'Не получилось загрузить',
+          body: _error!,
+          actionLabel: 'Повторить',
+          brandAction: true,
+          onAction: _load,
+        ),
+      );
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      key: const Key('support-list'),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
       children: [
-        _ContactBanner(onTap: _openManager),
-        const SizedBox(height: 24),
-        const Text(
-          'Часто задаваемые вопросы',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-            color: AppColors.navy,
+        _ContactCard(onTap: _openManager),
+        const SizedBox(height: AppSpacing.section),
+        if (_roots.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            child: Semantics(
+              header: true,
+              child: Text(
+                'Часто задаваемые вопросы',
+                style: AppType.footnote.copyWith(
+                  color: AppColors.navyMuted,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        for (final node in _roots)
-          _FaqTile(node: node, onOpenManager: _openManager),
-        const Divider(height: 32),
-        ListTile(
-          leading: const Icon(Icons.manage_accounts_outlined,
-              color: AppColors.navyMuted),
-          title: const Text('Восстановить аккаунт',
-              style: TextStyle(
-                  color: AppColors.navy,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 15)),
-          trailing: const Icon(Icons.chevron_right_rounded,
-              color: AppColors.navyMuted, size: 20),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-                builder: (_) => const AccountRecoveryScreen()),
+          Material(
+            color: AppColors.surface,
+            borderRadius: AppRadii.cardBorder,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var i = 0; i < _roots.length; i++) ...[
+                  if (i > 0)
+                    const Divider(
+                      height: 1,
+                      indent: 16,
+                      color: AppColors.border,
+                    ),
+                  _FaqTile(node: _roots[i], onOpenManager: _openManager),
+                ],
+              ],
+            ),
           ),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          const SizedBox(height: AppSpacing.section),
+        ],
+        ProfileMenuGroup(
+          children: [
+            ProfileMenuRow(
+              key: const Key('support-recovery'),
+              icon: Icons.manage_accounts_outlined,
+              title: 'Восстановить аккаунт',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const AccountRecoveryScreen(),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 }
 
-// ── Contact banner ────────────────────────────────────────────────────────────
+// ── Contact card ──────────────────────────────────────────────────────────────
 
-class _ContactBanner extends StatelessWidget {
-  const _ContactBanner({required this.onTap});
+/// «Написать менеджеру» — the main way to get help: white card with the
+/// brand icon, Telegram handle and chevron; the whole card is the button.
+class _ContactCard extends StatelessWidget {
+  const _ContactCard({required this.onTap});
 
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: AppColors.purple,
+    return Semantics(
+      button: true,
+      label: 'Написать менеджеру, Telegram @yokosun_bot',
+      excludeSemantics: true,
+      child: Material(
+        key: const Key('support-contact'),
+        color: AppColors.surface,
+        borderRadius: AppRadii.cardBorder,
+        child: InkWell(
           borderRadius: AppRadii.cardBorder,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: Colors.white.withAlpha(30),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.headset_mic_rounded,
-                color: Colors.white,
-                size: 24,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Написать менеджеру',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 8, 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(
+                    gradient: AppGradients.brand,
+                    shape: BoxShape.circle,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Telegram @yokosun_bot',
-                    style: TextStyle(
-                      color: Colors.white.withAlpha(200),
-                      fontSize: 12,
-                    ),
+                  child: const Icon(
+                    Icons.headset_mic_rounded,
+                    color: AppColors.surface,
+                    size: 24,
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Написать менеджеру',
+                        style: AppType.body.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        'Telegram @yokosun_bot',
+                        style: AppType.subhead.copyWith(
+                          color: AppColors.navyMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.navyMuted,
+                ),
+              ],
             ),
-            const Icon(
-              Icons.arrow_forward_ios_rounded,
-              color: Colors.white,
-              size: 16,
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -235,69 +294,110 @@ class _FaqTileState extends State<_FaqTile> {
     final node = widget.node;
     final hasChildren = node.children.isNotEmpty;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: AppRadii.cardBorder,
-        child: InkWell(
-          borderRadius: AppRadii.cardBorder,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ToggleRow(
+          label: node.label,
+          expanded: _expanded,
+          strong: true,
           onTap: () => setState(() => _expanded = !_expanded),
+        ),
+        if (_expanded)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            child: hasChildren
+                ? _ChildList(
+                    children: node.children,
+                    onOpenManager: widget.onOpenManager,
+                  )
+                : _Answer(node: node, onOpenManager: widget.onOpenManager),
+          ),
+      ],
+    );
+  }
+}
+
+/// Question row: wraps at any text size, 52 pt min, chevron turns.
+class _ToggleRow extends StatelessWidget {
+  const _ToggleRow({
+    required this.label,
+    required this.expanded,
+    required this.onTap,
+    this.strong = false,
+  });
+
+  final String label;
+  final bool expanded;
+  final VoidCallback onTap;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      button: true,
+      expanded: expanded,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: EdgeInsets.fromLTRB(strong ? 16 : 12, 12, 12, 12),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        node.label,
-                        style: const TextStyle(
-                          color: AppColors.navy,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: (strong ? AppType.body : AppType.subhead).copyWith(
+                      color: AppColors.ink,
+                      fontWeight: strong ? FontWeight.w600 : FontWeight.w500,
                     ),
-                    const SizedBox(width: 8),
-                    Icon(
-                      _expanded
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      color: AppColors.navyMuted,
-                      size: 20,
-                    ),
-                  ],
+                  ),
                 ),
-                if (_expanded) ...[
-                  const SizedBox(height: 10),
-                  if (hasChildren)
-                    _ChildList(
-                      children: node.children,
-                      onOpenManager: widget.onOpenManager,
-                    )
-                  else ...[
-                    if (node.answer.isNotEmpty) ...[
-                      Text(
-                        node.answer,
-                        style: const TextStyle(
-                          color: AppColors.navyMuted,
-                          fontSize: 13,
-                          height: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                    if (node.action == 'open_manager')
-                      _ContactButton(onTap: widget.onOpenManager),
-                  ],
-                ],
+                const SizedBox(width: 8),
+                AnimatedRotation(
+                  turns: expanded ? 0.5 : 0,
+                  duration: reduce
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  child: const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: AppColors.navyMuted,
+                  ),
+                ),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _Answer extends StatelessWidget {
+  const _Answer({required this.node, required this.onOpenManager});
+
+  final _FaqNode node;
+  final VoidCallback onOpenManager;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (node.answer.isNotEmpty)
+          Text(
+            node.answer,
+            style: AppType.subhead.copyWith(color: AppColors.navyMuted),
+          ),
+        if (node.action == 'open_manager') ...[
+          const SizedBox(height: AppSpacing.md),
+          _ContactButton(onTap: onOpenManager),
+        ],
+      ],
     );
   }
 }
@@ -320,87 +420,37 @@ class _ChildListState extends State<_ChildList> {
   @override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < widget.children.length; i++)
-          _SubTile(
-            node: widget.children[i],
-            isOpen: _openIndex == i,
-            onToggle: () => setState(() => _openIndex = _openIndex == i ? null : i),
-            onOpenManager: widget.onOpenManager,
-          ),
-      ],
-    );
-  }
-}
-
-class _SubTile extends StatelessWidget {
-  const _SubTile({
-    required this.node,
-    required this.isOpen,
-    required this.onToggle,
-    required this.onOpenManager,
-  });
-
-  final _FaqNode node;
-  final bool isOpen;
-  final VoidCallback onToggle;
-  final VoidCallback onOpenManager;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: GestureDetector(
-        onTap: onToggle,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Material(
+              color: AppColors.peachBottom,
+              borderRadius: BorderRadius.circular(12),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Text(
-                      node.label,
-                      style: const TextStyle(
-                        color: AppColors.navy,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                  _ToggleRow(
+                    label: widget.children[i].label,
+                    expanded: _openIndex == i,
+                    onTap: () =>
+                        setState(() => _openIndex = _openIndex == i ? null : i),
+                  ),
+                  if (_openIndex == i)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                      child: _Answer(
+                        node: widget.children[i],
+                        onOpenManager: widget.onOpenManager,
                       ),
                     ),
-                  ),
-                  Icon(
-                    isOpen
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    color: AppColors.navyMuted,
-                    size: 16,
-                  ),
                 ],
               ),
-              if (isOpen && node.answer.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  node.answer,
-                  style: const TextStyle(
-                    color: AppColors.navyMuted,
-                    fontSize: 12,
-                    height: 1.5,
-                  ),
-                ),
-                if (node.action == 'open_manager') ...[
-                  const SizedBox(height: 8),
-                  _ContactButton(onTap: onOpenManager),
-                ],
-              ],
-            ],
+            ),
           ),
-        ),
-      ),
+      ],
     );
   }
 }
@@ -414,76 +464,22 @@ class _ContactButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: OutlinedButton.icon(
-        onPressed: onTap,
-        icon: const Icon(Icons.send_rounded, size: 16),
-        label: const Text('Написать менеджеру'),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.purple,
-          side: const BorderSide(color: AppColors.purple),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-          textStyle: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
+    return OutlinedButton.icon(
+      onPressed: onTap,
+      icon: const Icon(Icons.send_rounded, size: 18),
+      label: Text(
+        'Написать менеджеру',
+        style: AppType.subhead.copyWith(
+          color: AppColors.brandRed,
+          fontWeight: FontWeight.w600,
         ),
       ),
-    );
-  }
-}
-
-// ── Error view ────────────────────────────────────────────────────────────────
-
-class _ErrorView extends StatelessWidget {
-  const _ErrorView({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.wifi_off_rounded,
-              size: 56,
-              color: Theme.of(context).colorScheme.outline,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.navy,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Повторить'),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 12,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-          ],
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.brandRed,
+        side: const BorderSide(color: AppColors.brandRed),
+        minimumSize: const Size.fromHeight(AppSpacing.minTouch),
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppRadii.buttonBorder,
         ),
       ),
     );
