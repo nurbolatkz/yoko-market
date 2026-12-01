@@ -57,7 +57,8 @@ class AppProductCard extends StatelessWidget {
     final price = t.scale(_priceSize) * 1.2;
     final priceRow = price > 36 ? price : 36.0;
     final name = t.scale(_nameSize) * 1.25 * 2;
-    final meta = t.scale(_metaSize) * 1.3;
+    // Two meta lines: size, then stock — never «Нет в на…».
+    final meta = t.scale(_metaSize) * 1.3 * 2;
     return 2 * _padding + photo + 8 + priceRow + 4 + name + 2 + meta + 4;
   }
 
@@ -71,10 +72,8 @@ class AppProductCard extends StatelessWidget {
         ? ((1 - product.price / product.originalPrice!) * 100).round()
         : 0;
     final size = product.size.isNotEmpty ? product.size : product.packageInfo;
-    final meta = [
-      if (size.isNotEmpty) 'Размер $size',
-      if (soldOut) 'Нет в наличии',
-    ].join(' · ');
+    final sizeText = size.isNotEmpty ? 'Размер $size' : '';
+    final meta = [sizeText, if (soldOut) 'Нет в наличии'].join('\n').trim();
 
     return InkWell(
       borderRadius: AppRadii.cardBorder,
@@ -245,13 +244,25 @@ class AppProductCard extends StatelessWidget {
             // ── Size · stock (real data only) ──────────────────────────
             if (meta.isNotEmpty) ...[
               const SizedBox(height: 2),
-              Text(
-                meta,
+              Text.rich(
+                TextSpan(
+                  children: [
+                    if (sizeText.isNotEmpty) TextSpan(text: sizeText),
+                    if (sizeText.isNotEmpty && soldOut)
+                      const TextSpan(text: '\n'),
+                    if (soldOut)
+                      const TextSpan(
+                        text: 'Нет в наличии',
+                        style: TextStyle(color: AppColors.warn),
+                      ),
+                  ],
+                ),
                 key: Key('$imageKeyPrefix-meta-${product.id}'),
-                maxLines: 1,
+                semanticsLabel: meta.replaceAll('\n', ', '),
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: soldOut ? AppColors.warn : AppColors.navyMuted,
+                style: const TextStyle(
+                  color: AppColors.navyMuted,
                   fontSize: _metaSize,
                   height: 1.3,
                   fontWeight: FontWeight.w500,
