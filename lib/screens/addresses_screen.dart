@@ -8,17 +8,24 @@ import '../providers/auth_provider.dart';
 import '../services/checkout_api.dart';
 import '../theme/app_theme.dart';
 import '../widgets/address_form_sheet.dart';
-import '../widgets/ui/error_state.dart';
+import '../widgets/profile/profile_extras.dart' show ProfileIconTile;
+import '../widgets/ui/brand_button.dart';
+import '../widgets/ui/empty_state.dart';
+import '../widgets/ui/skeleton.dart';
+import '../widgets/ui/subpage_header.dart';
 
 class AddressesScreen extends StatefulWidget {
-  const AddressesScreen({super.key});
+  const AddressesScreen({super.key, this.checkoutApi});
+
+  /// Injected in tests (cities); defaults to [CheckoutApi()].
+  final CheckoutApi? checkoutApi;
 
   @override
   State<AddressesScreen> createState() => _AddressesScreenState();
 }
 
 class _AddressesScreenState extends State<AddressesScreen> {
-  final _checkoutApi = CheckoutApi();
+  late final _checkoutApi = widget.checkoutApi ?? CheckoutApi();
   List<BranchCity> _cities = const [];
   bool _citiesLoading = false;
   String? _citiesError;
@@ -82,9 +89,9 @@ class _AddressesScreenState extends State<AddressesScreen> {
 
     try {
       await context.read<AddressProvider>().add(
-            token,
-            result.toAddress(forceDefault: result.isDefault),
-          );
+        token,
+        result.toAddress(forceDefault: result.isDefault),
+      );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -109,10 +116,10 @@ class _AddressesScreenState extends State<AddressesScreen> {
 
     try {
       await context.read<AddressProvider>().update(
-            token,
-            addr.id,
-            result.toAddress(id: addr.id),
-          );
+        token,
+        addr.id,
+        result.toAddress(id: addr.id),
+      );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -140,7 +147,9 @@ class _AddressesScreenState extends State<AddressesScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Удалить адрес?'),
         content: Text(
-          addr.assembledText.isEmpty ? 'Этот адрес будет удалён.' : addr.assembledText,
+          addr.assembledText.isEmpty
+              ? 'Этот адрес будет удалён.'
+              : addr.assembledText,
           style: const TextStyle(fontSize: 14),
         ),
         actions: [
@@ -148,8 +157,9 @@ class _AddressesScreenState extends State<AddressesScreen> {
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Отмена'),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+          TextButton(
+            key: const Key('address-delete-confirm'),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Удалить'),
           ),
@@ -165,34 +175,53 @@ class _AddressesScreenState extends State<AddressesScreen> {
       await context.read<AddressProvider>().delete(token, addr.id);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Не удалось удалить адрес')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Не удалось удалить адрес')));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Мои адреса',
-            style: TextStyle(fontWeight: FontWeight.w700)),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _onAdd,
-        backgroundColor: AppColors.purple,
-        foregroundColor: Colors.white,
-        tooltip: 'Добавить адрес',
-        child: const Icon(Icons.add_rounded),
-      ),
-      body: _Body(
-        onEdit: _onEdit,
-        onSetDefault: _onSetDefault,
-        onDelete: _onDelete,
-        onRetry: _reload,
+      backgroundColor: AppColors.peachBottom,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SubpageHeader(title: 'Мои адреса'),
+            Expanded(
+              child: _Body(
+                onEdit: _onEdit,
+                onSetDefault: _onSetDefault,
+                onDelete: _onDelete,
+                onRetry: _reload,
+                onAdd: _onAdd,
+              ),
+            ),
+            // «Добавить адрес» pinned above the home indicator (was a FAB
+            // that covered the last address).
+            DecoratedBox(
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(top: BorderSide(color: AppColors.border)),
+              ),
+              child: SafeArea(
+                top: false,
+                minimum: const EdgeInsets.only(bottom: 8),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                  child: BrandButton(
+                    key: const Key('address-add'),
+                    label: 'Добавить адрес',
+                    onPressed: _onAdd,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -204,27 +233,45 @@ class _Body extends StatelessWidget {
     required this.onSetDefault,
     required this.onDelete,
     required this.onRetry,
+    required this.onAdd,
   });
 
   final ValueChanged<UserAddress> onEdit;
   final ValueChanged<UserAddress> onSetDefault;
   final ValueChanged<UserAddress> onDelete;
   final VoidCallback onRetry;
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AddressProvider>();
 
     if (provider.loadState == AddressLoadState.loading) {
-      return const Center(child: CircularProgressIndicator());
+      return ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        children: const [
+          Skeleton(height: 112, radius: AppRadii.card),
+          SizedBox(height: AppSpacing.md),
+          Skeleton(height: 112, radius: AppRadii.card),
+        ],
+      );
     }
 
     if (provider.loadState == AddressLoadState.error) {
-      return Center(
-        child: ErrorState(
-          message: provider.error,
-          onRetry: onRetry,
-          onBack: Navigator.canPop(context) ? () => Navigator.pop(context) : null,
+      return SingleChildScrollView(
+        child: EmptyState(
+          key: const Key('addresses-error'),
+          icon: const Icon(
+            Icons.cloud_off_rounded,
+            size: 56,
+            color: AppColors.brandOrange,
+          ),
+          headline: 'Не получилось загрузить',
+          body: provider.error ?? 'Проверьте интернет и попробуйте ещё раз.',
+          actionLabel: 'Повторить',
+          brandAction: true,
+          onAction: onRetry,
         ),
       );
     }
@@ -232,38 +279,24 @@ class _Body extends StatelessWidget {
     final addresses = provider.addresses;
 
     if (addresses.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.location_off_rounded,
-                  size: 64, color: AppColors.navyMuted),
-              const SizedBox(height: 16),
-              const Text(
-                'Нет сохранённых адресов',
-                style: TextStyle(
-                    color: AppColors.navy,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Нажмите + чтобы добавить адрес доставки',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.navyMuted, fontSize: 14),
-              ),
-            ],
+      return const SingleChildScrollView(
+        child: EmptyState(
+          icon: Icon(
+            Icons.location_on_outlined,
+            size: 56,
+            color: AppColors.brandOrange,
           ),
+          headline: 'Нет сохранённых адресов',
+          body: 'Добавьте адрес — он подставится при оформлении заказа.',
         ),
       );
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+      key: const Key('addresses-list'),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       itemCount: addresses.length,
-      separatorBuilder: (_, index) => const SizedBox(height: 10),
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
       itemBuilder: (_, index) => _AddressTile(
         address: addresses[index],
         onEdit: onEdit,
@@ -274,6 +307,8 @@ class _Body extends StatelessWidget {
   }
 }
 
+/// One saved address: icon, «Основной» badge, full address (wraps), and
+/// 44 pt actions — make default, edit, delete.
 class _AddressTile extends StatelessWidget {
   const _AddressTile({
     required this.address,
@@ -290,100 +325,101 @@ class _AddressTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final assembled = address.assembledText;
-    return Material(
-      color: AppColors.surface,
-      borderRadius: AppRadii.cardBorder,
-      child: InkWell(
+    return Container(
+      key: Key('address-${address.id}'),
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
         borderRadius: AppRadii.cardBorder,
-        onTap: address.isDefault ? null : () => onSetDefault(address),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
-          child: Row(
+        border: address.isDefault
+            ? Border.all(color: AppColors.brandRed, width: 1.5)
+            : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Icon(
-                  address.isDefault
-                      ? Icons.location_on_rounded
-                      : Icons.location_on_outlined,
-                  size: 20,
-                  color: address.isDefault
-                      ? AppColors.purple
-                      : AppColors.navyMuted,
-                ),
-              ),
-              const SizedBox(width: 12),
+              const ProfileIconTile(icon: Icons.location_on_rounded),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (address.isDefault)
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 4),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: AppColors.purpleSoft,
-                          borderRadius: BorderRadius.circular(20),
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (address.isDefault)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: const BoxDecoration(
+                            color: AppColors.peachSoft,
+                            borderRadius: AppRadii.chipBorder,
+                          ),
+                          child: Text(
+                            'По умолчанию',
+                            style: AppType.caption.copyWith(
+                              color: AppColors.brandRed,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                        child: const Text(
-                          'По умолчанию',
-                          style: TextStyle(
-                              color: AppColors.purple,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    Text(
-                      assembled.isEmpty ? 'Адрес не заполнен' : assembled,
-                      style: TextStyle(
-                        color: assembled.isEmpty
-                            ? AppColors.navyMuted
-                            : AppColors.navy,
-                        fontSize: 14,
-                        height: 1.4,
-                      ),
-                    ),
-                    if (!address.isDefault) ...[
-                      const SizedBox(height: 4),
-                      GestureDetector(
-                        onTap: () => onSetDefault(address),
-                        child: const Text(
-                          'Сделать основным',
-                          style: TextStyle(
-                              color: AppColors.purple,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600),
+                      Text(
+                        assembled.isEmpty ? 'Адрес не заполнен' : assembled,
+                        style: AppType.body.copyWith(
+                          color: assembled.isEmpty
+                              ? AppColors.navyMuted
+                              : AppColors.ink,
                         ),
                       ),
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              Column(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.edit_outlined,
-                        size: 18, color: AppColors.navyMuted),
-                    onPressed: () => onEdit(address),
-                    tooltip: 'Редактировать',
-                    padding: const EdgeInsets.all(8),
-                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded,
-                        size: 18, color: AppColors.navyMuted),
-                    onPressed: () => onDelete(address),
-                    tooltip: 'Удалить',
-                    padding: const EdgeInsets.all(8),
-                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                  ),
-                ],
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 4),
+          Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (!address.isDefault)
+                TextButton(
+                  key: Key('address-default-${address.id}'),
+                  onPressed: () => onSetDefault(address),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.brandRed,
+                    minimumSize: const Size(44, 44),
+                  ),
+                  child: Text(
+                    'Сделать основным',
+                    style: AppType.subhead.copyWith(
+                      color: AppColors.brandRed,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              IconButton(
+                key: Key('address-edit-${address.id}'),
+                icon: const Icon(Icons.edit_outlined, size: 20),
+                color: AppColors.navyMuted,
+                onPressed: () => onEdit(address),
+                tooltip: 'Редактировать',
+              ),
+              IconButton(
+                key: Key('address-delete-${address.id}'),
+                icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                color: AppColors.navyMuted,
+                onPressed: () => onDelete(address),
+                tooltip: 'Удалить',
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

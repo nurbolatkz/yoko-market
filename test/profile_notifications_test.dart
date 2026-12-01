@@ -292,7 +292,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.widgetWithText(AppBar, 'Настройки'), findsOneWidget);
+      expect(find.byKey(const Key('settings-list')), findsOneWidget);
     });
 
     testWidgets('logout asks first', (tester) async {

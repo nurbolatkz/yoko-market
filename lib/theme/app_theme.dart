@@ -217,6 +217,16 @@ abstract final class AppTheme {
   /// (HIG › Typography). NunitoSans stays bundled but is no longer the UI font.
   static const String? _fontFamily = null;
 
+  /// [base] with YO market accents for form controls (focus border,
+  /// cursor, switches, dropdown highlight) — for sheets and screens that
+  /// are already restyled while the global theme is still purple.
+  static ThemeData brandAccent(ThemeData base) => base.copyWith(
+    colorScheme: base.colorScheme.copyWith(primary: AppColors.brandRed),
+    textSelectionTheme: const TextSelectionThemeData(
+      cursorColor: AppColors.brandRed,
+    ),
+  );
+
   static ThemeData get light {
     const colorScheme = ColorScheme.light(
       primary: AppColors.purple,

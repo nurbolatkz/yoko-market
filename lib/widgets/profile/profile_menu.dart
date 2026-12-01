@@ -66,7 +66,9 @@ class ProfileMenuRow extends StatelessWidget {
 
   final IconData icon;
   final String title;
-  final VoidCallback onTap;
+
+  /// Null for an information row (no chevron, not a button).
+  final VoidCallback? onTap;
 
   /// Shown muted before the chevron (e.g. a balance).
   final String? value;
@@ -78,8 +80,9 @@ class ProfileMenuRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = destructive ? AppColors.error : AppColors.ink;
+    final large = MediaQuery.textScalerOf(context).scale(10) > 13;
     return Semantics(
-      button: true,
+      button: onTap != null,
       label: [title, ?value, if (badge > 0) '$badge новых'].join(', '),
       excludeSemantics: true,
       child: InkWell(
@@ -92,20 +95,35 @@ class ProfileMenuRow extends StatelessWidget {
               children: [
                 ProfileIconTile(icon: icon, destructive: destructive),
                 const SizedBox(width: 12),
-                // 17 pt regular (iOS body); wraps at large text sizes.
+                // 17 pt regular (iOS body); wraps at large text sizes. At
+                // large text the value goes under the title instead of
+                // squeezing it.
                 Expanded(
-                  child: Text(
-                    title,
-                    style: AppType.body.copyWith(color: color),
-                  ),
+                  child: large && value != null
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: AppType.body.copyWith(color: color),
+                            ),
+                            Text(
+                              value!,
+                              style: AppType.subhead.copyWith(
+                                color: AppColors.navyMuted,
+                              ),
+                            ),
+                          ],
+                        )
+                      : Text(title, style: AppType.body.copyWith(color: color)),
                 ),
-                if (value != null) ...[
+                if (value != null && !large) ...[
                   const SizedBox(width: 8),
                   ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 140),
+                    constraints: const BoxConstraints(maxWidth: 160),
                     child: Text(
                       value!,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.right,
                       style: AppType.subhead.copyWith(
@@ -137,7 +155,7 @@ class ProfileMenuRow extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (!destructive) ...[
+                if (!destructive && onTap != null) ...[
                   const SizedBox(width: 4),
                   Icon(
                     Icons.chevron_right_rounded,

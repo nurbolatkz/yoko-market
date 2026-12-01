@@ -1,19 +1,29 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
-import 'support_screen.dart';
 import '../services/checkout_api.dart';
+import '../theme/app_theme.dart';
+import '../utils/format.dart';
+import '../widgets/profile/profile_extras.dart' show ProfileIconTile;
+import '../widgets/profile/profile_menu.dart';
+import '../widgets/ui/empty_state.dart';
+import '../widgets/ui/section_card.dart';
+import '../widgets/ui/skeleton.dart';
+import '../widgets/ui/subpage_header.dart';
+import 'support_screen.dart';
 
 class DeliveryInfoScreen extends StatefulWidget {
-  const DeliveryInfoScreen({super.key});
+  const DeliveryInfoScreen({super.key, this.api});
+
+  /// Injected in tests; defaults to [CheckoutApi()].
+  final CheckoutApi? api;
 
   @override
   State<DeliveryInfoScreen> createState() => _DeliveryInfoScreenState();
 }
 
 class _DeliveryInfoScreenState extends State<DeliveryInfoScreen> {
-  final _api = CheckoutApi();
+  late final _api = widget.api ?? CheckoutApi();
 
   _DeliveryInfo? _info;
   bool _loading = true;
@@ -55,373 +65,276 @@ class _DeliveryInfoScreenState extends State<DeliveryInfoScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text(
-          'Доставка и оплата',
-          style: TextStyle(fontWeight: FontWeight.w700),
+      backgroundColor: AppColors.peachBottom,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SubpageHeader(title: 'Доставка и оплата'),
+            Expanded(child: _buildBody()),
+          ],
         ),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
       ),
-      body: _buildBody(),
     );
   }
 
   Widget _buildBody() {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        children: const [
+          Skeleton(height: 160, radius: AppRadii.card),
+          SizedBox(height: AppSpacing.md),
+          Skeleton(height: 110, radius: AppRadii.card),
+          SizedBox(height: AppSpacing.section),
+          Skeleton(height: 140, radius: AppRadii.card),
+        ],
+      );
     }
     if (_error != null) {
-      return _ErrorView(message: _error!, onRetry: _load);
+      return SingleChildScrollView(
+        child: EmptyState(
+          key: const Key('delivery-error'),
+          icon: const Icon(
+            Icons.cloud_off_rounded,
+            size: 56,
+            color: AppColors.brandOrange,
+          ),
+          headline: 'Не получилось загрузить',
+          body: _error!,
+          actionLabel: 'Повторить',
+          brandAction: true,
+          onAction: _load,
+        ),
+      );
     }
     final info = _info!;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+      key: const Key('delivery-list'),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
       children: [
-        // ── Доставка ──────────────────────────────────────────────────────────
-        _SectionHeader('Доставка'),
-        const SizedBox(height: 8),
+        // ── Доставка ──────────────────────────────────────────────────────
         if (!info.ordersEnabled)
-          const _InfoCard(
-            icon: Icons.schedule_outlined,
-            iconColor: AppColors.navyMuted,
-            title: 'Города и условия доставки будут доступны к запуску',
-            children: [],
+          const SectionCard(
+            title: 'Доставка',
+            children: [
+              _InfoHeader(
+                icon: Icons.schedule_outlined,
+                title: 'Города и условия доставки будут доступны к запуску',
+              ),
+            ],
           )
         else ...[
-          _InfoCard(
-            icon: Icons.location_city_outlined,
-            iconColor: AppColors.purple,
-            title: 'Города, доступные для заказа',
-            children: info.cities.isEmpty
-                ? [
-                    const _InfoRow(
-                      text: 'Список доступных городов временно недоступен.',
-                    ),
-                  ]
-                : [
-                    ...info.cities.map((c) => _InfoRow(text: c.name)),
-                    const _InfoRow(
-                      text:
-                          'Точная зона доставки подтверждается при выборе адреса в оформлении заказа.',
-                    ),
-                  ],
-          ),
-          const SizedBox(height: 10),
-          _InfoCard(
-            icon: Icons.discount_outlined,
-            iconColor: const Color(0xFF23804A),
-            title: 'Условия доставки',
+          SectionCard(
+            title: 'Доставка',
             children: [
+              const _InfoHeader(
+                icon: Icons.location_city_outlined,
+                title: 'Города, доступные для заказа',
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              if (info.cities.isEmpty)
+                const _InfoRow(
+                  text: 'Список доступных городов временно недоступен.',
+                )
+              else ...[
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    for (final c in info.cities)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: AppColors.peachSoft,
+                          borderRadius: AppRadii.chipBorder,
+                        ),
+                        child: Text(
+                          c.name,
+                          style: AppType.subhead.copyWith(
+                            color: AppColors.ink,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                const _InfoRow(
+                  text:
+                      'Точная зона доставки подтверждается при выборе адреса '
+                      'в оформлении заказа.',
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          SectionCard(
+            children: [
+              const _InfoHeader(
+                icon: Icons.local_shipping_outlined,
+                title: 'Условия доставки',
+              ),
+              const SizedBox(height: AppSpacing.sm),
               if (info.freeDeliveryThreshold == 0)
                 const _InfoRow(text: 'Доставка бесплатна для всех заказов.')
               else ...[
                 _InfoRow(
+                  key: const Key('delivery-free-threshold'),
                   text:
-                      'Бесплатная доставка при заказе от ${_fmt(info.freeDeliveryThreshold)} ₸.',
+                      'Бесплатная доставка при заказе от '
+                      // No-break spaces: never «от 10 / 000 ₸».
+                      '${formatMoney(info.freeDeliveryThreshold).replaceAll(' ', '\u00A0')}.',
                 ),
                 const _InfoRow(
                   text:
-                      'Итоговая стоимость рассчитывается при оформлении заказа.',
+                      'Итоговая стоимость рассчитывается при оформлении '
+                      'заказа.',
                 ),
               ],
             ],
           ),
         ],
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpacing.section),
 
-        // ── Оплата ────────────────────────────────────────────────────────────
-        _SectionHeader('Оплата'),
-        const SizedBox(height: 8),
+        // ── Оплата ────────────────────────────────────────────────────────
         if (!info.ordersEnabled)
-          const _InfoCard(
-            icon: Icons.schedule_outlined,
-            iconColor: AppColors.navyMuted,
-            title: 'Способы оплаты будут доступны к запуску',
-            children: [],
-          )
-        else
-          for (final pm in info.paymentMethods) ...[
-            if (pm.code == 'kaspi')
-              const _KaspiCard()
-            else
-              _InfoCard(
-                icon: Icons.payment_outlined,
-                iconColor: AppColors.navy,
-                title: pm.name,
-                children: const [],
+          const SectionCard(
+            title: 'Оплата',
+            children: [
+              _InfoHeader(
+                icon: Icons.schedule_outlined,
+                title: 'Способы оплаты будут доступны к запуску',
               ),
-          ],
-        const SizedBox(height: 20),
-
-        // ── Поддержка ─────────────────────────────────────────────────────────
-        _SectionHeader('Вопросы'),
-        const SizedBox(height: 8),
-        _SupportCard(
-          onOpen: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const SupportScreen()),
+            ],
+          )
+        else if (info.paymentMethods.isNotEmpty)
+          SectionCard(
+            title: 'Оплата',
+            padding: EdgeInsets.zero,
+            children: [
+              for (var i = 0; i < info.paymentMethods.length; i++) ...[
+                if (i > 0)
+                  const Divider(height: 1, indent: 60, color: AppColors.border),
+                _PaymentRow(method: info.paymentMethods[i]),
+              ],
+            ],
           ),
+        const SizedBox(height: AppSpacing.section),
+
+        // ── Вопросы ───────────────────────────────────────────────────────
+        ProfileMenuGroup(
+          title: 'Вопросы',
+          children: [
+            ProfileMenuRow(
+              key: const Key('delivery-support'),
+              icon: Icons.headset_mic_outlined,
+              title: 'Поддержка / FAQ',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SupportScreen()),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 4),
       ],
     );
   }
 }
 
-// ── Section header ─────────────────────────────────────────────────────────────
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader(this.title);
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 0),
-      child: Text(
-        title.toUpperCase(),
-        style: const TextStyle(
-          color: AppColors.navyMuted,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.6,
-        ),
-      ),
-    );
-  }
-}
-
-// ── Info card ──────────────────────────────────────────────────────────────────
-
-class _InfoCard extends StatelessWidget {
-  const _InfoCard({
-    required this.icon,
-    required this.iconColor,
-    required this.title,
-    required this.children,
-  });
+/// Icon tile + title of an info card.
+class _InfoHeader extends StatelessWidget {
+  const _InfoHeader({required this.icon, required this.title});
 
   final IconData icon;
-  final Color iconColor;
   final String title;
-  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadii.cardBorder,
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: iconColor),
-              const SizedBox(width: 8),
-              Text(
-                title,
-                style: const TextStyle(
-                  color: AppColors.navy,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ProfileIconTile(icon: icon),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Text(
+              title,
+              style: AppType.body.copyWith(fontWeight: FontWeight.w600),
+            ),
           ),
-          if (children.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            ...children,
-          ],
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.text});
+  const _InfoRow({super.key, required this.text});
   final String text;
 
   @override
   Widget build(BuildContext context) {
+    // Aligned with the card title; full width at large text sizes.
+    final large = MediaQuery.textScalerOf(context).scale(10) > 13;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 5),
+      padding: EdgeInsets.only(left: large ? 0 : 44, bottom: 4),
+      child: Text(
+        text,
+        style: AppType.subhead.copyWith(color: AppColors.navyMuted),
+      ),
+    );
+  }
+}
+
+/// A payment method from `/settings/delivery`; Kaspi Pay explains how the
+/// payment link arrives (as before).
+class _PaymentRow extends StatelessWidget {
+  const _PaymentRow({required this.method});
+
+  final _PaymentMethod method;
+
+  @override
+  Widget build(BuildContext context) {
+    final kaspi = method.code == 'kaspi';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '• ',
-            style: TextStyle(color: AppColors.navyMuted, fontSize: 13),
+          ProfileIconTile(
+            icon: kaspi ? Icons.credit_card_rounded : Icons.payments_outlined,
           ),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(
-                color: AppColors.navyMuted,
-                fontSize: 13,
-                height: 1.45,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    kaspi ? 'Kaspi Pay' : method.name,
+                    style: AppType.body.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  if (kaspi)
+                    Text(
+                      'После оформления заказа менеджер отправит ссылку для '
+                      'оплаты в Telegram',
+                      style: AppType.subhead.copyWith(
+                        color: AppColors.navyMuted,
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// ── Kaspi Pay card ─────────────────────────────────────────────────────────────
-
-class _KaspiCard extends StatelessWidget {
-  const _KaspiCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadii.cardBorder,
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF5122D).withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.credit_card_rounded,
-              size: 20,
-              color: Color(0xFFF5122D),
-            ),
-          ),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Kaspi Pay',
-                  style: TextStyle(
-                    color: AppColors.navy,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  'После оформления заказа менеджер отправит ссылку для оплаты в Telegram',
-                  style: TextStyle(
-                    color: AppColors.navyMuted,
-                    fontSize: 12,
-                    height: 1.35,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Support card ───────────────────────────────────────────────────────────────
-
-class _SupportCard extends StatelessWidget {
-  const _SupportCard({required this.onOpen});
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      borderRadius: AppRadii.cardBorder,
-      child: InkWell(
-        borderRadius: AppRadii.cardBorder,
-        onTap: onOpen,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            borderRadius: AppRadii.cardBorder,
-            border: Border.all(color: AppColors.border),
-          ),
-          child: const Row(
-            children: [
-              Icon(Icons.headset_mic_outlined,
-                  size: 20, color: AppColors.navyMuted),
-              SizedBox(width: 14),
-              Expanded(
-                child: Text(
-                  'Поддержка / FAQ',
-                  style: TextStyle(
-                    color: AppColors.navy,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              Icon(Icons.chevron_right_rounded,
-                  size: 20, color: AppColors.navyMuted),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Error view ─────────────────────────────────────────────────────────────────
-
-class _ErrorView extends StatelessWidget {
-  const _ErrorView({required this.message, required this.onRetry});
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.cloud_off_rounded,
-                size: 56, color: AppColors.purple),
-            const SizedBox(height: 16),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.navy,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Повторить'),
-              style: FilledButton.styleFrom(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -443,47 +356,39 @@ class _DeliveryInfo {
   final List<_PaymentMethod> paymentMethods;
 
   factory _DeliveryInfo.fromJson(Map<String, dynamic> j) => _DeliveryInfo(
-        ordersEnabled: j['orders_enabled'] as bool? ?? true,
-        freeDeliveryThreshold:
-            (j['free_delivery_threshold'] as num?)?.toInt() ?? 0,
-        cities: (j['cities'] as List<dynamic>? ?? [])
-            .whereType<Map<String, dynamic>>()
-            .map(_City.fromJson)
-            .toList(),
-        paymentMethods:
-            (j['payment_methods'] as List<dynamic>? ?? [])
-                .whereType<Map<String, dynamic>>()
-                .map(_PaymentMethod.fromJson)
-                .toList(),
-      );
+    ordersEnabled: j['orders_enabled'] as bool? ?? true,
+    freeDeliveryThreshold: (j['free_delivery_threshold'] as num?)?.toInt() ?? 0,
+    cities: (j['cities'] as List<dynamic>? ?? [])
+        .whereType<Map<String, dynamic>>()
+        .map(_City.fromJson)
+        .toList(),
+    paymentMethods: (j['payment_methods'] as List<dynamic>? ?? [])
+        .whereType<Map<String, dynamic>>()
+        .map(_PaymentMethod.fromJson)
+        .toList(),
+  );
 }
 
 class _City {
   const _City({required this.code, required this.name});
   final String code;
   final String name;
-  factory _City.fromJson(Map<String, dynamic> j) => _City(
-        code: j['code'] as String,
-        name: j['name'] as String,
-      );
+  factory _City.fromJson(Map<String, dynamic> j) =>
+      _City(code: j['code'] as String, name: j['name'] as String);
 }
 
 class _PaymentMethod {
-  const _PaymentMethod(
-      {required this.code, required this.name, required this.url});
+  const _PaymentMethod({
+    required this.code,
+    required this.name,
+    required this.url,
+  });
   final String code;
   final String name;
   final String url;
   factory _PaymentMethod.fromJson(Map<String, dynamic> j) => _PaymentMethod(
-        code: j['code'] as String,
-        name: j['name'] as String,
-        url: j['url'] as String? ?? '',
-      );
+    code: j['code'] as String,
+    name: j['name'] as String,
+    url: j['url'] as String? ?? '',
+  );
 }
-
-// ── Helpers ────────────────────────────────────────────────────────────────────
-
-String _fmt(int amount) => amount.toString().replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-      (m) => '${m[1]} ',
-    );
