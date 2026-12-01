@@ -423,11 +423,11 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const SizedBox(
-      height: 44,
+      height: 56,
       child: Row(
         children: [
-          // Client logo file (assets/images/brand/yo_market_wordmark.png).
-          YoMarketLogo(height: 30),
+          // Client logo, used as delivered (image, not redrawn).
+          YoMarketLogo(size: 52),
           SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Row(

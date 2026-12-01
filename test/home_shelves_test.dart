@@ -9,7 +9,7 @@ import 'package:yokomarket/preview/preview_fixtures.dart';
 import 'package:yokomarket/providers/market_provider.dart';
 import 'package:yokomarket/widgets/yo_market_logo.dart';
 
-/// Home after the TestFlight review (2026-12-01): client logo file, short
+/// Home after the TestFlight review (2026-12-01): client logo image, short
 /// shelves, no 50-card grid, sold-out cards without a grey cart button.
 /// Data: snapshot of the real API (stock is 0 almost everywhere).
 void main() {

@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 
-/// «YO market» wordmark for the app header (client mockup: «YO» with the
-/// cart in the «O» + «market»).
-///
-/// The letters are taken from the client's logo file (2026-11), not drawn
-/// with a font: assets/images/brand/yo_market_wordmark.png, 1200 × 218 px
-/// with a transparent background — sharp up to ~400 pt wide on 3× screens.
+/// The client's «YO market» logo, shown exactly as delivered (2026-11):
+/// assets/images/brand/yo_market_logo.png — the original file, only resized
+/// and with the white outside its rounded corners made transparent. Letters,
+/// sizes and spacing are never redrawn or re-arranged in code.
 class YoMarketLogo extends StatelessWidget {
-  const YoMarketLogo({super.key, this.height = 36});
+  const YoMarketLogo({super.key, this.size = 52});
 
-  static const asset = 'assets/images/brand/yo_market_wordmark.png';
+  static const asset = 'assets/images/brand/yo_market_logo.png';
 
-  /// Height of the wordmark (the «YO» letters).
-  final double height;
+  /// Width and height (the logo is square).
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -22,11 +20,10 @@ class YoMarketLogo extends StatelessWidget {
       excludeSemantics: true,
       child: Image.asset(
         asset,
-        height: height,
+        width: size,
+        height: size,
         fit: BoxFit.contain,
         filterQuality: FilterQuality.medium,
-        // Width follows the file's aspect ratio (1200 : 218).
-        width: height * 1200 / 218,
       ),
     );
   }
