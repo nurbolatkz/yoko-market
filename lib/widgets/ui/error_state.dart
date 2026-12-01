@@ -31,7 +31,6 @@ class ErrorState extends StatelessWidget {
           const Text(
             'Не удалось загрузить',
             style: TextStyle(
-              fontFamily: 'NunitoSans',
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: AppColors.navy,
@@ -43,7 +42,6 @@ class ErrorState extends StatelessWidget {
             Text(
               message!,
               style: const TextStyle(
-                fontFamily: 'NunitoSans',
                 fontSize: 14,
                 fontWeight: FontWeight.w400,
                 color: AppColors.navyMuted,

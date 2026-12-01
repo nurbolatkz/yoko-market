@@ -64,7 +64,6 @@ class ProductCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontFamily: 'NunitoSans',
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: AppColors.navy,
@@ -75,7 +74,6 @@ class ProductCard extends StatelessWidget {
                     Text(
                       [size, meta].nonNulls.join(' · '),
                       style: const TextStyle(
-                        fontFamily: 'NunitoSans',
                         fontSize: 12,
                         fontWeight: FontWeight.w400,
                         color: AppColors.navyMuted,
@@ -93,7 +91,6 @@ class ProductCard extends StatelessWidget {
                           Text(
                             formatMoney(price),
                             style: const TextStyle(
-                              fontFamily: 'NunitoSans',
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
                               color: AppColors.navy,
@@ -103,7 +100,6 @@ class ProductCard extends StatelessWidget {
                             Text(
                               formatMoney(regularPrice!),
                               style: const TextStyle(
-                                fontFamily: 'NunitoSans',
                                 fontSize: 12,
                                 fontWeight: FontWeight.w400,
                                 color: AppColors.navyMuted,

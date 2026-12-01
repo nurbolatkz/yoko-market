@@ -107,45 +107,30 @@ class _InfoTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Ink(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [AppColors.surface, AppColors.peachSoft],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
+            color: AppColors.surface,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 76),
+              constraints: const BoxConstraints(minHeight: 72),
               child: Row(
                 children: [
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.md,
-                        AppSpacing.sm,
-                        2,
-                        AppSpacing.sm,
+                        AppSpacing.md,
+                        AppSpacing.xs,
+                        AppSpacing.md,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              color: AppColors.ink,
-                              fontSize: 14,
-                              height: 1.15,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
+                          Text(title, style: AppType.headline),
+                          const SizedBox(height: 2),
                           Text(
                             value,
-                            style: const TextStyle(
+                            style: AppType.footnote.copyWith(
                               color: AppColors.brandRed,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -153,16 +138,17 @@ class _InfoTile extends StatelessWidget {
                     ),
                   ),
                   // Illustration keeps its proportions and transparency.
+                  // Secondary to the text: small, never larger than the copy.
                   Padding(
-                    padding: const EdgeInsets.only(right: 4),
+                    padding: const EdgeInsets.only(right: AppSpacing.sm),
                     child: Image.asset(
                       asset,
-                      width: 52,
-                      height: 50,
+                      width: 44,
+                      height: 44,
                       fit: BoxFit.contain,
                       alignment: Alignment.centerRight,
                       excludeFromSemantics: true,
-                      errorBuilder: (_, _, _) => const SizedBox(width: 52),
+                      errorBuilder: (_, _, _) => const SizedBox(width: 44),
                     ),
                   ),
                 ],

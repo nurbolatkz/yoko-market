@@ -52,7 +52,6 @@ class AppButton extends StatelessWidget {
 
     final minSize = Size(fullWidth ? double.infinity : 48, height);
     const textStyle = TextStyle(
-      fontFamily: 'NunitoSans',
       fontSize: 16,
       fontWeight: FontWeight.w700,
     );

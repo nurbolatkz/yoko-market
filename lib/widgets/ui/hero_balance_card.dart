@@ -39,7 +39,6 @@ class HeroBalanceCard extends StatelessWidget {
           Text(
             topLabel.toUpperCase(),
             style: const TextStyle(
-              fontFamily: 'NunitoSans',
               fontSize: 11,
               fontWeight: FontWeight.w700,
               color: Colors.white70,
@@ -60,7 +59,6 @@ class HeroBalanceCard extends StatelessWidget {
                     value,
                     maxLines: 1,
                     style: const TextStyle(
-                      fontFamily: 'NunitoSans',
                       fontSize: 40,
                       fontWeight: FontWeight.w800,
                       color: Colors.white,
@@ -76,7 +74,6 @@ class HeroBalanceCard extends StatelessWidget {
                   child: Text(
                     unit!,
                     style: const TextStyle(
-                      fontFamily: 'NunitoSans',
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
                       color: Colors.white70,
@@ -91,7 +88,6 @@ class HeroBalanceCard extends StatelessWidget {
             Text(
               subtitle!,
               style: const TextStyle(
-                fontFamily: 'NunitoSans',
                 fontSize: 13,
                 fontWeight: FontWeight.w400,
                 color: Colors.white70,

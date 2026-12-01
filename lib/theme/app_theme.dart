@@ -101,6 +101,12 @@ abstract final class AppRadii {
   static const chip = 20.0;
   static const image = 16.0;
 
+  /// iOS search field / text field.
+  static const field = 12.0;
+
+  /// Floating tab bar capsule.
+  static const capsule = 30.0;
+
   static const cardBorder = BorderRadius.all(Radius.circular(card));
   static const buttonBorder = BorderRadius.all(Radius.circular(button));
   static const inputBorder = BorderRadius.all(Radius.circular(input));
@@ -118,10 +124,72 @@ abstract final class AppSpacing {
   static const x3l = 32.0;
   static const screenH = 20.0;
   static const screenPadding = EdgeInsets.symmetric(horizontal: screenH);
+
+  // ── YO market / HIG layout tokens ────────────────────────────────────────
+  /// Horizontal page margin on Home and new screens.
+  static const page = 16.0;
+
+  /// Between related components (search → city, tiles in a row).
+  static const related = 12.0;
+
+  /// Between major sections.
+  static const section = 24.0;
+
+  /// Minimum touch target (HIG: 44 × 44 pt).
+  static const minTouch = 44.0;
+}
+
+/// Type scale after the iOS text styles, in the system font. Weights stay at
+/// regular / semibold / bold — no black weights on Home.
+abstract final class AppType {
+  static const title2 = TextStyle(
+    fontSize: 20,
+    height: 1.2,
+    fontWeight: FontWeight.w700,
+    color: AppColors.ink,
+    letterSpacing: -0.3,
+  );
+  static const headline = TextStyle(
+    fontSize: 15,
+    height: 1.25,
+    fontWeight: FontWeight.w600,
+    color: AppColors.ink,
+  );
+  static const body = TextStyle(
+    fontSize: 17,
+    height: 1.25,
+    fontWeight: FontWeight.w400,
+    color: AppColors.ink,
+  );
+  static const subhead = TextStyle(
+    fontSize: 15,
+    height: 1.25,
+    fontWeight: FontWeight.w400,
+    color: AppColors.ink,
+  );
+  static const footnote = TextStyle(
+    fontSize: 13,
+    height: 1.25,
+    fontWeight: FontWeight.w500,
+    color: AppColors.navyMuted,
+  );
+  static const caption = TextStyle(
+    fontSize: 12,
+    height: 1.2,
+    fontWeight: FontWeight.w500,
+    color: AppColors.ink,
+  );
+  static const tabLabel = TextStyle(
+    fontSize: 11,
+    height: 1.2,
+    fontWeight: FontWeight.w500,
+  );
 }
 
 abstract final class AppTheme {
-  static const _fontFamily = 'NunitoSans';
+  /// null → the platform's system font: SF Pro on iOS, Roboto on Android
+  /// (HIG › Typography). NunitoSans stays bundled but is no longer the UI font.
+  static const String? _fontFamily = null;
 
   static ThemeData get light {
     const colorScheme = ColorScheme.light(
@@ -142,6 +210,9 @@ abstract final class AppTheme {
       brightness: Brightness.light,
       colorScheme: colorScheme,
       fontFamily: _fontFamily,
+      // Bundled font with ₸ and Kazakh letters, used only for glyphs the
+      // system font lacks.
+      fontFamilyFallback: const ['NunitoSans'],
       scaffoldBackgroundColor: AppColors.background,
     );
 

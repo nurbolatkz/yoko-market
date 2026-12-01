@@ -16,7 +16,7 @@
 ## Header / AppBar
 
 - Background: `AppColors.background`; elevation 0; `centerTitle: false`.
-- Left: `YoMarketLogo` — the client's «YO market» logo **as delivered** (square image: gradient, «YO» with the cart in the «O», «market», smile): `assets/images/brand/yo_market_logo.png`. Use the image only — never redraw it, re-arrange it, or change its letters, spacing, size ratios or weights in code; never on product cards or banners.
+- Left: `YoMarketLogo` — the client's horizontal «YO market» logo **as delivered** (transparent PNG): `assets/images/brand/yo_market_logo_line.png`. The square version `yo_market_logo.png` is for icon / splash only. Use the image only — never redraw it, re-arrange it, or change its letters, spacing, size ratios or weights in code; never on product cards or banners.
 - City selector: `ConstrainedBox(maxWidth: 50)` + `overflow: ellipsis` for long names.
 - Home header (YO market redesign): `YoMarketLogo` + pill search field below it. Submitting search opens the Catalog tab.
 - AppBar title style: `NunitoSans, 24 px, w800, AppColors.navy`.

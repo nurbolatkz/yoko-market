@@ -34,7 +34,6 @@ class SummaryRows extends StatelessWidget {
               Text(
                 row.label,
                 style: TextStyle(
-                  fontFamily: 'NunitoSans',
                   fontSize: row.isTotal ? 16 : 14,
                   fontWeight:
                       row.isTotal ? FontWeight.w700 : FontWeight.w400,
@@ -44,7 +43,6 @@ class SummaryRows extends StatelessWidget {
               Text(
                 row.value,
                 style: TextStyle(
-                  fontFamily: 'NunitoSans',
                   fontSize: row.isTotal ? 18 : 14,
                   fontWeight:
                       row.isTotal ? FontWeight.w800 : FontWeight.w600,

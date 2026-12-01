@@ -47,7 +47,6 @@ class OptionCard extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      fontFamily: 'NunitoSans',
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                       color: selected ? AppColors.purple : AppColors.navy,
@@ -58,7 +57,6 @@ class OptionCard extends StatelessWidget {
                     Text(
                       subtitle!,
                       style: const TextStyle(
-                        fontFamily: 'NunitoSans',
                         fontSize: 13,
                         fontWeight: FontWeight.w400,
                         color: AppColors.navyMuted,

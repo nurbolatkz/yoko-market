@@ -20,7 +20,6 @@ class ProgressCard extends StatelessWidget {
   final String? progressLabel;
 
   static const _labelStyle = TextStyle(
-    fontFamily: 'NunitoSans',
     fontSize: 12,
     fontWeight: FontWeight.w400,
     color: AppColors.navyMuted,
@@ -35,7 +34,6 @@ class ProgressCard extends StatelessWidget {
           Text(
             title,
             style: const TextStyle(
-              fontFamily: 'NunitoSans',
               fontSize: 16,
               fontWeight: FontWeight.w700,
               color: AppColors.navy,
@@ -46,7 +44,6 @@ class ProgressCard extends StatelessWidget {
           Text(
             subtitle!,
             style: const TextStyle(
-              fontFamily: 'NunitoSans',
               fontSize: 13,
               fontWeight: FontWeight.w400,
               color: AppColors.navyMuted,
@@ -80,7 +77,6 @@ class ProgressCard extends StatelessWidget {
                   progressLabel!,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontFamily: 'NunitoSans',
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AppColors.purple,

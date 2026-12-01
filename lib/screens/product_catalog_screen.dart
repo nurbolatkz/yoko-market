@@ -467,7 +467,6 @@ class _SearchSuggestions extends StatelessWidget {
         const Text(
           'Возможно, вам понравится',
           style: TextStyle(
-            fontFamily: 'NunitoSans',
             fontSize: 18,
             fontWeight: FontWeight.w800,
             color: AppColors.navy,

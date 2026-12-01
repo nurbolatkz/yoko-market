@@ -33,7 +33,6 @@ class AppChip extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            fontFamily: 'NunitoSans',
             fontSize: 14,
             fontWeight: FontWeight.w600,
             color: selected ? Colors.white : AppColors.navy,

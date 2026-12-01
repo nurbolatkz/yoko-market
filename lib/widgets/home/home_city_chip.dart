@@ -14,9 +14,12 @@ import '../city_picker_sheet.dart';
 /// it. Guests have no stored city (they pick one at checkout), so the chip is
 /// hidden for them rather than showing a made-up value.
 class HomeCityChip extends StatefulWidget {
-  const HomeCityChip({super.key, this.api});
+  const HomeCityChip({super.key, this.api, this.expanded = false});
 
   final CheckoutApi? api;
+
+  /// Full-width row under the search field: the whole line is tappable.
+  final bool expanded;
 
   @override
   State<HomeCityChip> createState() => _HomeCityChipState();
@@ -89,56 +92,61 @@ class _HomeCityChipState extends State<HomeCityChip> {
                   .map((c) => c.name)
                   .firstOrNull ??
               'Город');
-    return Semantics(
-      button: true,
-      label: 'Город доставки: $name. Изменить',
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: _pick,
-        borderRadius: AppRadii.chipBorder,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 40),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.location_on_rounded,
-                  size: 16,
-                  color: AppColors.brandRed,
-                ),
-                const SizedBox(width: 2),
-                Flexible(
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.ink,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
+    // Name and chevron stay together on the left; the rest of the row is
+    // still part of the tap target.
+    final row = Row(
+      mainAxisSize: widget.expanded ? MainAxisSize.max : MainAxisSize.min,
+      children: [
+        const Icon(
+          Icons.location_on_rounded,
+          size: 18,
+          color: AppColors.brandRed,
+        ),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppType.subhead.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+        const SizedBox(width: 2),
+        _busy
+            ? const Padding(
+                padding: EdgeInsets.only(left: 4),
+                child: SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.brandRed,
                   ),
                 ),
-                _busy
-                    ? const Padding(
-                        padding: EdgeInsets.only(left: 4),
-                        child: SizedBox(
-                          width: 12,
-                          height: 12,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.brandRed,
-                          ),
-                        ),
-                      )
-                    : const Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 18,
-                        color: AppColors.navyMuted,
-                      ),
-              ],
+              )
+            : const Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 20,
+                color: AppColors.navyMuted,
+              ),
+      ],
+    );
+    return Semantics(
+      button: true,
+      label: 'Город доставки: $name',
+      hint: 'Открывает выбор города',
+      excludeSemantics: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: const Key('home-city'),
+          onTap: _pick,
+          borderRadius: BorderRadius.circular(AppRadii.field),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppSpacing.minTouch),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: row,
             ),
           ),
         ),

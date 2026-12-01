@@ -20,7 +20,6 @@ class StepHeader extends StatelessWidget {
         Text(
           label ?? 'Шаг $current из $total',
           style: const TextStyle(
-            fontFamily: 'NunitoSans',
             fontSize: 13,
             fontWeight: FontWeight.w600,
             color: AppColors.navyMuted,

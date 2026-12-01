@@ -42,7 +42,7 @@ Current deviations → [`references/deviations.md`](references/deviations.md)
 ## 1. Visual system
 
 **Background palette:** lavender background (`AppColors.background = #EDE8FA`), white surfaces, lavender accents, primary purple `#6D35D4`.
-**Font:** `NunitoSans` — set globally in `AppTheme`; never override `fontFamily` inside individual widgets.
+**Font:** the platform system font (SF Pro on iOS, Roboto on Android) via `AppTheme` (`fontFamily: null`); bundled `NunitoSans` is only a fallback for missing glyphs such as ₸. Never set `fontFamily` inside individual widgets. Text sizes/weights: `AppType` (no black weights on Home); layout: `AppSpacing.page` 16 / `related` 12 / `section` 24, touch targets `AppSpacing.minTouch` 44.
 **Hierarchy:** readability over decoration. No heavy shadows, no blur-for-blur's-sake, no excessive gradients.
 **Logo:** use the approved in-code logo (yellow circle + "Y" + "Yo Market" RichText) — do not redesign or render on product cards.
 

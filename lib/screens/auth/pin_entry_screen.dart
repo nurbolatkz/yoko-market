@@ -252,7 +252,6 @@ class _PinEntryScreenState extends State<PinEntryScreen>
                         'Слишком много попыток.\nВойдите через SMS для сброса.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontFamily: 'NunitoSans',
                           fontSize: 13,
                           color: AppColors.error,
                           height: 1.4,
@@ -268,7 +267,6 @@ class _PinEntryScreenState extends State<PinEntryScreen>
                           Text(
                             'Попробуйте через $_lockCountdown',
                             style: const TextStyle(
-                              fontFamily: 'NunitoSans',
                               fontSize: 13,
                               color: AppColors.error,
                               height: 1.4,
@@ -281,7 +279,6 @@ class _PinEntryScreenState extends State<PinEntryScreen>
                         'Осталось попыток: $attemptsUntilLock',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          fontFamily: 'NunitoSans',
                           fontSize: 13,
                           color: AppColors.navyMuted,
                           height: 1.4,
@@ -315,7 +312,6 @@ class _PinEntryScreenState extends State<PinEntryScreen>
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.navyMuted,
                       textStyle: const TextStyle(
-                        fontFamily: 'NunitoSans',
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),

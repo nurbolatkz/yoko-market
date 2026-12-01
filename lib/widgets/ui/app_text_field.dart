@@ -50,7 +50,6 @@ class AppTextField extends StatelessWidget {
           Text(
             label!,
             style: const TextStyle(
-              fontFamily: 'NunitoSans',
               fontSize: 13,
               fontWeight: FontWeight.w600,
               color: AppColors.navyMuted,
@@ -76,7 +75,6 @@ class AppTextField extends StatelessWidget {
             enabled: enabled,
             maxLines: maxLines,
             style: const TextStyle(
-              fontFamily: 'NunitoSans',
               fontSize: 16,
               fontWeight: FontWeight.w400,
               color: AppColors.navy,
@@ -101,7 +99,6 @@ class AppTextField extends StatelessWidget {
           Text(
             errorText!,
             style: const TextStyle(
-              fontFamily: 'NunitoSans',
               fontSize: 12,
               fontWeight: FontWeight.w400,
               color: AppColors.error,

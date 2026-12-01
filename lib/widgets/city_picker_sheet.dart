@@ -14,28 +14,25 @@ Future<BranchCity?> showCityPickerSheet(
     context: context,
     useSafeArea: true,
     isScrollControlled: true,
+    showDragHandle: true,
     backgroundColor: AppColors.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.card)),
     ),
     builder: (context) => ListView(
       shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(0, AppSpacing.md, 0, AppSpacing.x3l),
+      padding: const EdgeInsets.fromLTRB(0, 0, 0, AppSpacing.x3l),
       children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
             AppSpacing.screenH,
             AppSpacing.sm,
             AppSpacing.screenH,
             AppSpacing.xs,
           ),
-          child: Text(
-            'Город доставки',
-            style: TextStyle(
-              color: AppColors.ink,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
+          child: Semantics(
+            header: true,
+            child: const Text('Город доставки', style: AppType.title2),
           ),
         ),
         const Padding(
@@ -53,6 +50,7 @@ Future<BranchCity?> showCityPickerSheet(
         for (final city in cities)
           ListTile(
             minTileHeight: 48,
+            // VoiceOver: «Алматы, выбрано».
             title: Text(
               city.name,
               style: const TextStyle(color: AppColors.ink, fontSize: 15),

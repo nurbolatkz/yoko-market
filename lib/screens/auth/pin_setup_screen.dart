@@ -216,7 +216,6 @@ class _PinSetupScreenState extends State<PinSetupScreen>
                           child: Text(
                             'Шаг $step из 2',
                             style: const TextStyle(
-                              fontFamily: 'NunitoSans',
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: AppColors.purple,
@@ -255,7 +254,6 @@ class _PinSetupScreenState extends State<PinSetupScreen>
                         'Коды не совпадают. Попробуйте снова.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontFamily: 'NunitoSans',
                           fontSize: 13,
                           color: AppColors.error,
                           height: 1.4,
@@ -356,7 +354,6 @@ class _PinSetupScreenState extends State<PinSetupScreen>
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.navyMuted,
                       textStyle: const TextStyle(
-                        fontFamily: 'NunitoSans',
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),

@@ -39,7 +39,6 @@ class NavRow extends StatelessWidget {
                   Text(
                     title,
                     style: const TextStyle(
-                      fontFamily: 'NunitoSans',
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                       color: AppColors.navy,
@@ -50,7 +49,6 @@ class NavRow extends StatelessWidget {
                     Text(
                       subtitle!,
                       style: const TextStyle(
-                        fontFamily: 'NunitoSans',
                         fontSize: 13,
                         fontWeight: FontWeight.w400,
                         color: AppColors.navyMuted,
@@ -64,7 +62,6 @@ class NavRow extends StatelessWidget {
             const Text(
               '›',
               style: TextStyle(
-                fontFamily: 'NunitoSans',
                 fontSize: 22,
                 fontWeight: FontWeight.w600,
                 color: AppColors.purple,

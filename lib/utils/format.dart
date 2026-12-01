@@ -50,7 +50,6 @@ class MoneyText extends StatelessWidget {
   Widget build(BuildContext context) {
     final base = style ??
         TextStyle(
-          fontFamily: 'NunitoSans',
           fontWeight: weight,
           fontSize: size ?? 18,
           color: color ?? AppColors.navy,

@@ -250,7 +250,6 @@ class _Section extends StatelessWidget {
             child: Text(
               title,
               style: const TextStyle(
-                fontFamily: 'NunitoSans',
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: AppColors.navy,

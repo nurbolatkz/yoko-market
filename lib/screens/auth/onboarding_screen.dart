@@ -68,7 +68,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               color: AppColors.purple,
                               fontSize: 32,
                               fontWeight: FontWeight.w900,
-                              fontFamily: 'NunitoSans',
                             ),
                           ),
                           TextSpan(
@@ -77,7 +76,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               color: AppColors.navy,
                               fontSize: 28,
                               fontWeight: FontWeight.w800,
-                              fontFamily: 'NunitoSans',
                             ),
                           ),
                         ],
