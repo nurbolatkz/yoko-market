@@ -3,12 +3,21 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
-import '../theme/app_theme.dart';
-import 'auth/phone_screen.dart';
 import '../services/yocoin_legacy_api.dart';
+import '../theme/app_theme.dart';
+import '../utils/format.dart';
+import '../widgets/ui/brand_button.dart';
+import '../widgets/ui/empty_state.dart';
+import '../widgets/ui/section_card.dart';
+import '../widgets/ui/skeleton.dart';
+import '../widgets/ui/subpage_header.dart';
+import 'auth/phone_screen.dart';
 
 class YoCoinHistoryScreen extends StatefulWidget {
-  const YoCoinHistoryScreen({super.key});
+  const YoCoinHistoryScreen({super.key, this.api});
+
+  /// Injected in tests; defaults to [YoCoinLegacyApi()].
+  final YoCoinLegacyApi? api;
 
   @override
   State<YoCoinHistoryScreen> createState() => _YoCoinHistoryScreenState();
@@ -17,7 +26,7 @@ class YoCoinHistoryScreen extends StatefulWidget {
 class _YoCoinHistoryScreenState extends State<YoCoinHistoryScreen> {
   static const _pageSize = 20;
 
-  final _api = YoCoinLegacyApi();
+  late final _api = widget.api ?? YoCoinLegacyApi();
 
   final _scrollController = ScrollController();
 
@@ -132,105 +141,135 @@ class _YoCoinHistoryScreenState extends State<YoCoinHistoryScreen> {
 
   List<_BonusTx> _parseItems(dynamic raw) {
     if (raw is! List) return const [];
-    return raw.whereType<Map<String, dynamic>>().map(_BonusTx.fromJson).toList();
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .map(_BonusTx.fromJson)
+        .toList();
   }
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
 
-    if (!auth.isAuthenticated) {
-      return _GuestPrompt(
-        onLogin: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const PhoneScreen()),
-        ),
-      );
-    }
-
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text(
-          'История YoCoin',
-          style: TextStyle(fontWeight: FontWeight.bold),
+      backgroundColor: AppColors.peachBottom,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SubpageHeader(title: 'История YoCoin'),
+            Expanded(
+              child: auth.isAuthenticated
+                  ? _buildBody()
+                  : _GuestPrompt(
+                      onLogin: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const PhoneScreen()),
+                      ),
+                    ),
+            ),
+          ],
         ),
       ),
-      body: _buildBody(),
     );
   }
 
   Widget _buildBody() {
     if (_loading) {
-      return Column(
-        children: [
-          _BalanceHeader(balance: _balance),
-          const Expanded(child: Center(child: CircularProgressIndicator())),
+      return ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        children: const [
+          Skeleton(height: 104, radius: AppRadii.card),
+          SizedBox(height: AppSpacing.section),
+          Skeleton(height: 260, radius: AppRadii.card),
         ],
       );
     }
 
     if (_error != null) {
-      return Column(
-        children: [
-          _BalanceHeader(balance: _balance),
-          Expanded(
-            child: _ErrorView(message: _error!, onRetry: () => _load(reset: true)),
+      return SingleChildScrollView(
+        child: EmptyState(
+          key: const Key('yocoin-error'),
+          icon: const Icon(
+            Icons.cloud_off_rounded,
+            size: 56,
+            color: AppColors.brandOrange,
           ),
-        ],
-      );
-    }
-
-    if (_items.isEmpty) {
-      return Column(
-        children: [
-          _BalanceHeader(balance: _balance),
-          const Expanded(child: _EmptyState()),
-        ],
-      );
-    }
-
-    return Column(
-      children: [
-        _BalanceHeader(balance: _balance),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: () => _load(reset: true),
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-              itemCount: _items.length + (_loadingMore ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (index == _items.length) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: Center(
-                      child: SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
-                  );
-                }
-
-                final tx = _items[index];
-                final prevTx = index > 0 ? _items[index - 1] : null;
-                final showDateSeparator = prevTx == null ||
-                    !_sameDay(prevTx.createdAt, tx.createdAt);
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (showDateSeparator) _DateSeparator(date: tx.createdAt),
-                    _TxCard(tx: tx),
-                    const SizedBox(height: 8),
-                  ],
-                );
-              },
-            ),
-          ),
+          headline: 'Не получилось загрузить',
+          body: _error!,
+          actionLabel: 'Повторить',
+          brandAction: true,
+          onAction: () => _load(reset: true),
         ),
-      ],
+      );
+    }
+
+    // Day groups in the order the server returned the operations.
+    final groups = <List<_BonusTx>>[];
+    for (final tx in _items) {
+      if (groups.isEmpty ||
+          !_sameDay(groups.last.first.createdAt, tx.createdAt)) {
+        groups.add([tx]);
+      } else {
+        groups.last.add(tx);
+      }
+    }
+
+    return RefreshIndicator(
+      color: AppColors.brandOrange,
+      onRefresh: () => _load(reset: true),
+      child: ListView(
+        key: const Key('yocoin-list'),
+        controller: _scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        children: [
+          _BalanceHeader(balance: _balance),
+          if (_items.isEmpty)
+            const EmptyState(
+              icon: Icon(
+                Icons.toll_rounded,
+                size: 56,
+                color: AppColors.brandOrange,
+              ),
+              headline: 'Операций пока нет',
+              body: 'YoCoin начисляются после подтверждения заказа',
+            ),
+          for (final g in groups) ...[
+            const SizedBox(height: AppSpacing.section),
+            SectionCard(
+              title: _fmtDate(g.first.createdAt),
+              padding: EdgeInsets.zero,
+              children: [
+                for (var i = 0; i < g.length; i++) ...[
+                  if (i > 0)
+                    const Divider(
+                      height: 1,
+                      indent: 60,
+                      color: AppColors.border,
+                    ),
+                  _TxRow(tx: g[i]),
+                ],
+              ],
+            ),
+          ],
+          if (_loadingMore)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.brandOrange,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -240,15 +279,10 @@ class _YoCoinHistoryScreenState extends State<YoCoinHistoryScreen> {
 bool _sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 
-String _fmtBalance(int n) => n.toString().replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-      (m) => '${m[1]} ',
-    );
-
 String _fmtDate(DateTime dt) {
   const months = [
-    'янв', 'фев', 'мар', 'апр', 'май', 'июн',
-    'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
+    'января', 'февраля', 'марта', 'апреля', 'мая', 'июня', //
+    'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
   ];
   return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
 }
@@ -258,6 +292,7 @@ String _fmtTime(DateTime dt) =>
 
 // ── Balance header ────────────────────────────────────────────────────────────
 
+/// Current balance on the light loyalty surface (as on Profile).
 class _BalanceHeader extends StatelessWidget {
   const _BalanceHeader({required this.balance});
 
@@ -266,47 +301,52 @@ class _BalanceHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+      key: const Key('yocoin-balance'),
+      padding: const EdgeInsets.all(AppSpacing.page),
       decoration: const BoxDecoration(
-        color: AppColors.purple,
+        gradient: AppGradients.loyalty,
+        borderRadius: AppRadii.cardBorder,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'ТЕКУЩИЙ БАЛАНС',
-            style: TextStyle(
-              color: Colors.white.withAlpha(180),
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1.1,
-            ),
+            'Текущий баланс',
+            style: AppType.footnote.copyWith(color: AppColors.navyMuted),
           ),
-          const SizedBox(height: 4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+          const SizedBox(height: 2),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
             children: [
+              const Icon(
+                Icons.toll_rounded,
+                color: AppColors.brandOrange,
+                size: 28,
+              ),
               Text(
-                _fmtBalance(balance),
+                formatNumber(balance),
                 style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 36,
-                  fontWeight: FontWeight.w800,
-                  height: 1.1,
+                  color: AppColors.ink,
+                  fontSize: 34,
+                  height: 1.15,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.5,
                 ),
               ),
-              const SizedBox(width: 8),
               Text(
                 'YoCoin',
-                style: TextStyle(
-                  color: Colors.white.withAlpha(200),
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                ),
+                style: AppType.body.copyWith(color: AppColors.navyMuted),
               ),
             ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '1 YoCoin = 1 ₸ при оплате заказа',
+            style: AppType.footnote.copyWith(
+              color: AppColors.navyMuted,
+              fontWeight: FontWeight.w400,
+            ),
           ),
         ],
       ),
@@ -314,224 +354,109 @@ class _BalanceHeader extends StatelessWidget {
   }
 }
 
-// ── Date separator ────────────────────────────────────────────────────────────
+// ── Operation row ─────────────────────────────────────────────────────────────
 
-class _DateSeparator extends StatelessWidget {
-  const _DateSeparator({required this.date});
-
-  final DateTime date;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 6),
-      child: Text(
-        _fmtDate(date),
-        style: const TextStyle(
-          color: AppColors.navyMuted,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.2,
-        ),
-      ),
-    );
-  }
-}
-
-// ── Transaction card ──────────────────────────────────────────────────────────
-
-class _TxCard extends StatelessWidget {
-  const _TxCard({required this.tx});
+class _TxRow extends StatelessWidget {
+  const _TxRow({required this.tx});
 
   final _BonusTx tx;
 
   @override
   Widget build(BuildContext context) {
     final isAccrual = tx.type == 'accrual';
-    final amountColor =
-        isAccrual ? const Color(0xFF23804A) : AppColors.navyMuted;
-    final amountPrefix = isAccrual ? '+' : '−';
-    final icon =
-        isAccrual ? Icons.add_circle_outline_rounded : Icons.remove_circle_outline_rounded;
-    final iconColor = isAccrual ? const Color(0xFF23804A) : AppColors.navyMuted;
+    final title = isAccrual ? 'Начисление' : 'Списание';
+    final amount = '${isAccrual ? '+' : '−'}${formatNumber(tx.amount)}';
+    final meta = [
+      _fmtTime(tx.createdAt),
+      if (tx.orderNumber != null) 'заказ № ${tx.orderNumber}',
+    ].join(' · ');
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadii.cardBorder,
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: isAccrual
-                  ? const Color(0xFFEAF7EF)
-                  : AppColors.purpleSoft.withAlpha(100),
-              shape: BoxShape.circle,
+    return Semantics(
+      label:
+          '$title $amount YoCoin, $meta, баланс ${formatNumber(tx.balanceAfter)}',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: isAccrual ? AppColors.successSoft : AppColors.peachSoft,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(
+                isAccrual ? Icons.add_rounded : Icons.remove_rounded,
+                size: 19,
+                color: isAccrual ? AppColors.success : AppColors.brandRed,
+              ),
             ),
-            child: Icon(icon, size: 20, color: iconColor),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isAccrual ? 'Начисление' : 'Списание',
-                  style: const TextStyle(
-                    color: AppColors.navy,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Text(
-                      _fmtTime(tx.createdAt),
-                      style: const TextStyle(
-                        color: AppColors.navyMuted,
-                        fontSize: 12,
-                      ),
-                    ),
-                    if (tx.orderNumber != null) ...[
-                      const Text(
-                        '  ·  ',
-                        style: TextStyle(
-                          color: AppColors.navyMuted,
-                          fontSize: 12,
+            const SizedBox(width: AppSpacing.md),
+            // Amount on the right; under the title on narrow rows or at
+            // large text, left-aligned.
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
+                  final stacked = scale > 1.3 || c.maxWidth < 230;
+                  final left = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: AppType.subhead.copyWith(
+                          color: AppColors.ink,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       Text(
-                        '№${tx.orderNumber}',
-                        style: const TextStyle(
+                        meta,
+                        style: AppType.footnote.copyWith(
                           color: AppColors.navyMuted,
-                          fontSize: 12,
+                          fontWeight: FontWeight.w400,
                         ),
                       ),
                     ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '$amountPrefix${_fmtBalance(tx.amount)}',
-                style: TextStyle(
-                  color: amountColor,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Text(
-                'баланс ${_fmtBalance(tx.balanceAfter)}',
-                style: const TextStyle(
-                  color: AppColors.navyMuted,
-                  fontSize: 11,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Empty state ───────────────────────────────────────────────────────────────
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.monetization_on_outlined,
-              size: 64,
-              color: Colors.grey.shade300,
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Операций пока нет',
-              style: TextStyle(
-                color: AppColors.navy,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'YoCoin начисляются после подтверждения заказа',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.navyMuted,
-                fontSize: 13,
-                height: 1.4,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Error view ────────────────────────────────────────────────────────────────
-
-class _ErrorView extends StatelessWidget {
-  const _ErrorView({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.wifi_off_rounded,
-              size: 56,
-              color: Theme.of(context).colorScheme.outline,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.navy,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Повторить'),
-              style: FilledButton.styleFrom(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
+                  );
+                  final amountText = Text(
+                    amount,
+                    style: AppType.body.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: isAccrual ? AppColors.success : AppColors.ink,
+                    ),
+                  );
+                  final balanceText = Text(
+                    'баланс ${formatNumber(tx.balanceAfter)}',
+                    style: AppType.caption.copyWith(color: AppColors.navyMuted),
+                  );
+                  if (stacked) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        left,
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: AppSpacing.sm,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [amountText, balanceText],
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: left),
+                      const SizedBox(width: AppSpacing.sm),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [amountText, balanceText],
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],
@@ -550,57 +475,26 @@ class _GuestPrompt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'История YoCoin',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.monetization_on_outlined,
-                size: 72,
-                color: AppColors.purple,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Войдите в аккаунт',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Чтобы видеть начисления и списания YoCoin',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: onLogin,
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text('Войти', style: TextStyle(fontSize: 16)),
-                ),
-              ),
-            ],
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpacing.page),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const EmptyState(
+            icon: Icon(
+              Icons.toll_rounded,
+              size: 56,
+              color: AppColors.brandOrange,
+            ),
+            headline: 'Войдите в аккаунт',
+            body: 'Чтобы видеть начисления и списания YoCoin',
           ),
-        ),
+          BrandButton(
+            key: const Key('yocoin-login'),
+            label: 'Войти',
+            onPressed: onLogin,
+          ),
+        ],
       ),
     );
   }
@@ -626,11 +520,11 @@ class _BonusTx {
   final String? orderNumber;
 
   factory _BonusTx.fromJson(Map<String, dynamic> j) => _BonusTx(
-        id: j['id'] as String,
-        type: j['type'] as String,
-        amount: (j['amount'] as num).toInt(),
-        balanceAfter: (j['balance_after'] as num).toInt(),
-        createdAt: DateTime.parse(j['created_at'] as String).toLocal(),
-        orderNumber: j['order_number'] as String?,
-      );
+    id: j['id'] as String,
+    type: j['type'] as String,
+    amount: (j['amount'] as num).toInt(),
+    balanceAfter: (j['balance_after'] as num).toInt(),
+    createdAt: DateTime.parse(j['created_at'] as String).toLocal(),
+    orderNumber: j['order_number'] as String?,
+  );
 }

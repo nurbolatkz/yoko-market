@@ -55,7 +55,7 @@ void main() {
   testWidgets('shows balances, cashback progress and history', (tester) async {
     await pumpWallet(tester);
 
-    expect(find.text('ПОДАРОЧНЫЙ БАЛАНС'), findsOneWidget);
+    expect(find.text('Подарочный баланс'), findsOneWidget);
     expect(find.text('0 ₸'), findsOneWidget);
     expect(find.text('1 250'), findsOneWidget); // YoCoin
     expect(find.text('Кэшбэк за ноябрь: 3%'), findsOneWidget);

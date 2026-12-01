@@ -5,6 +5,7 @@ import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/orders/order_widgets.dart';
 import '../widgets/ui/brand_button.dart';
+import '../widgets/ui/section_card.dart';
 import '../widgets/ui/subpage_header.dart';
 import 'reorder_screen.dart';
 
@@ -39,7 +40,7 @@ class OrderDetailScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 children: [
                   // ── Status ───────────────────────────────────────────
-                  OrderSection(
+                  SectionCard(
                     children: [
                       Wrap(
                         spacing: AppSpacing.sm,
@@ -65,7 +66,7 @@ class OrderDetailScreen extends StatelessWidget {
                   const SizedBox(height: AppSpacing.section),
 
                   // ── Items ────────────────────────────────────────────
-                  OrderSection(
+                  SectionCard(
                     title: 'Товары · $count шт.',
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.page,
@@ -82,7 +83,7 @@ class OrderDetailScreen extends StatelessWidget {
                   const SizedBox(height: AppSpacing.section),
 
                   // ── Payment ──────────────────────────────────────────
-                  OrderSection(
+                  SectionCard(
                     title: 'Оплата',
                     children: [
                       _AmountRow(label: 'Товары', value: formatMoney(subtotal)),
@@ -116,7 +117,7 @@ class OrderDetailScreen extends StatelessWidget {
                     const SizedBox(height: AppSpacing.section),
 
                     // ── Delivery ───────────────────────────────────────
-                    OrderSection(
+                    SectionCard(
                       title: 'Доставка',
                       children: [
                         Row(
