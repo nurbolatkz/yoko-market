@@ -5,13 +5,14 @@ import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
 import '../ui/pressable_scale.dart';
 
-/// «Ваш уровень»: this month's cashback level, progress to the next one,
-/// the level ladder from [LoyaltyRules] and the balances.
+/// Loyalty dashboard on Profile: the available YoCoin balance first, then
+/// this month's **actual** cashback with progress to the next level, and the
+/// level ladder with the **maximum** cashback kept visibly separate.
 ///
 /// Every number comes from the server (`/wallet` → `cashback`,
-/// `/loyalty/rules`, profile `bonus_balance`); nothing is calculated here.
-/// Without [cashback] (wallet not available yet) it shows the balance and
-/// «до N % кэшбэка» from the rules.
+/// `/loyalty/rules`, profile `bonus_balance`); nothing is calculated or
+/// invented here. Without [cashback] (monthly spend not available) only the
+/// informational ladder «3 % · 5 % · 10 %» from the rules is shown.
 class ProfileLevelCard extends StatelessWidget {
   const ProfileLevelCard({
     super.key,
@@ -32,10 +33,11 @@ class ProfileLevelCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = cashback;
     final tiers = rules?.tiers ?? const <CashbackTier>[];
+    final maxPercent = rules?.maxPercent ?? 0;
     final reduce = MediaQuery.disableAnimationsOf(context);
 
-    final String headline;
-    final String? caption;
+    String? headline;
+    String? caption;
     if (c != null) {
       headline = c.currentPercent > 0
           ? 'Кэшбэк ${c.currentPercent} %'
@@ -46,129 +48,179 @@ class ProfileLevelCard extends StatelessWidget {
           ? 'Максимальный уровень · до конца месяца $days'
           : 'Ещё ${formatMoney(c.leftToNext)} до ${c.nextPercent} % · '
                 'осталось $days';
-    } else if ((rules?.maxPercent ?? 0) > 0) {
-      headline = 'До ${rules!.maxPercent} % кэшбэка';
-      caption = 'Уровень зависит от суммы покупок за месяц';
-    } else {
-      headline = 'Мои YoCoin';
-      caption = null;
     }
+    final monthTitle = c != null && c.monthLabel.isNotEmpty
+        ? 'Ваш кэшбэк · ${c.monthLabel.toLowerCase()}'
+        : 'Ваш кэшбэк';
+    final spent = c != null && c.nextThreshold != null
+        ? 'Покупки за месяц: ${formatMoney(c.monthSpent)} '
+              'из ${formatMoney(c.nextThreshold!)}'
+        : null;
 
     return PressableScale(
       onTap: onTap,
       semanticLabel: [
-        headline,
-        ?caption,
-        'YoCoin ${formatNumber(yocoin)}',
+        'Доступно ${formatNumber(yocoin)} YoCoin',
         if (giftBalance > 0) 'подарочный баланс ${formatMoney(giftBalance)}',
+        if (headline != null) '$monthTitle: $headline',
+        ?spent,
+        ?caption,
+        if (c != null && c.previewAmount > 0)
+          'ожидается ${formatNumber(c.previewAmount)} YoCoin',
+        if (maxPercent > 0) 'максимальный кэшбэк $maxPercent %',
       ].join('. '),
       child: Container(
         key: const Key('profile-level-card'),
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-        decoration: BoxDecoration(
-          gradient: AppGradients.level,
+        padding: const EdgeInsets.all(AppSpacing.page),
+        decoration: const BoxDecoration(
+          gradient: AppGradients.loyalty,
           borderRadius: AppRadii.cardBorder,
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.brandMagenta.withValues(alpha: 0.25),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
-            ),
-          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // ── Balance: the main information ─────────────────────────
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    c != null && c.monthLabel.isNotEmpty
-                        ? 'Ваш уровень · ${c.monthLabel.toLowerCase()}'
-                        : 'Ваш уровень',
-                    style: TextStyle(
-                      color: AppColors.surface.withValues(alpha: 0.85),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                    'Доступно YoCoin',
+                    style: AppType.footnote.copyWith(
+                      color: AppColors.navyMuted,
                     ),
                   ),
                 ),
-                Icon(
+                const Icon(
                   Icons.chevron_right_rounded,
-                  color: AppColors.surface.withValues(alpha: 0.85),
+                  color: AppColors.navyMuted,
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              headline,
-              key: const Key('profile-level-headline'),
-              style: const TextStyle(
-                color: AppColors.surface,
-                fontSize: 26,
-                fontWeight: FontWeight.w900,
-                height: 1.15,
-              ),
-            ),
-            if (c != null && !c.isTopTier) ...[
-              const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: c.progress),
-                  duration: reduce
-                      ? Duration.zero
-                      : const Duration(milliseconds: 600),
-                  curve: Curves.easeOutCubic,
-                  builder: (_, v, _) => LinearProgressIndicator(
-                    value: v,
-                    minHeight: 8,
-                    color: AppColors.brandYellow,
-                    backgroundColor: AppColors.surface.withValues(alpha: 0.25),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                const Icon(
+                  Icons.toll_rounded,
+                  color: AppColors.brandOrange,
+                  size: 28,
+                ),
+                Text(
+                  formatNumber(yocoin),
+                  key: const Key('profile-yocoin'),
+                  style: const TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 34,
+                    height: 1.15,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.5,
                   ),
                 ),
+              ],
+            ),
+            if (giftBalance > 0 || (c != null && c.previewAmount > 0)) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (giftBalance > 0)
+                    _Pill(
+                      key: const Key('profile-gift-balance'),
+                      icon: Icons.card_giftcard_rounded,
+                      text: 'Подарочный ${formatMoney(giftBalance)}',
+                    ),
+                  if (c != null && c.previewAmount > 0)
+                    _Pill(
+                      icon: Icons.schedule_rounded,
+                      text: 'Ожидается +${formatNumber(c.previewAmount)}',
+                    ),
+                ],
               ),
             ],
-            if (caption != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                caption,
-                key: const Key('profile-level-caption'),
-                style: TextStyle(
-                  color: AppColors.surface.withValues(alpha: 0.92),
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  height: 1.3,
+
+            // ── Actual cashback this month (only with server data) ────
+            if (c != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.surface.withValues(alpha: 0.75),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      monthTitle,
+                      style: AppType.footnote.copyWith(
+                        color: AppColors.navyMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      headline!,
+                      key: const Key('profile-level-headline'),
+                      style: AppType.title2,
+                    ),
+                    if (!c.isTopTier) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: c.progress),
+                          duration: reduce
+                              ? Duration.zero
+                              : const Duration(milliseconds: 600),
+                          curve: Curves.easeOutCubic,
+                          builder: (_, v, _) => LinearProgressIndicator(
+                            value: v,
+                            minHeight: 6,
+                            color: AppColors.brandRed,
+                            backgroundColor: AppColors.peachSoft,
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (spent != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        spent,
+                        key: const Key('profile-level-spent'),
+                        style: AppType.footnote.copyWith(
+                          color: AppColors.ink,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 2),
+                    Text(
+                      caption!,
+                      key: const Key('profile-level-caption'),
+                      style: AppType.footnote.copyWith(
+                        color: AppColors.navyMuted,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
+
+            // ── Levels: informational, the maximum is labelled as such ─
             if (tiers.isNotEmpty) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                c == null && maxPercent > 0
+                    ? 'До $maxPercent % кэшбэка · уровень зависит от суммы '
+                          'покупок за месяц'
+                    : 'Уровни кэшбэка · максимум $maxPercent %',
+                key: c == null ? const Key('profile-level-headline') : null,
+                style: AppType.footnote.copyWith(color: AppColors.navyMuted),
+              ),
+              const SizedBox(height: 6),
               _Ladder(tiers: tiers, current: c?.currentPercent),
             ],
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _Pill(
-                  key: const Key('profile-yocoin'),
-                  icon: Icons.toll_rounded,
-                  text: 'YoCoin ${formatNumber(yocoin)}',
-                ),
-                if (giftBalance > 0)
-                  _Pill(
-                    key: const Key('profile-gift-balance'),
-                    icon: Icons.card_giftcard_rounded,
-                    text: 'Подарочный ${formatMoney(giftBalance)}',
-                  ),
-                if (c != null && c.previewAmount > 0)
-                  _Pill(
-                    icon: Icons.schedule_rounded,
-                    text: 'Ожидается +${formatNumber(c.previewAmount)}',
-                  ),
-              ],
-            ),
           ],
         ),
       ),
@@ -176,7 +228,8 @@ class ProfileLevelCard extends StatelessWidget {
   }
 }
 
-/// «3 % · 5 % · 10 %» with the reached levels filled.
+/// «3 % · 5 % · 10 %» with thresholds; the current level is outlined.
+/// Wraps to rows when the chips do not fit (narrow screen, large text).
 class _Ladder extends StatelessWidget {
   const _Ladder({required this.tiers, required this.current});
   final List<CashbackTier> tiers;
@@ -184,67 +237,62 @@ class _Ladder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (var i = 0; i < tiers.length; i++) ...[
-          if (i > 0) const SizedBox(width: 6),
-          Expanded(
-            child: _Step(
-              tier: tiers[i],
-              reached: current != null && current! >= tiers[i].percent,
-              isCurrent: current == tiers[i].percent,
-            ),
-          ),
-        ],
-      ],
+    return LayoutBuilder(
+      builder: (context, c) {
+        const gap = 6.0;
+        final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
+        final perRow = (c.maxWidth / (92 * scale)).floor().clamp(
+          1,
+          tiers.length,
+        );
+        final w = (c.maxWidth - gap * (perRow - 1)) / perRow;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final t in tiers)
+              SizedBox(
+                width: w,
+                child: _Step(tier: t, isCurrent: current == t.percent),
+              ),
+          ],
+        );
+      },
     );
   }
 }
 
 class _Step extends StatelessWidget {
-  const _Step({
-    required this.tier,
-    required this.reached,
-    required this.isCurrent,
-  });
+  const _Step({required this.tier, required this.isCurrent});
 
   final CashbackTier tier;
-  final bool reached;
   final bool isCurrent;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
       decoration: BoxDecoration(
-        color: reached
-            ? AppColors.surface
-            : AppColors.surface.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(10),
+        color: AppColors.surface.withValues(alpha: isCurrent ? 1 : 0.6),
+        borderRadius: BorderRadius.circular(12),
+        border: isCurrent
+            ? Border.all(color: AppColors.brandRed, width: 1.5)
+            : null,
       ),
       child: Column(
         children: [
           Text(
             '${tier.percent} %',
-            style: TextStyle(
-              color: reached ? AppColors.brandRed : AppColors.surface,
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
+            textAlign: TextAlign.center,
+            style: AppType.headline.copyWith(
+              color: isCurrent ? AppColors.brandRed : AppColors.ink,
+              fontSize: 17,
             ),
           ),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              'от ${formatMoney(tier.minMonthlySpend)}',
-              maxLines: 1,
-              style: TextStyle(
-                color: reached
-                    ? AppColors.ink
-                    : AppColors.surface.withValues(alpha: 0.9),
-                fontSize: 11,
-                fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
-              ),
-            ),
+          Text(
+            'от ${formatMoney(tier.minMonthlySpend)}',
+            textAlign: TextAlign.center,
+            style: AppType.caption.copyWith(color: AppColors.navyMuted),
           ),
         ],
       ),
@@ -262,22 +310,18 @@ class _Pill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.surface.withValues(alpha: 0.18),
+        color: AppColors.surface.withValues(alpha: 0.75),
         borderRadius: AppRadii.chipBorder,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: AppColors.surface),
+          Icon(icon, size: 16, color: AppColors.brandRed),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
               text,
-              style: const TextStyle(
-                color: AppColors.surface,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
+              style: AppType.footnote.copyWith(color: AppColors.ink),
             ),
           ),
         ],

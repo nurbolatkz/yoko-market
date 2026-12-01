@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../ui/pressable_scale.dart';
 
-/// «Пригласите друга» banner (client mockup): gradient strip with a gift.
-/// [subtitle] carries the real bonus from the loyalty rules.
+/// «Пригласите друга»: soft peach card with the gift, a secondary
+/// description (the real bonus from the loyalty rules) and a chevron. The
+/// whole card is the tap target.
 class InviteBanner extends StatelessWidget {
   const InviteBanner({super.key, required this.subtitle, required this.onTap});
 
@@ -18,52 +19,46 @@ class InviteBanner extends StatelessWidget {
       semanticLabel: 'Пригласите друга. $subtitle',
       child: Container(
         key: const Key('profile-invite'),
-        padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+        constraints: const BoxConstraints(minHeight: AppSpacing.minTouch),
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
         decoration: const BoxDecoration(
-          gradient: AppGradients.brand,
+          color: AppColors.peachSoft,
           borderRadius: AppRadii.cardBorder,
         ),
         child: Row(
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Пригласите друга',
-                    style: TextStyle(
-                      color: AppColors.surface,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      color: AppColors.surface,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      height: 1.3,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
             Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: AppColors.surface.withValues(alpha: 0.2),
+              width: 44,
+              height: 44,
+              decoration: const BoxDecoration(
+                gradient: AppGradients.brand,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.redeem_rounded,
                 color: AppColors.brandYellow,
-                size: 28,
+                size: 24,
               ),
             ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Пригласите друга',
+                    style: AppType.body.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: AppType.subhead.copyWith(color: AppColors.navyMuted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.navyMuted),
           ],
         ),
       ),
@@ -71,7 +66,49 @@ class InviteBanner extends StatelessWidget {
   }
 }
 
-/// Half-width white tile with an icon (mockup: «Мои заказы», «Избранное»).
+/// «Мои заказы» and «Уведомления» as two balanced white cards; stacked
+/// when the pair does not fit (narrow phones, large text).
+class ProfileQuickTiles extends StatelessWidget {
+  const ProfileQuickTiles({super.key, required this.tiles});
+
+  final List<ProfileQuickTile> tiles;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
+        final half = (c.maxWidth - AppSpacing.md) / 2;
+        // Icon + longest label at this text size must fit in half a row.
+        final stacked = scale > 1.3 || half < 150 * scale;
+        if (stacked) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < tiles.length; i++) ...[
+                if (i > 0) const SizedBox(height: AppSpacing.sm),
+                tiles[i],
+              ],
+            ],
+          );
+        }
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < tiles.length; i++) ...[
+                if (i > 0) const SizedBox(width: AppSpacing.md),
+                Expanded(child: tiles[i]),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// White card with an icon tile and a label; optional unread badge.
 class ProfileQuickTile extends StatelessWidget {
   const ProfileQuickTile({
     super.key,
@@ -92,8 +129,8 @@ class ProfileQuickTile extends StatelessWidget {
       onTap: onTap,
       semanticLabel: badge > 0 ? '$label, $badge новых' : label,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        constraints: const BoxConstraints(minHeight: 60),
+        padding: const EdgeInsets.all(AppSpacing.md),
         decoration: const BoxDecoration(
           color: AppColors.surface,
           borderRadius: AppRadii.cardBorder,
@@ -104,21 +141,46 @@ class ProfileQuickTile extends StatelessWidget {
               isLabelVisible: badge > 0,
               backgroundColor: AppColors.brandRed,
               label: Text(badge > 99 ? '99+' : '$badge'),
-              child: Icon(icon, color: AppColors.brandRed, size: 24),
+              child: ProfileIconTile(icon: icon),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(
-                  color: AppColors.ink,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: AppType.body.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The one icon background used on Profile: 32 pt peach rounded square.
+class ProfileIconTile extends StatelessWidget {
+  const ProfileIconTile({
+    super.key,
+    required this.icon,
+    this.destructive = false,
+  });
+
+  final IconData icon;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: destructive ? AppColors.errorSoft : AppColors.peachSoft,
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Icon(
+        icon,
+        size: 19,
+        color: destructive ? AppColors.error : AppColors.brandRed,
       ),
     );
   }
