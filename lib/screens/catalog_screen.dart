@@ -11,6 +11,7 @@ import '../config/app_config.dart';
 import '../widgets/ui/brand_button.dart';
 import '../widgets/home/home_category_row.dart';
 import '../widgets/home/home_city_chip.dart';
+import '../widgets/home/home_header_actions.dart';
 import '../widgets/home/home_hero_banner.dart';
 import '../widgets/home/home_info_tiles.dart';
 import '../widgets/home/special_offer_card.dart';
@@ -161,7 +162,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
                             widget.onSearchSubmitted();
                           },
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 4),
+                        // City (and later the delivery promise) under search;
+                        // hidden for guests — they pick a city at checkout.
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: HomeCityChip(),
+                        ),
+                        const SizedBox(height: 4),
                         if (provider.bannersLoading) ...[
                           const HomeHeroSkeleton(),
                           const SizedBox(height: 14),
@@ -426,18 +434,18 @@ class _Header extends StatelessWidget {
       height: 56,
       child: Row(
         children: [
-          // Client's horizontal logo, used as delivered (image).
-          YoMarketLogo(height: 48),
-          SizedBox(width: AppSpacing.sm),
+          // Client's horizontal logo, used as delivered (image). Takes the
+          // free space and shrinks only if the row is really too narrow.
           Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                if (AppConfig.uiPreview) _PreviewBadge(),
-                Flexible(child: HomeCityChip()),
-              ],
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: YoMarketLogo(height: 44),
             ),
           ),
+          SizedBox(width: AppSpacing.sm),
+          if (AppConfig.uiPreview) _PreviewBadge(),
+          // YoCoin (or «Войти») + notifications bell.
+          HomeHeaderActions(),
         ],
       ),
     );

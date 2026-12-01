@@ -20,6 +20,8 @@ class YoMarketLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
+      // Own node — never merged with the header buttons next to it.
+      container: true,
       label: 'YO market',
       image: true,
       excludeSemantics: true,

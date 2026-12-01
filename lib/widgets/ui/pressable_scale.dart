@@ -35,6 +35,7 @@ class _PressableScaleState extends State<PressableScale> {
     final reduce = MediaQuery.disableAnimationsOf(context);
     final enabled = widget.onTap != null;
     return Semantics(
+      container: true,
       button: true,
       enabled: enabled,
       label: widget.semanticLabel,
