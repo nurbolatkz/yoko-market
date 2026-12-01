@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -134,7 +135,7 @@ void main() {
         tester
             .widget<Text>(find.byKey(const Key('profile-level-caption')))
             .data,
-        startsWith('Ещё 37 500 ₸ до 5 %'),
+        startsWith('Ещё 37\u00A0500\u00A0₸ до 5\u00A0%'),
       );
       // Ladder from LoyaltyRules.
       for (final p in ['3 %', '5 %', '10 %']) {
@@ -142,7 +143,9 @@ void main() {
       }
       // Actual spend vs the next threshold, from the server numbers.
       expect(
-        find.text('Покупки за месяц: 62 500 ₸ из 100 000 ₸'),
+        find.text(
+          'Покупки за месяц: 62\u00A0500\u00A0₸ из 100\u00A0000\u00A0₸',
+        ),
         findsOneWidget,
       );
       // Maximum cashback labelled separately from the actual one.
@@ -200,7 +203,25 @@ void main() {
           find.byKey(const Key('profile-notifications')),
         );
         final sideBySide = (orders.top - notif.top).abs() < 1;
-        expect(sideBySide, scale == 1 && w >= 340, reason: '$orders $notif');
+        // Stacked at large text and on the narrowest phone.
+        if (scale > 1.5 || w < 340) expect(sideBySide, isFalse);
+        if (scale == 1 && w >= 375) expect(sideBySide, isTrue);
+        // Labels never split inside a word.
+        for (final label in ['Мои заказы', 'Уведомления']) {
+          final p = tester.renderObject<RenderParagraph>(find.text(label));
+          final lines = p
+              .getBoxesForSelection(
+                TextSelection(baseOffset: 0, extentOffset: label.length),
+              )
+              .map((b) => b.top.round())
+              .toSet()
+              .length;
+          expect(
+            lines,
+            lessThanOrEqualTo(label.split(' ').length),
+            reason: '$label: $lines lines',
+          );
+        }
         expect(orders.height, greaterThanOrEqualTo(44));
 
         for (final title in [

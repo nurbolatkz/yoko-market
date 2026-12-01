@@ -77,17 +77,36 @@ class ProfileQuickTiles extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
+        final scaler = MediaQuery.textScalerOf(context);
         final half = (c.maxWidth - AppSpacing.md) / 2;
-        // Icon + longest label at this text size must fit in half a row.
-        final stacked = scale > 1.3 || half < 150 * scale;
+        // Side by side only when the longest word of every label fits next
+        // to the icon — never «Уведомлени|я».
+        var longest = 0.0;
+        for (final t in tiles) {
+          for (final word in t.label.split(' ')) {
+            final tp = TextPainter(
+              text: TextSpan(
+                text: word,
+                style: DefaultTextStyle.of(context).style
+                    .merge(ProfileQuickTile.labelStyle),
+              ),
+              textScaler: scaler,
+              textDirection: Directionality.of(context),
+            )..layout();
+            if (tp.width > longest) longest = tp.width;
+            tp.dispose();
+          }
+        }
+        // padding 2×10 + icon 32 + gap 10 (the badge overhang stays in the gap).
+        final stacked = half < longest + 2 * 10 + 32 + 10;
         if (stacked) {
+          final fits = c.maxWidth >= longest + 2 * 10 + 32 + 10;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (var i = 0; i < tiles.length; i++) ...[
                 if (i > 0) const SizedBox(height: AppSpacing.sm),
-                tiles[i],
+                fits ? tiles[i] : tiles[i]._shrunk(),
               ],
             ],
           );
@@ -116,12 +135,31 @@ class ProfileQuickTile extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.badge = 0,
+    this.shrinkToFit = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
   final int badge;
+
+  /// Set by [ProfileQuickTiles] when a word of the label is wider than the
+  /// card itself.
+  final bool shrinkToFit;
+
+  ProfileQuickTile _shrunk() => ProfileQuickTile(
+    key: key,
+    icon: icon,
+    label: label,
+    onTap: onTap,
+    badge: badge,
+    shrinkToFit: true,
+  );
+
+  static final labelStyle = AppType.subhead.copyWith(
+    color: AppColors.ink,
+    fontWeight: FontWeight.w600,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -130,25 +168,35 @@ class ProfileQuickTile extends StatelessWidget {
       semanticLabel: badge > 0 ? '$label, $badge новых' : label,
       child: Container(
         constraints: const BoxConstraints(minHeight: 60),
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
         decoration: const BoxDecoration(
           color: AppColors.surface,
           borderRadius: AppRadii.cardBorder,
         ),
         child: Row(
           children: [
-            Badge(
-              isLabelVisible: badge > 0,
-              backgroundColor: AppColors.brandRed,
-              label: Text(badge > 99 ? '99+' : '$badge'),
-              child: ProfileIconTile(icon: icon),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Text(
-                label,
-                style: AppType.body.copyWith(fontWeight: FontWeight.w600),
+            // Badge digits grow only a little with text size, so the pill
+            // stays on the icon and never runs into the label.
+            MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.3,
+              child: Badge(
+                isLabelVisible: badge > 0,
+                backgroundColor: AppColors.brandRed,
+                label: Text(badge > 99 ? '99+' : '$badge'),
+                child: ProfileIconTile(icon: icon),
               ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              // A single word wider than the card (200 % text on a 320 pt
+              // phone) is scaled down instead of split mid-word.
+              child: shrinkToFit
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(label, maxLines: 1, style: labelStyle),
+                    )
+                  : Text(label, style: labelStyle),
             ),
           ],
         ),

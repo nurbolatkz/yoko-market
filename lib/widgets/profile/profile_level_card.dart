@@ -45,16 +45,16 @@ class ProfileLevelCard extends StatelessWidget {
       final days =
           '${c.daysLeft} ${pluralRu(c.daysLeft, 'день', 'дня', 'дней')}';
       caption = c.isTopTier
-          ? 'Максимальный уровень · до конца месяца $days'
-          : 'Ещё ${formatMoney(c.leftToNext)} до ${c.nextPercent} % · '
-                'осталось $days';
+          ? 'Максимальный уровень · до конца месяца ${_nb(days)}'
+          : 'Ещё ${_nb(formatMoney(c.leftToNext))} '
+                'до ${_nb('${c.nextPercent} %')} · осталось ${_nb(days)}';
     }
     final monthTitle = c != null && c.monthLabel.isNotEmpty
         ? 'Ваш кэшбэк · ${c.monthLabel.toLowerCase()}'
         : 'Ваш кэшбэк';
     final spent = c != null && c.nextThreshold != null
-        ? 'Покупки за месяц: ${formatMoney(c.monthSpent)} '
-              'из ${formatMoney(c.nextThreshold!)}'
+        ? 'Покупки за месяц: ${_nb(formatMoney(c.monthSpent))} '
+              'из ${_nb(formatMoney(c.nextThreshold!))}'
         : null;
 
     return PressableScale(
@@ -227,6 +227,9 @@ class ProfileLevelCard extends StatelessWidget {
     );
   }
 }
+
+/// Keeps «100 000 ₸», «5 %», «30 дней» on one line when the text wraps.
+String _nb(String s) => s.replaceAll(' ', '\u00A0');
 
 /// «3 % · 5 % · 10 %» with thresholds; the current level is outlined.
 /// Wraps to rows when the chips do not fit (narrow screen, large text).
