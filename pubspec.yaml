@@ -74,6 +74,7 @@ flutter:
     - assets/images/logo.png
     # YO market Home (decorative, production)
     - assets/images/home/
+    - assets/images/brand/
     # UI_PREVIEW fixtures only — never referenced by production code paths
     - assets/preview/
     - assets/images/welcome/welcome_hero.webp

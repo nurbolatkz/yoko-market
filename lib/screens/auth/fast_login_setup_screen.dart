@@ -115,7 +115,7 @@ class _FastLoginSetupScreenState extends State<FastLoginSetupScreen> {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Входите в приложение одним нажатием\nбез ожидания SMS-кода.',
+                      'Входите в приложение одним нажатием\nбез ожидания кода.',
                       style: theme.textTheme.bodyLarge?.copyWith(
                         color: AppColors.navyMuted,
                         height: 1.5,
@@ -125,7 +125,7 @@ class _FastLoginSetupScreenState extends State<FastLoginSetupScreen> {
                     const SizedBox(height: 40),
                     _FeatureRow(
                       icon: Icons.bolt_rounded,
-                      text: 'Вход за секунду — без ожидания SMS',
+                      text: 'Вход за секунду — без ожидания кода',
                     ),
                     const SizedBox(height: 16),
                     _FeatureRow(

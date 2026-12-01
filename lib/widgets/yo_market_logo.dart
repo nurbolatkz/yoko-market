@@ -1,53 +1,29 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
-
-/// «YO market» wordmark: «YO» in the brand gradient, «market» in ink.
-/// Drawn in code (no image) so it stays sharp at any size.
+/// The client's «YO market» logo, shown exactly as delivered (2026-11):
+/// assets/images/brand/yo_market_logo.png — the original file, only resized
+/// and with the white outside its rounded corners made transparent. Letters,
+/// sizes and spacing are never redrawn or re-arranged in code.
 class YoMarketLogo extends StatelessWidget {
-  const YoMarketLogo({super.key, this.height = 36});
+  const YoMarketLogo({super.key, this.size = 52});
 
-  /// Cap height of «YO»; «market» scales with it.
-  final double height;
+  static const asset = 'assets/images/brand/yo_market_logo.png';
+
+  /// Width and height (the logo is square).
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    final size = height * 1.25;
     return Semantics(
       label: 'YO market',
+      image: true,
       excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          ShaderMask(
-            blendMode: BlendMode.srcIn,
-            shaderCallback: AppGradients.logo.createShader,
-            child: Text(
-              'YO',
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(
-                fontSize: size,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -size * 0.06,
-                height: 1,
-                color: AppColors.surface,
-              ),
-            ),
-          ),
-          Text(
-            'market',
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(
-              fontSize: size * 0.82,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -size * 0.03,
-              height: 1,
-              color: AppColors.ink,
-            ),
-          ),
-        ],
+      child: Image.asset(
+        asset,
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
       ),
     );
   }

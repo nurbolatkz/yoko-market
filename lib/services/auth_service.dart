@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../config/app_config.dart';
+import '../models/otp_request.dart';
 import '../models/user_profile.dart';
 
 class AuthService {
@@ -27,13 +28,14 @@ class AuthService {
   // rotated token, getting a 401 and erroneously clearing the freshly-saved pair.
   Completer<String?>? _refreshInFlight;
 
-  Future<int> requestOtp(String phone) async {
+  /// Asks for a login code. [channel] null → the server picks (today: SMS).
+  /// The answer says where the code really went.
+  Future<OtpRequest> requestOtp(String phone, {OtpChannel? channel}) async {
     final resp = await _dio.post<dynamic>(
       '/auth/request-otp',
-      data: {'phone': phone},
+      data: {'phone': phone, 'channel': ?channel?.apiValue},
     );
-    final data = resp.data as Map<String, dynamic>;
-    return (data['ttl'] as num?)?.toInt() ?? 300;
+    return OtpRequest.fromJson(resp.data as Map<String, dynamic>);
   }
 
   Future<UserProfile> verifyOtp(String phone, String code) async {

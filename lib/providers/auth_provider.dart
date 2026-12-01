@@ -1,5 +1,8 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../config/app_config.dart';
+import '../models/otp_request.dart';
 import '../models/user_profile.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
@@ -86,7 +89,31 @@ class AuthProvider with ChangeNotifier {
     return updated;
   }
 
-  Future<int> requestOtp(String phone) => _auth.requestOtp(phone);
+  Future<OtpRequest> requestOtp(String phone, {OtpChannel? channel}) =>
+      _auth.requestOtp(phone, channel: channel);
+
+  /// Login / confirmation code: WhatsApp first when [AppConfig.otpWhatsapp]
+  /// is on, SMS otherwise. A number without WhatsApp
+  /// (`whatsapp_not_available`) gets the code by SMS right away. Pass
+  /// [channel] to force one (the «Получить код по SMS» button).
+  Future<OtpRequest> requestLoginCode(
+    String phone, {
+    OtpChannel? channel,
+  }) async {
+    final wanted =
+        channel ?? (AppConfig.otpWhatsapp ? OtpChannel.whatsapp : null);
+    try {
+      return await _auth.requestOtp(phone, channel: wanted);
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      final detail = data is Map ? data['detail'] : null;
+      if (wanted == OtpChannel.whatsapp && detail == 'whatsapp_not_available') {
+        final sms = await _auth.requestOtp(phone, channel: OtpChannel.sms);
+        return sms.asWhatsappFallback();
+      }
+      rethrow;
+    }
+  }
 
   // Verifies the OTP and stores fresh tokens without touching _user / _state.
   // Used when OTP is needed only for identity confirmation (e.g. account deletion)
