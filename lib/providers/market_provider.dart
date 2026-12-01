@@ -140,7 +140,7 @@ class MarketProvider with ChangeNotifier {
     _featuredLoading = true;
     notifyListeners();
     try {
-      _featuredProducts = await _catalogDataSource.getProducts(limit: 6);
+      _featuredProducts = await _catalogDataSource.getProducts(limit: 8);
     } catch (_) {}
     _featuredLoading = false;
     notifyListeners();
@@ -151,7 +151,7 @@ class MarketProvider with ChangeNotifier {
     notifyListeners();
     try {
       _bestSellerProducts =
-          await _catalogDataSource.getProducts(limit: 6, sort: 'sales');
+          await _catalogDataSource.getProducts(limit: 8, sort: 'sales');
     } catch (_) {
       _bestSellerProducts = const [];
     }
@@ -164,7 +164,7 @@ class MarketProvider with ChangeNotifier {
     notifyListeners();
     try {
       _newArrivalProducts =
-          await _catalogDataSource.getProducts(limit: 6, sort: 'new');
+          await _catalogDataSource.getProducts(limit: 8, sort: 'new');
     } catch (_) {
       _newArrivalProducts = const [];
     }

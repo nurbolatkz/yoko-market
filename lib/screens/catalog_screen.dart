@@ -8,6 +8,7 @@ import '../providers/market_provider.dart';
 import '../providers/wishlist_provider.dart';
 import '../theme/app_theme.dart';
 import '../config/app_config.dart';
+import '../widgets/ui/brand_button.dart';
 import '../widgets/home/home_category_row.dart';
 import '../widgets/home/home_city_chip.dart';
 import '../widgets/home/home_hero_banner.dart';
@@ -42,6 +43,9 @@ class CatalogScreen extends StatefulWidget {
 }
 
 class _CatalogScreenState extends State<CatalogScreen> {
+  /// Cards per Home row — a short shelf; «Все» opens the full list.
+  static const _rowLimit = 8;
+
   final TextEditingController _searchCtrl = TextEditingController();
   final ScrollController _scroll = ScrollController();
 
@@ -100,6 +104,24 @@ class _CatalogScreenState extends State<CatalogScreen> {
         provider.banners.where((b) => !b.isSpecialOffer).toList();
     final specialOffers =
         provider.banners.where((b) => b.isSpecialOffer).toList();
+
+    // Each row only when it adds something: the live API may ignore
+    // sort=sales / sort=new and return the popular list again.
+    final popular = provider.featuredProducts.take(_rowLimit).toList();
+    List<Product> distinct(List<Product> list) {
+      final l = list.take(_rowLimit).toList();
+      final same = l.length == popular.length &&
+          [for (var i = 0; i < l.length; i++) l[i].id == popular[i].id]
+              .every((x) => x);
+      return same ? const [] : l;
+    }
+
+    final bestSellers = provider.bestSellersLoading
+        ? const <Product>[]
+        : distinct(provider.bestSellerProducts);
+    final newArrivals = provider.newArrivalsLoading
+        ? const <Product>[]
+        : distinct(provider.newArrivalProducts.where((p) => p.isNew).toList());
 
     return Scaffold(
       // Below the decorative image the page continues in its bottom colour.
@@ -193,24 +215,20 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           const _SkeletonBox(height: 18, width: 160, radius: 6),
                           const SizedBox(height: 10),
                           const _SkeletonHorizontalRow(),
-                        ] else if (provider.featuredProducts.isNotEmpty) ...[
+                        ] else if (popular.isNotEmpty) ...[
                           const SizedBox(height: 22),
                           _SectionHeader(
-                            title: 'Лучшие предложения',
+                            title: 'Популярные товары',
                             onSeeAll: () => widget.onCategorySelected('All'),
                           ),
                           const SizedBox(height: 10),
                           _HorizontalProductRow(
-                            products: provider.featuredProducts,
+                            key: const Key('home-row-popular'),
+                            products: popular,
                             provider: provider,
                           ),
                         ],
-                        if (provider.bestSellersLoading) ...[
-                          const SizedBox(height: 22),
-                          const _SkeletonBox(height: 18, width: 140, radius: 6),
-                          const SizedBox(height: 14),
-                          const _SkeletonHorizontalRow(),
-                        ] else if (provider.bestSellerProducts.isNotEmpty) ...[
+                        if (bestSellers.isNotEmpty) ...[
                           const SizedBox(height: 22),
                           _SectionHeader(
                             title: 'Хиты продаж',
@@ -218,16 +236,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           ),
                           const SizedBox(height: 10),
                           _HorizontalProductRow(
-                            products: provider.bestSellerProducts,
+                            key: const Key('home-row-bestsellers'),
+                            products: bestSellers,
                             provider: provider,
                           ),
                         ],
-                        if (provider.newArrivalsLoading) ...[
-                          const SizedBox(height: 22),
-                          const _SkeletonBox(height: 18, width: 110, radius: 6),
-                          const SizedBox(height: 14),
-                          const _SkeletonHorizontalRow(),
-                        ] else if (provider.newArrivalProducts.isNotEmpty) ...[
+                        if (newArrivals.isNotEmpty) ...[
                           const SizedBox(height: 22),
                           _SectionHeader(
                             title: 'Новинки',
@@ -235,7 +249,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           ),
                           const SizedBox(height: 10),
                           _HorizontalProductRow(
-                            products: provider.newArrivalProducts,
+                            key: const Key('home-row-new'),
+                            products: newArrivals,
                             provider: provider,
                           ),
                         ],
@@ -244,21 +259,24 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           const _SectionHeader(title: 'Недавно просмотренные'),
                           const SizedBox(height: 10),
                           _HorizontalProductRow(
+                            key: const Key('home-row-recent'),
                             products: provider.lastSeenProducts,
                             provider: provider,
                           ),
                         ],
-                        const SizedBox(height: 22),
-                        _SectionHeader(
-                          title: 'Популярные товары',
-                          onSeeAll: () => widget.onCategorySelected('All'),
+                        const SizedBox(height: 24),
+                        // The whole catalogue lives in the Catalog tab; Home
+                        // stays short (client mockup ends at «Популярные
+                        // товары»).
+                        BrandButton(
+                          key: const Key('home-all-products'),
+                          label: 'Смотреть все товары',
+                          onPressed: () => widget.onCategorySelected('All'),
                         ),
-                        const SizedBox(height: 10),
                       ],
                     ),
                   ),
-                  _ProductGrid(provider: provider),
-                  SliverToBoxAdapter(child: const SizedBox(height: 24)),
+                  const SliverToBoxAdapter(child: SizedBox(height: 28)),
                 ],
               ),
           ],
@@ -408,9 +426,8 @@ class _Header extends StatelessWidget {
       height: 44,
       child: Row(
         children: [
-          // Code-drawn wordmark approximating the client's «YO market» logo
-          // (no vector file provided yet) — not an exact copy.
-          YoMarketLogo(height: 26),
+          // Client logo file (assets/images/brand/yo_market_wordmark.png).
+          YoMarketLogo(height: 30),
           SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Row(
@@ -559,8 +576,8 @@ class _SectionHeader extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: AppColors.ink,
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
+              fontSize: 21,
+              fontWeight: FontWeight.w900,
               letterSpacing: -0.2,
             ),
           ),
@@ -604,73 +621,11 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-// ── Product grid ───────────────────────────────────────────────────────────────
-
-class _ProductGrid extends StatelessWidget {
-  const _ProductGrid({required this.provider});
-
-  final MarketProvider provider;
-
-  @override
-  Widget build(BuildContext context) {
-    final products = provider.filteredProducts.take(50).toList();
-
-    return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      sliver: SliverGrid.builder(
-        itemCount: products.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          childAspectRatio: 0.60,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-        ),
-        itemBuilder: (context, index) {
-          final product = products[index];
-          final cartQty = provider.cartQuantityFor(product.id);
-          final canAdd = product.inStock && cartQty < product.stockQuantity;
-          final wishlist = context.watch<WishlistProvider>();
-          final isFav = wishlist.isFavorite(product.id);
-
-          return AppProductCard(
-            product: product,
-            cartQty: cartQty,
-            isFavorite: isFav,
-            imageKeyPrefix: 'home',
-            onTap: () {
-              context.read<MarketProvider>().recordView(product);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ProductDetailScreen(product: product),
-                ),
-              );
-            },
-            onFavorite: () async {
-              final token =
-                  await context.read<AuthProvider>().getAccessToken();
-              wishlist.toggle(product, accessToken: token);
-            },
-            onAdd: canAdd ? () => provider.addToCart(product) : null,
-            onDecrement: () {
-              if (cartQty > 1) {
-                provider.updateQuantity(product.id, cartQty - 1);
-              } else {
-                provider.removeFromCart(product.id);
-              }
-            },
-            onIncrement: canAdd ? () => provider.addToCart(product) : null,
-          );
-        },
-      ),
-    );
-  }
-}
-
 // ── Horizontal product row (Best sellers / Last seen) ─────────────────────────
 
 class _HorizontalProductRow extends StatelessWidget {
   const _HorizontalProductRow({
+    super.key,
     required this.products,
     required this.provider,
   });
@@ -678,14 +633,15 @@ class _HorizontalProductRow extends StatelessWidget {
   final List<Product> products;
   final MarketProvider provider;
 
-  static const _cardWidth = 160.0;
+  static const _cardWidth = 156.0;
 
   @override
   Widget build(BuildContext context) {
     final wishlist = context.watch<WishlistProvider>();
     // Same proportions as the 2-column grid card, grown with text scale.
     final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
-    final height = _cardWidth / 0.60 + (scale - 1) * 60;
+    // A little more compact than the grid card (client mockup shelf).
+    final height = _cardWidth / 0.66 + (scale - 1) * 60;
     return SizedBox(
       height: height,
       child: ListView.separated(

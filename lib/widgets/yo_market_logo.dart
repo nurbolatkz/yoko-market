@@ -1,53 +1,32 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
-
-/// «YO market» wordmark: «YO» in the brand gradient, «market» in ink.
-/// Drawn in code (no image) so it stays sharp at any size.
+/// «YO market» wordmark for the app header (client mockup: «YO» with the
+/// cart in the «O» + «market»).
+///
+/// The letters are taken from the client's logo file (2026-11), not drawn
+/// with a font: assets/images/brand/yo_market_wordmark.png, 1200 × 218 px
+/// with a transparent background — sharp up to ~400 pt wide on 3× screens.
 class YoMarketLogo extends StatelessWidget {
   const YoMarketLogo({super.key, this.height = 36});
 
-  /// Cap height of «YO»; «market» scales with it.
+  static const asset = 'assets/images/brand/yo_market_wordmark.png';
+
+  /// Height of the wordmark (the «YO» letters).
   final double height;
 
   @override
   Widget build(BuildContext context) {
-    final size = height * 1.25;
     return Semantics(
       label: 'YO market',
+      image: true,
       excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          ShaderMask(
-            blendMode: BlendMode.srcIn,
-            shaderCallback: AppGradients.logo.createShader,
-            child: Text(
-              'YO',
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(
-                fontSize: size,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -size * 0.06,
-                height: 1,
-                color: AppColors.surface,
-              ),
-            ),
-          ),
-          Text(
-            'market',
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(
-              fontSize: size * 0.82,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -size * 0.03,
-              height: 1,
-              color: AppColors.ink,
-            ),
-          ),
-        ],
+      child: Image.asset(
+        asset,
+        height: height,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        // Width follows the file's aspect ratio (1200 : 218).
+        width: height * 1200 / 218,
       ),
     );
   }

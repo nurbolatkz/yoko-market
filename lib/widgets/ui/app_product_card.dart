@@ -5,8 +5,10 @@ import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
 import '../product_image.dart';
 
-/// Unified 2-column grid card used by the Home "Популярные товары" grid
-/// and the Catalog grid.
+/// Product card of the YO market design (client mockup «Популярные
+/// товары»): white card, photo on white, heart, name, package, price and the
+/// gradient cart button. Out of stock: dimmed photo with a «Нет в наличии»
+/// chip on it, no grey disabled button.
 ///
 /// [imageKeyPrefix] must be set by the caller ('home' or 'catalog') so
 /// integration tests can locate the ProductImage by screen.
@@ -37,8 +39,9 @@ class AppProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final canAdd = onAdd != null;
-    final hasDiscount = product.originalPrice != null &&
-        product.originalPrice! > product.price;
+    final soldOut = !product.inStock;
+    final hasDiscount =
+        product.originalPrice != null && product.originalPrice! > product.price;
     final discPct = hasDiscount
         ? ((1 - product.price / product.originalPrice!) * 100).round()
         : 0;
@@ -71,19 +74,44 @@ class AppProductCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                     child: SizedBox(
                       width: double.infinity,
-                      child: ProductImage(
-                        key: Key('$imageKeyPrefix-product-image-${product.id}'),
-                        imageUrl: product.imageUrl,
+                      child: Opacity(
+                        opacity: soldOut ? 0.55 : 1,
+                        // Photos have their own white background — no
+                        // tinted box around them (mockup).
+                        child: ProductImage(
+                          key: Key(
+                            '$imageKeyPrefix-product-image-${product.id}',
+                          ),
+                          imageUrl: product.imageUrl,
+                          background: AppColors.surface,
+                          padding: const EdgeInsets.all(4),
+                        ),
                       ),
                     ),
                   ),
+                  if (soldOut)
+                    const Positioned(
+                      left: 4,
+                      right: 4,
+                      bottom: 4,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        // Shrinks at large text sizes instead of being cut.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _SoldOutLabel(),
+                        ),
+                      ),
+                    ),
                   if (hasDiscount)
                     Positioned(
                       top: 6,
                       left: 6,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: const BoxDecoration(
                           gradient: AppGradients.brand,
                           borderRadius: BorderRadius.all(Radius.circular(8)),
@@ -136,8 +164,8 @@ class AppProductCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 color: AppColors.ink,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
                 height: 1.25,
               ),
             ),
@@ -150,8 +178,8 @@ class AppProductCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: AppColors.navyMuted,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
@@ -187,7 +215,7 @@ class AppProductCard extends StatelessWidget {
                             color: hasDiscount
                                 ? AppColors.brandRed
                                 : AppColors.ink,
-                            fontSize: 17,
+                            fontSize: 18,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
@@ -196,7 +224,9 @@ class AppProductCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                cartQty > 0
+                soldOut
+                    ? const SizedBox.shrink()
+                    : cartQty > 0
                     ? _CardStepper(
                         qty: cartQty,
                         canIncrement: onIncrement != null,
@@ -211,6 +241,32 @@ class AppProductCard extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Out of stock ───────────────────────────────────────────────────────────────
+
+class _SoldOutLabel extends StatelessWidget {
+  const _SoldOutLabel();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: const BoxDecoration(
+        color: AppColors.peachSoft,
+        borderRadius: BorderRadius.all(Radius.circular(10)),
+      ),
+      child: const Text(
+        'Нет в наличии',
+        maxLines: 1,
+        style: TextStyle(
+          color: AppColors.navyMuted,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

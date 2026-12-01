@@ -16,7 +16,7 @@
 ## Header / AppBar
 
 - Background: `AppColors.background`; elevation 0; `centerTitle: false`.
-- Left: logo (yellow circle + "Yo Market" RichText) — never on product cards or banners.
+- Left: `YoMarketLogo` — the client's «YO market» wordmark («YO» with the cart in the «O» + «market»), an image cut from the client logo file: `assets/images/brand/yo_market_wordmark.png`. Never redraw it with a font; never on product cards or banners.
 - City selector: `ConstrainedBox(maxWidth: 50)` + `overflow: ellipsis` for long names.
 - Home header (YO market redesign): `YoMarketLogo` + pill search field below it. Submitting search opens the Catalog tab.
 - AppBar title style: `NunitoSans, 24 px, w800, AppColors.navy`.
@@ -54,15 +54,14 @@ Widget: `HomeHeroCarousel` (`lib/widgets/home/home_hero_banner.dart`).
 
 ## Product card
 
-Order fixed top-to-bottom:
-1. **Photo** (flex 5) — `ProductImage(imageUrl: product.imageUrl)` from `lib/widgets/product_image.dart`.
-2. **Price** — `titleMedium`, `AppColors.navy`. Promo: show promo in purple, original struck-through in `bodySmall navyMuted`.
-3. **Name** — `bodyMedium`, navy, `maxLines: 2`, `overflow: ellipsis`.
-4. **Package** — `bodySmall`, navyMuted (e.g. "24 шт").
-5. **Bottom row** — stock text left, add-to-cart button right.
+YO market design (client mockup «Популярные товары», 2026-11) — `AppProductCard`:
+1. **Photo** on white (`ProductImage(background: AppColors.surface)`) — no tinted box; heart top-right; discount badge top-left.
+2. **Name** — 13.5 / w700, ink, `maxLines: 2`.
+3. **Package / size** — 12 / w600, navyMuted.
+4. **Price** (18 / w900, ink; brandRed + struck-through old price on sale) **+ gradient cart button** (`AppGradients.brand`, white icon); in the cart → peach stepper.
 
-Out-of-stock: `Opacity(0.55)` on card, button `onPressed: null`, label "Нет в наличии".
-Loading: skeleton column matching card dimensions.
+Out of stock: photo at 0.55 opacity, «Нет в наличии» chip on the photo, **no** cart button (never a grey disabled one).
+Home shows products only in short horizontal rows (≤ 8 cards) + «Смотреть все товары»; the full list is the Catalog tab.
 
 ## Price display
 

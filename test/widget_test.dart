@@ -53,12 +53,16 @@ void main() {
     for (var index = 0; index < 10; index++) {
       await tester.drag(homeScroll, const Offset(0, -250));
       await tester.pump();
-      if (find.byKey(const Key('home-product-image-p1')).evaluate().isNotEmpty) {
+      if (find
+          .byKey(const Key('home-row-product-image-p1'))
+          .evaluate()
+          .isNotEmpty) {
         break;
       }
     }
+    // «Популярные товары» row on Home.
     final homeImage = tester.widget<ProductImage>(
-      find.byKey(const Key('home-product-image-p1')),
+      find.byKey(const Key('home-row-product-image-p1')),
     );
 
     await tester.tap(find.byKey(const Key('nav-Каталог')));
@@ -74,7 +78,7 @@ void main() {
     expect(catalogImage.imageUrl, homeImage.imageUrl);
   });
 
-  testWidgets('Home scroll reaches the last product and returns to top', (
+  testWidgets('Home scroll reaches the end and returns to top', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(320, 568);
@@ -89,16 +93,15 @@ void main() {
     expect(find.text('Подгузники'), findsOneWidget);
 
     final homeScroll = find.byKey(const Key('home-scroll'));
-    // Scroll until 'Aura' (product 4) enters the viewport.
-    // SliverGrid items are lazily built — stop as soon as it appears
-    // rather than scrolling a fixed count (which may overshoot and recycle it).
-    var auraFound = false;
-    for (var i = 0; i < 20 && !auraFound; i++) {
+    // Home is a short page now (rows of up to 8 cards, no full grid) —
+    // scroll until its last element, «Смотреть все товары», is visible.
+    var endFound = false;
+    for (var i = 0; i < 20 && !endFound; i++) {
       await tester.drag(homeScroll, const Offset(0, -300));
       await tester.pump();
-      auraFound = find.textContaining('Aura').evaluate().isNotEmpty;
+      endFound = find.byKey(const Key('home-all-products')).evaluate().isNotEmpty;
     }
-    expect(auraFound, isTrue, reason: 'Aura product card should scroll into view');
+    expect(endFound, isTrue, reason: '«Смотреть все товары» should scroll into view');
     expect(tester.takeException(), isNull);
 
     // Scroll back to top — search bar and city pill must reappear.
