@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 
-/// iOS-style search field (HIG › Search fields): 44 pt rounded field with a
+/// iOS-style search field (HIG › Search fields): 46 pt rounded field with a
 /// magnifier, a clear button while there is text, and «Отмена» while it is
 /// focused — Cancel clears the text and dismisses the keyboard.
 ///
@@ -65,7 +65,7 @@ class _IosSearchFieldState extends State<IosSearchField> {
     final focused = _focus.hasFocus;
     final duration = reduce ? Duration.zero : const Duration(milliseconds: 200);
 
-    final field = TextField(
+    Widget field(String hint) => TextField(
       key: widget.fieldKey,
       controller: widget.controller,
       focusNode: _focus,
@@ -74,7 +74,7 @@ class _IosSearchFieldState extends State<IosSearchField> {
       style: AppType.body,
       cursorColor: AppColors.brandRed,
       decoration: InputDecoration(
-        hintText: widget.hint,
+        hintText: hint,
         hintStyle: AppType.body.copyWith(color: AppColors.navyMuted),
         prefixIcon: const Icon(
           Icons.search_rounded,
@@ -95,20 +95,22 @@ class _IosSearchFieldState extends State<IosSearchField> {
               )
             : null,
         isDense: true,
-        constraints: const BoxConstraints(minHeight: AppSpacing.minTouch),
-        contentPadding: const EdgeInsets.symmetric(vertical: 11),
+        constraints: const BoxConstraints(minHeight: 46),
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
         filled: true,
         fillColor: AppColors.surface.withValues(alpha: 0.92),
         border: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(AppRadii.field)),
+          borderRadius: BorderRadius.all(Radius.circular(AppRadii.search)),
           borderSide: BorderSide.none,
         ),
         enabledBorder: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(AppRadii.field)),
+          borderRadius: BorderRadius.all(Radius.circular(AppRadii.search)),
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(AppRadii.field)),
+          borderRadius: const BorderRadius.all(
+            Radius.circular(AppRadii.search),
+          ),
           borderSide: BorderSide(
             color: AppColors.brandOrange.withValues(alpha: 0.6),
           ),
@@ -116,9 +118,25 @@ class _IosSearchFieldState extends State<IosSearchField> {
       ),
     );
 
+    // At large text on narrow phones the full hint («Поиск товаров») would
+    // be cut to «Поиск товар…» — fall back to plain «Поиск» instead.
+    final fieldWithHint = LayoutBuilder(
+      builder: (context, c) {
+        final tp = TextPainter(
+          text: TextSpan(text: widget.hint, style: AppType.body),
+          textScaler: MediaQuery.textScalerOf(context),
+          textDirection: Directionality.of(context),
+          maxLines: 1,
+        )..layout();
+        final fits = tp.width <= c.maxWidth - 40 - 16;
+        tp.dispose();
+        return field(fits ? widget.hint : 'Поиск');
+      },
+    );
+
     return Row(
       children: [
-        Expanded(child: field),
+        Expanded(child: fieldWithHint),
         AnimatedSize(
           duration: duration,
           curve: Curves.easeOut,

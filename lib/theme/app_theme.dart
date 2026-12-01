@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 abstract final class AppColors {
   static const background = Color(0xFFEDE8FA);
+
   /// Near-white background for the redesigned Home screen.
   /// Keeps lavender accents but reduces heavy lavender fills.
   static const homeBackground = Color(0xFFF7F7FA);
@@ -21,14 +22,19 @@ abstract final class AppColors {
   // ── Semantic status ──────────────────────────────────────────────────────────
   /// Green for "in stock", "delivered", accrual, verified badges.
   static const success = Color(0xFF23804A);
+
   /// Pale green background for success chips / banners.
   static const successSoft = Color(0xFFEAF7EF);
+
   /// Red for errors, destructive actions, "out of stock", cancellations.
   static const error = Color(0xFFD92D2D);
+
   /// Pale red background for error chips / inline messages.
   static const errorSoft = Color(0xFFFFF0F0);
+
   /// Amber for warnings (account deletion, irreversible actions).
   static const warn = Color(0xFFB45309);
+
   /// Pale amber background for warning chips / banners.
   static const warnSoft = Color(0xFFFEF3C7);
 
@@ -43,6 +49,7 @@ abstract final class AppColors {
 
   /// Warm page background (top → bottom of the Home gradient).
   static const peachTop = Color(0xFFFBE1CE);
+
   /// = bottom-edge colour of the client's Home background image, so the page
   /// continues seamlessly below it.
   static const peachBottom = Color(0xFFFEF7F5);
@@ -86,6 +93,14 @@ abstract final class AppGradients {
     end: Alignment.bottomRight,
   );
 
+  /// Premium light surface for the loyalty dashboard (Profile): peach →
+  /// pale pink, dark text on top. Saturated gradients stay for actions.
+  static const loyalty = LinearGradient(
+    colors: [AppColors.peachTop, Color(0xFFFCE4EC)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
   /// Home page background.
   static const homeBackground = LinearGradient(
     colors: [AppColors.peachTop, AppColors.peachBottom],
@@ -101,8 +116,11 @@ abstract final class AppRadii {
   static const chip = 20.0;
   static const image = 16.0;
 
-  /// iOS search field / text field.
+  /// iOS text field.
   static const field = 12.0;
+
+  /// Home search field: softer, close to the capsule of the tab bar.
+  static const search = 22.0;
 
   /// Floating tab bar capsule.
   static const capsule = 30.0;
@@ -142,6 +160,14 @@ abstract final class AppSpacing {
 /// Type scale after the iOS text styles, in the system font. Weights stay at
 /// regular / semibold / bold — no black weights on Home.
 abstract final class AppType {
+  /// Page title at the top of a tab (iOS Large Title, slightly smaller).
+  static const largeTitle = TextStyle(
+    fontSize: 30,
+    height: 1.15,
+    fontWeight: FontWeight.w700,
+    color: AppColors.ink,
+    letterSpacing: -0.4,
+  );
   static const title2 = TextStyle(
     fontSize: 20,
     height: 1.2,
@@ -296,8 +322,10 @@ abstract final class AppTheme {
           color: AppColors.navyMuted,
           fontWeight: FontWeight.w400,
         ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.input),
           borderSide: BorderSide.none,
@@ -362,12 +390,16 @@ abstract final class AppTheme {
         style?.copyWith(fontFamily: _fontFamily, color: AppColors.navy);
 
     return base.copyWith(
-      displayLarge: ns(base.displayLarge)?.copyWith(fontWeight: FontWeight.w800),
-      displayMedium: ns(base.displayMedium)?.copyWith(fontWeight: FontWeight.w800),
-      headlineLarge: ns(base.headlineLarge)?.copyWith(fontWeight: FontWeight.w800),
+      displayLarge: ns(base.displayLarge)
+          ?.copyWith(fontWeight: FontWeight.w800),
+      displayMedium: ns(base.displayMedium)
+          ?.copyWith(fontWeight: FontWeight.w800),
+      headlineLarge: ns(base.headlineLarge)
+          ?.copyWith(fontWeight: FontWeight.w800),
       headlineMedium: ns(base.headlineMedium)
           ?.copyWith(fontWeight: FontWeight.w800, fontSize: 20),
-      headlineSmall: ns(base.headlineSmall)?.copyWith(fontWeight: FontWeight.w700),
+      headlineSmall: ns(base.headlineSmall)
+          ?.copyWith(fontWeight: FontWeight.w700),
       titleLarge: ns(base.titleLarge)
           ?.copyWith(fontWeight: FontWeight.w700, fontSize: 16),
       titleMedium: ns(base.titleMedium)?.copyWith(fontWeight: FontWeight.w600),

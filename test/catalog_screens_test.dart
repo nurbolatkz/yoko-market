@@ -99,7 +99,9 @@ void main() {
       of: find.byType(GridView),
       matching: find.textContaining('₸'),
     );
-    expect(tester.widget<Text>(firstPrice.first).data, '2 340 ₸');
+    // Price is rich text (price + old price on sale): read its plain text.
+    final price = tester.widget<Text>(firstPrice.first);
+    expect(price.data ?? price.textSpan!.toPlainText(), '2 340 ₸');
   });
 
   testWidgets('filter sheet: live count, apply, badge, reset via empty state',

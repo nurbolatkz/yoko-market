@@ -111,6 +111,10 @@ void main() {
       if (find.byKey(const Key('home-search')).evaluate().isNotEmpty) break;
     }
 
+    // All the way back to the top (the header sits above the search bar).
+    await tester.drag(homeScroll, const Offset(0, 1000));
+    await tester.pumpAndSettle();
+
     // Search bar is present on Home tab.
     expect(find.byKey(const Key('home-search')), findsOneWidget);
     expect(find.bySemanticsLabel('YO market'), findsOneWidget);

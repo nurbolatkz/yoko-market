@@ -126,15 +126,14 @@ class _Title extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(16, 14, 16, 8),
-      child: Text(
-        'Профиль',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          color: AppColors.brandRed,
-          fontSize: 21,
-          fontWeight: FontWeight.w900,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 12),
+      child: Semantics(
+        header: true,
+        child: Text(
+          'Профиль',
+          key: const Key('profile-title'),
+          style: AppType.largeTitle,
         ),
       ),
     );
@@ -375,35 +374,31 @@ class _AuthenticatedViewState extends State<_AuthenticatedView> {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              InviteBanner(
-                subtitle: inviteText,
-                onTap: () => _push(context, const InviteScreen()),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: ProfileQuickTile(
-                      key: const Key('profile-orders'),
-                      icon: Icons.receipt_long_rounded,
-                      label: 'Мои заказы',
-                      onTap: () => _push(context, const OrdersScreen()),
-                    ),
+              ProfileQuickTiles(
+                tiles: [
+                  ProfileQuickTile(
+                    key: const Key('profile-orders'),
+                    icon: Icons.receipt_long_rounded,
+                    label: 'Мои заказы',
+                    onTap: () => _push(context, const OrdersScreen()),
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: ProfileQuickTile(
-                      key: const Key('profile-notifications'),
-                      icon: Icons.notifications_rounded,
-                      label: 'Уведомления',
-                      badge: unread,
-                      onTap: () => _push(context, const NotificationsScreen()),
-                    ),
+                  ProfileQuickTile(
+                    key: const Key('profile-notifications'),
+                    icon: Icons.notifications_rounded,
+                    label: 'Уведомления',
+                    badge: unread,
+                    onTap: () => _push(context, const NotificationsScreen()),
                   ),
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
+              InviteBanner(
+                subtitle: inviteText,
+                onTap: () => _push(context, const InviteScreen()),
+              ),
+              const SizedBox(height: AppSpacing.section),
               ProfileMenuGroup(
+                title: 'Покупки',
                 children: [
                   if (lastDelivered != null)
                     ProfileMenuRow(
@@ -425,7 +420,6 @@ class _AuthenticatedViewState extends State<_AuthenticatedView> {
                   ProfileMenuRow(
                     icon: Icons.toll_rounded,
                     title: 'История YoCoin',
-                    value: formatNumber(user.bonusBalance),
                     onTap: () => _push(context, const YoCoinHistoryScreen()),
                   ),
                   ProfileMenuRow(
@@ -433,16 +427,17 @@ class _AuthenticatedViewState extends State<_AuthenticatedView> {
                     title: 'Мои адреса',
                     onTap: () => _push(context, const AddressesScreen()),
                   ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.section),
+              ProfileMenuGroup(
+                title: 'Помощь',
+                children: [
                   ProfileMenuRow(
                     icon: Icons.local_shipping_rounded,
                     title: 'Доставка и оплата',
                     onTap: () => _push(context, const DeliveryInfoScreen()),
                   ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              ProfileMenuGroup(
-                children: [
                   ProfileMenuRow(
                     icon: Icons.support_agent_rounded,
                     title: 'Поддержка и вопросы',
@@ -452,6 +447,18 @@ class _AuthenticatedViewState extends State<_AuthenticatedView> {
                     icon: Icons.manage_search_rounded,
                     title: 'Найти старые заказы',
                     onTap: () => _push(context, const AccountRecoveryScreen()),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.section),
+              ProfileMenuGroup(
+                title: 'Аккаунт',
+                children: [
+                  ProfileMenuRow(
+                    key: const Key('profile-personal-data'),
+                    icon: Icons.person_rounded,
+                    title: 'Личные данные',
+                    onTap: () => _push(context, const PersonalDataScreen()),
                   ),
                   ProfileMenuRow(
                     icon: Icons.settings_rounded,
@@ -524,74 +531,72 @@ class _HeaderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = name?.trim() ?? '';
     final initial = n.isEmpty ? null : n.characters.first.toUpperCase();
-    return Container(
-      key: const Key('profile-header'),
-      padding: const EdgeInsets.fromLTRB(16, 14, 6, 14),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadii.cardBorder,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: const BoxDecoration(
-              gradient: AppGradients.level,
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: initial != null
-                ? Text(
-                    initial,
-                    style: const TextStyle(
-                      color: AppColors.surface,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  )
-                : const Icon(
-                    Icons.person_rounded,
-                    color: AppColors.surface,
-                    size: 28,
-                  ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  n.isEmpty ? 'Сәлем!' : n,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.ink,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    height: 1.2,
-                  ),
+    return Semantics(
+      container: true,
+      child: Container(
+        key: const Key('profile-header'),
+        padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: AppRadii.cardBorder,
+        ),
+        child: Row(
+          children: [
+            ExcludeSemantics(
+              child: Container(
+                width: 52,
+                height: 52,
+                decoration: const BoxDecoration(
+                  color: AppColors.peachSoft,
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  formatPhone(phone),
-                  style: const TextStyle(
-                    color: AppColors.navyMuted,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+                alignment: Alignment.center,
+                child: initial != null
+                    ? Text(
+                        initial,
+                        style: AppType.title2.copyWith(
+                          color: AppColors.brandRed,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.person_rounded,
+                        color: AppColors.brandRed,
+                        size: 28,
+                      ),
+              ),
             ),
-          ),
-          IconButton(
-            key: const Key('profile-edit'),
-            tooltip: 'Личные данные',
-            onPressed: onEdit,
-            color: AppColors.ink,
-            icon: const Icon(Icons.edit_square),
-          ),
-        ],
+            const SizedBox(width: AppSpacing.md),
+            // Name and phone wrap at large text — never cut.
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    n.isEmpty ? 'Сәлем!' : n,
+                    style: AppType.body.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _phoneForWrap(formatPhone(phone)),
+                    semanticsLabel: formatPhone(phone),
+                    style: AppType.subhead.copyWith(color: AppColors.navyMuted),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              key: const Key('profile-edit'),
+              tooltip: 'Изменить личные данные',
+              onPressed: onEdit,
+              constraints: const BoxConstraints(
+                minWidth: AppSpacing.minTouch,
+                minHeight: AppSpacing.minTouch,
+              ),
+              color: AppColors.navyMuted,
+              icon: const Icon(Icons.edit_outlined, size: 22),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -599,6 +604,15 @@ class _HeaderCard extends StatelessWidget {
 
 void _push(BuildContext context, Widget screen) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+
+/// «+7 701 234 56 78» → may break only after the operator code
+/// («+7 701 / 234 56 78»), never as «… 56 / 78», at large text sizes.
+String _phoneForWrap(String formatted) {
+  final parts = formatted.split(' ');
+  if (parts.length != 5) return formatted;
+  const nb = '\u00A0';
+  return '${parts[0]}$nb${parts[1]} ${parts.sublist(2).join(nb)}';
+}
 
 /// +77012345678 → «+7 701 234 56 78».
 String formatPhone(String phone) {

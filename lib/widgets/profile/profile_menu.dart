@@ -1,18 +1,22 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import 'profile_extras.dart';
 
 /// White rounded group of rows (Sandyq / client mockup Profile menu):
 /// icon · title · optional value or badge · chevron, separated by inset
 /// dividers. HIG › Lists and tables: grouped rows, chevron = navigation.
 class ProfileMenuGroup extends StatelessWidget {
-  const ProfileMenuGroup({super.key, required this.children});
+  const ProfileMenuGroup({super.key, required this.children, this.title});
 
   final List<ProfileMenuRow> children;
 
+  /// Section header above the group (iOS grouped list), e.g. «Покупки».
+  final String? title;
+
   @override
   Widget build(BuildContext context) {
-    return Material(
+    final group = Material(
       color: AppColors.surface,
       borderRadius: AppRadii.cardBorder,
       clipBehavior: Clip.antiAlias,
@@ -25,6 +29,26 @@ class ProfileMenuGroup extends StatelessWidget {
           ],
         ],
       ),
+    );
+    if (title == null) return group;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+          child: Semantics(
+            header: true,
+            child: Text(
+              title!,
+              style: AppType.footnote.copyWith(
+                color: AppColors.navyMuted,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ),
+        ),
+        group,
+      ],
     );
   }
 }
@@ -61,35 +85,18 @@ class ProfileMenuRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
+          constraints: const BoxConstraints(minHeight: 52),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
             child: Row(
               children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: destructive
-                        ? AppColors.errorSoft
-                        : AppColors.peachSoft,
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 19,
-                    color: destructive ? AppColors.error : AppColors.brandRed,
-                  ),
-                ),
+                ProfileIconTile(icon: icon, destructive: destructive),
                 const SizedBox(width: 12),
+                // 17 pt regular (iOS body); wraps at large text sizes.
                 Expanded(
                   child: Text(
                     title,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: AppType.body.copyWith(color: color),
                   ),
                 ),
                 if (value != null) ...[
@@ -101,10 +108,8 @@ class ProfileMenuRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.right,
-                      style: const TextStyle(
+                      style: AppType.subhead.copyWith(
                         color: AppColors.navyMuted,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -134,9 +139,9 @@ class ProfileMenuRow extends StatelessWidget {
                 ],
                 if (!destructive) ...[
                   const SizedBox(width: 4),
-                  const Icon(
+                  Icon(
                     Icons.chevron_right_rounded,
-                    color: AppColors.navyMuted,
+                    color: AppColors.navyMuted.withValues(alpha: 0.6),
                   ),
                 ],
               ],

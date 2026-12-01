@@ -220,51 +220,32 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('all labels at 390 dp; selected-only at 360 dp × 1.5', (
+    testWidgets('all five labels and equal widths at 390 dp and 360 dp × 2', (
       tester,
     ) async {
-      await pumpApp(tester, const Size(390, 844), 1);
-      for (final l in [
-        'Главная',
-        'Каталог',
-        'Избранное',
-        'Корзина',
-        'Профиль',
+      const labels = ['Главная', 'Каталог', 'Избранное', 'Корзина', 'Профиль'];
+      for (final (size, scale) in [
+        (const Size(390, 844), 1.0),
+        (const Size(360, 740), 2.0),
       ]) {
-        expect(
-          find.descendant(
-            of: find.byKey(Key('nav-$l')),
-            matching: find.text(l),
-          ),
-          findsOneWidget,
-          reason: l,
-        );
+        await pumpApp(tester, size, scale);
+        expect(tester.takeException(), isNull);
+        final widths = <double>[];
+        for (final l in labels) {
+          // Every destination stays identifiable (review 2026-12).
+          expect(
+            find.descendant(
+              of: find.byKey(Key('nav-$l')),
+              matching: find.text(l),
+            ),
+            findsOneWidget,
+            reason: '$l at ×$scale',
+          );
+          widths.add(tester.getSize(find.byKey(Key('nav-$l'))).width);
+        }
+        // Selected tab is not wider than the others.
+        expect(widths.toSet().length, 1, reason: 'equal widths at ×$scale');
       }
-
-      await pumpApp(tester, const Size(360, 740), 1.5);
-      expect(tester.takeException(), isNull);
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('nav-Главная')),
-          matching: find.text('Главная'),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('nav-Избранное')),
-          matching: find.text('Избранное'),
-        ),
-        findsNothing,
-      );
-      // Label keeps the user's text size (not shrunk to fit).
-      final label = tester.widget<Text>(
-        find.descendant(
-          of: find.byKey(const Key('nav-Главная')),
-          matching: find.text('Главная'),
-        ),
-      );
-      expect(label.textScaler, isNull);
     });
   });
 

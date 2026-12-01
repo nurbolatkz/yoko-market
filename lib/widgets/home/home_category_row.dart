@@ -32,6 +32,7 @@ class HomeCategoryRow extends StatelessWidget {
           key: Key('home-category-${cat.name}'),
           label: cat.name,
           labelSize: _labelSize,
+          maxLines: null,
           onTap: () => onSelected(cat.name),
           child: cat.imageUrl != null
               ? CategoryTileImage(url: cat.imageUrl!)
@@ -45,39 +46,53 @@ class HomeCategoryRow extends StatelessWidget {
         key: const Key('home-category-all'),
         label: 'Все категории',
         labelSize: _labelSize,
+        maxLines: null,
         onTap: onSeeAll,
         child: const AllCategoriesIcon(),
       ),
     ];
-    const gap = AppSpacing.sm;
+    const gap = 10.0;
     return LayoutBuilder(
       builder: (context, constraints) {
         final scaler = MediaQuery.textScalerOf(context);
-        // Five tiles across a phone (the client mockup), 64–84 pt — but
-        // never narrower than the longest single word of any label, so
-        // «Подгузники» is never broken mid-word at any text size.
-        final fitted = (constraints.maxWidth - gap * 4) / 5;
-        final base = fitted.clamp(64.0, 84.0);
+        final dir = Directionality.of(context);
         final style = DefaultTextStyle.of(context).style.merge(
           const TextStyle(fontSize: _labelSize, fontWeight: FontWeight.w500),
         );
+        double measure(String text, {double? maxWidth}) {
+          final tp = TextPainter(
+            text: TextSpan(text: text, style: style.copyWith(height: 1.2)),
+            textScaler: scaler,
+            textDirection: dir,
+            textAlign: TextAlign.center,
+          )..layout(maxWidth: maxWidth ?? double.infinity);
+          final v = maxWidth == null ? tp.width : tp.height;
+          tp.dispose();
+          return v;
+        }
+
+        // 76–88 pt tiles (prominent photos), scrolling horizontally — not
+        // squeezed into five columns. A tile is never narrower than the
+        // longest single word, so no word is split at any text size.
+        final labels = [...visible.map((c) => c.name), 'Все категории'];
+        final base = (constraints.maxWidth / 4.6).clamp(76.0, 88.0);
         var longestWord = 0.0;
-        for (final label in [...visible.map((c) => c.name), 'категории']) {
+        for (final label in labels) {
           for (final word in label.split(RegExp(r'\s+'))) {
-            final tp = TextPainter(
-              text: TextSpan(text: word, style: style),
-              textScaler: scaler,
-              textDirection: Directionality.of(context),
-              maxLines: 1,
-            )..layout();
-            if (tp.width > longestWord) longestWord = tp.width;
-            tp.dispose();
+            final w = measure(word);
+            if (w > longestWord) longestWord = w;
           }
         }
-        final side = longestWord + 6 > base
-            ? (longestWord + 6).clamp(base, 160.0)
-            : base;
-        final labelHeight = scaler.scale(_labelSize) * 1.2 * 2;
+        final side = (longestWord + 8 > base ? longestWord + 8 : base).clamp(
+          76.0,
+          180.0,
+        );
+        // Row height from the tallest real label (natural wrapping).
+        var labelHeight = 0.0;
+        for (final label in labels) {
+          final h = measure(label, maxWidth: side);
+          if (h > labelHeight) labelHeight = h;
+        }
         return SizedBox(
           height: side + 6 + labelHeight + 4,
           child: ListView.separated(

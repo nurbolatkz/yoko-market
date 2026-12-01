@@ -57,7 +57,7 @@ void main() {
     expect(File(YoMarketLogo.asset).existsSync(), isTrue);
   });
 
-  testWidgets('short shelves: popular row ≤ 8 cards, no full grid, '
+  testWidgets('short shelves: popular row ≤ 10 cards, no full grid, '
       '«Смотреть все товары» at the end', (tester) async {
     await pump(tester);
     final scroll = find.byKey(const Key('home-scroll'));
@@ -88,8 +88,8 @@ void main() {
     final list = tester.widget<ListView>(
       find.descendant(of: popular, matching: find.byType(ListView)),
     );
-    expect(list.childrenDelegate.estimatedChildCount, lessThanOrEqualTo(15));
-    // 8 cards + 7 separators at most.
+    expect(list.childrenDelegate.estimatedChildCount, lessThanOrEqualTo(19));
+    // 10 cards + 9 separators at most.
   });
 
   testWidgets('sold-out cards say so instead of a grey cart button', (
@@ -99,12 +99,13 @@ void main() {
     final scroll = find.byKey(const Key('home-scroll'));
     for (
       var i = 0;
-      i < 10 && find.text('Нет в наличии').evaluate().isEmpty;
+      i < 10 && find.textContaining('Нет в наличии').evaluate().isEmpty;
       i++
     ) {
       await tester.drag(scroll, const Offset(0, -300));
       await tester.pump();
     }
-    expect(find.text('Нет в наличии'), findsWidgets);
+    // In the meta line under the name («Размер M · Нет в наличии»).
+    expect(find.textContaining('Нет в наличии'), findsWidgets);
   });
 }

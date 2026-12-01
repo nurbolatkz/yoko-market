@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -11,7 +12,11 @@ import 'package:yokomarket/providers/auth_provider.dart';
 import 'package:yokomarket/providers/notifications_provider.dart';
 import 'package:yokomarket/providers/orders_provider.dart';
 import 'package:yokomarket/screens/notifications_screen.dart';
+import 'package:yokomarket/screens/invite_screen.dart';
 import 'package:yokomarket/screens/order_detail_screen.dart';
+import 'package:yokomarket/screens/orders_screen.dart';
+import 'package:yokomarket/screens/personal_data_screen.dart';
+import 'package:yokomarket/screens/wallet_screen.dart';
 import 'package:yokomarket/screens/profile_screen.dart';
 import 'package:yokomarket/services/auth_service.dart';
 import 'package:yokomarket/services/loyalty_api.dart';
@@ -122,7 +127,12 @@ void main() {
       await _pump(tester, home: _profile());
 
       expect(find.text('Айгерим Бекова'), findsOneWidget);
-      expect(find.text('+7 701 234 56 78'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Text && w.semanticsLabel == '+7 701 234 56 78',
+        ),
+        findsOneWidget,
+      );
 
       // MockWalletApi: 62 500 ₸ this month → 3 %, 37 500 ₸ to 5 %.
       expect(find.text('Кэшбэк 3 %'), findsOneWidget);
@@ -130,14 +140,28 @@ void main() {
         tester
             .widget<Text>(find.byKey(const Key('profile-level-caption')))
             .data,
-        startsWith('Ещё 37 500 ₸ до 5 %'),
+        startsWith('Ещё 37\u00A0500\u00A0₸ до 5\u00A0%'),
       );
       // Ladder from LoyaltyRules.
       for (final p in ['3 %', '5 %', '10 %']) {
         expect(find.text(p), findsOneWidget);
       }
-      // YoCoin from the profile, not from the mock wallet.
-      expect(find.text('YoCoin 4 200'), findsOneWidget);
+      // Actual spend vs the next threshold, from the server numbers.
+      expect(
+        find.text(
+          'Покупки за месяц: 62\u00A0500\u00A0₸ из 100\u00A0000\u00A0₸',
+        ),
+        findsOneWidget,
+      );
+      // Maximum cashback labelled separately from the actual one.
+      expect(find.text('Уровни кэшбэка · максимум 10 %'), findsOneWidget);
+      // YoCoin from the profile, not from the mock wallet — the main figure,
+      // shown once (the «История YoCoin» row no longer repeats it).
+      expect(
+        tester.widget<Text>(find.byKey(const Key('profile-yocoin'))).data,
+        '4 200',
+      );
+      expect(find.text('4 200'), findsOneWidget);
 
       expect(
         find.textContaining('300 YoCoin за каждого друга'),
@@ -148,6 +172,127 @@ void main() {
       expect(find.bySemanticsLabel('Уведомления, 4 новых'), findsOneWidget);
       // The old «Игры — скоро» row did nothing.
       expect(find.text('Игры'), findsNothing);
+    });
+
+    for (final (w, scale, platform) in [
+      for (final w in [320.0, 375.0, 390.0, 402.0, 430.0])
+        for (final scale in [1.0, 2.0]) (w, scale, TargetPlatform.iOS),
+      (360.0, 1.0, TargetPlatform.android),
+      (390.0, 2.0, TargetPlatform.android),
+    ]) {
+      testWidgets('${platform.name} ${w.toInt()} pt ×$scale: no overflow, '
+          'every destination reachable, title and tiles laid out', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          home: _profile(),
+          size: Size(w, w < 340 ? 568 : 844),
+          scale: scale,
+          orders: [_order('delivered')],
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('profile-title')), findsOneWidget);
+        final edit = tester.getSize(find.byKey(const Key('profile-edit')));
+        expect(edit.width, greaterThanOrEqualTo(44));
+        expect(edit.height, greaterThanOrEqualTo(44));
+
+        // Two tiles side by side only where both labels fit.
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('profile-notifications')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        final orders = tester.getRect(find.byKey(const Key('profile-orders')));
+        final notif = tester.getRect(
+          find.byKey(const Key('profile-notifications')),
+        );
+        final sideBySide = (orders.top - notif.top).abs() < 1;
+        // Stacked at large text and on the narrowest phone.
+        if (scale > 1.5 || w < 340) expect(sideBySide, isFalse);
+        if (scale == 1 && w >= 375) expect(sideBySide, isTrue);
+        // Labels never split inside a word.
+        for (final label in ['Мои заказы', 'Уведомления']) {
+          final p = tester.renderObject<RenderParagraph>(find.text(label));
+          final lines = p
+              .getBoxesForSelection(
+                TextSelection(baseOffset: 0, extentOffset: label.length),
+              )
+              .map((b) => b.top.round())
+              .toSet()
+              .length;
+          expect(
+            lines,
+            lessThanOrEqualTo(label.split(' ').length),
+            reason: '$label: $lines lines',
+          );
+        }
+        expect(orders.height, greaterThanOrEqualTo(44));
+
+        for (final title in [
+          'Повторить последний заказ',
+          'Мой кошелёк',
+          'История YoCoin',
+          'Мои адреса',
+          'Доставка и оплата',
+          'Поддержка и вопросы',
+          'Найти старые заказы',
+          'Личные данные',
+          'Настройки',
+          'Выйти',
+        ]) {
+          await tester.scrollUntilVisible(
+            find.text(title),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(find.text(title), findsOneWidget, reason: title);
+          expect(tester.takeException(), isNull, reason: title);
+        }
+        // The last row ends above the bottom of the list (nothing hidden).
+        final list = tester.getRect(find.byKey(const Key('profile-list')));
+        await tester.drag(
+          find.byKey(const Key('profile-list')),
+          const Offset(0, -3000),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(find.byKey(const Key('profile-logout'))).bottom,
+          lessThanOrEqualTo(list.bottom),
+        );
+      }, variant: TargetPlatformVariant.only(platform));
+    }
+
+    for (final (key, type) in [
+      ('profile-orders', OrdersScreen),
+      ('profile-notifications', NotificationsScreen),
+      ('profile-level-card', WalletScreen),
+      ('profile-invite', InviteScreen),
+      ('profile-edit', PersonalDataScreen),
+    ]) {
+      testWidgets('$key opens $type', (tester) async {
+        await _pump(tester, home: _profile());
+        await tester.tap(find.byKey(Key(key)));
+        await tester.pumpAndSettle();
+        expect(find.byType(type), findsOneWidget);
+      });
+    }
+
+    testWidgets('Настройки opens settings', (tester) async {
+      await _pump(tester, home: _profile());
+      await tester.scrollUntilVisible(
+        find.text('Настройки'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text('Настройки'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Настройки'));
+      // Settings shows a loading indicator while it reads device settings.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.widgetWithText(AppBar, 'Настройки'), findsOneWidget);
     });
 
     testWidgets('logout asks first', (tester) async {

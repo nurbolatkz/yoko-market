@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'category_products_screen.dart' show productCardExtent;
 import '../models/product.dart';
 import '../providers/auth_provider.dart';
 import '../providers/market_provider.dart';
@@ -106,9 +107,9 @@ class _Body extends StatelessWidget {
 
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        childAspectRatio: 0.62,
+        mainAxisExtent: productCardExtent(context),
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
       ),

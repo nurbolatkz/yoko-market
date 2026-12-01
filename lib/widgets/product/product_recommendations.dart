@@ -5,6 +5,7 @@ import '../../models/product.dart';
 import '../../providers/market_provider.dart';
 import '../../theme/app_theme.dart';
 import '../connected_product_card.dart';
+import '../ui/app_product_card.dart';
 import '../ui/skeleton.dart';
 
 /// «Вас могут заинтересовать» (client mockup): other products of the same
@@ -62,8 +63,7 @@ class _ProductRecommendationsState extends State<ProductRecommendations> {
       return const SizedBox.shrink();
     }
     final width = (MediaQuery.sizeOf(context).width - 16 * 2 - 12) / 2.3;
-    final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
-    final height = width / 0.6 + (scale - 1) * 80;
+    final height = AppProductCard.heightFor(context, width);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
