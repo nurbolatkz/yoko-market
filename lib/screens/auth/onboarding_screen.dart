@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/yo_market_logo.dart';
 import '../../widgets/ui/app_button.dart';
 import 'phone_screen.dart';
 
@@ -26,9 +27,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> _signIn() async {
-    final success = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const PhoneScreen()),
-    );
+    final success = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const PhoneScreen()));
     if (success == true && mounted) {
       Navigator.of(context).pop();
     }
@@ -39,119 +39,103 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.peachBottom,
+      // Scrolls on small phones / large text; centred like before otherwise.
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Spacer(),
-              // Caption
-              Text(
-                'Добро пожаловать',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.navyMuted,
-                ),
-              ),
-              const SizedBox(height: 8),
-              // Brand RichText
-              Row(
-                children: [
-                  Flexible(
-                    child: RichText(
-                      text: const TextSpan(
+        child: LayoutBuilder(
+          builder: (context, viewport) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: viewport.maxHeight),
+              child: IntrinsicHeight(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Spacer(),
+                      // Caption
+                      Text(
+                        'Добро пожаловать',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.navyMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      // The client's logo image (not redrawn in code).
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: YoMarketLogo(height: 52),
+                      ),
+                      const SizedBox(height: 6),
+                      // Tagline
+                      Text(
+                        'Всё для вашей семьи',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: AppColors.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      // Body description
+                      Text(
+                        'Любимые товары, удобная доставка и бонусы в одном приложении.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.navyMuted,
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 28),
+                      // Two hints; they wrap under each other at large text.
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
                         children: [
-                          TextSpan(
-                            text: 'Yo',
-                            style: TextStyle(
-                              color: AppColors.purple,
-                              fontSize: 32,
-                              fontWeight: FontWeight.w900,
+                          Text(
+                            'Покупайте без регистрации',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.navyMuted,
                             ),
                           ),
-                          TextSpan(
-                            text: ' Market',
-                            style: TextStyle(
-                              color: AppColors.navy,
-                              fontSize: 28,
-                              fontWeight: FontWeight.w800,
+                          Text(
+                            '•',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.border,
+                            ),
+                          ),
+                          Text(
+                            'Войдите, когда будете готовы',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.navyMuted,
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              // Tagline
-              Text(
-                'Всё для вашей семьи',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: AppColors.navy,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 20),
-              // Body description
-              Text(
-                'Любимые товары, удобная доставка и бонусы в одном приложении.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: AppColors.navyMuted,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 28),
-              // NavRow
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      'Покупайте без регистрации',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.navyMuted,
+                      const Spacer(),
+                      // Buttons pinned to bottom
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 32),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AppButton(
+                              label: 'Начать покупки',
+                              variant: AppButtonVariant.primary,
+                              onPressed: _startShopping,
+                            ),
+                            const SizedBox(height: 12),
+                            AppButton(
+                              label: 'Войти в аккаунт',
+                              variant: AppButtonVariant.secondary,
+                              onPressed: _signIn,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                  Text(
-                    ' • ',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.border,
-                    ),
-                  ),
-                  Flexible(
-                    child: Text(
-                      'Войдите, когда будете готовы',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.navyMuted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const Spacer(),
-              // Buttons pinned to bottom
-              Padding(
-                padding: const EdgeInsets.only(bottom: 32),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppButton(
-                      label: 'Начать покупки',
-                      variant: AppButtonVariant.primary,
-                      onPressed: _startShopping,
-                    ),
-                    const SizedBox(height: 12),
-                    AppButton(
-                      label: 'Войти в аккаунт',
-                      variant: AppButtonVariant.secondary,
-                      onPressed: _signIn,
-                    ),
-                  ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),

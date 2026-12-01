@@ -3,6 +3,9 @@ import '../../theme/app_theme.dart';
 
 enum AppButtonVariant { primary, secondary, disabled }
 
+/// Full-width action button in the YO market style (same look as
+/// [BrandButton]): primary — orange→red gradient; secondary — pale peach
+/// with red text; disabled — neutral grey. Height grows with the text.
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -25,82 +28,84 @@ class AppButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDisabled = variant == AppButtonVariant.disabled || loading;
-    final callback = isDisabled ? null : onPressed;
+    final disabled =
+        variant == AppButtonVariant.disabled || (onPressed == null && !loading);
+    final primary = variant == AppButtonVariant.primary && !disabled;
+    final secondary = variant == AppButtonVariant.secondary && !disabled;
+
+    final fg = primary
+        ? AppColors.surface
+        : secondary
+        ? AppColors.brandRed
+        : AppColors.navyMuted;
+    final textStyle = TextStyle(
+      color: fg,
+      fontSize: 16,
+      fontWeight: FontWeight.w700,
+    );
 
     Widget child = loading
-        ? const SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: Colors.white,
-            ),
+        ? SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(strokeWidth: 2.5, color: fg),
           )
-        : Text(label);
-
+        : Text(label, textAlign: TextAlign.center, style: textStyle);
     if (!loading && icon != null) {
       child = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          icon!,
+          IconTheme.merge(
+            data: IconThemeData(color: fg),
+            child: icon!,
+          ),
           const SizedBox(width: 8),
-          Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+          Flexible(
+            child: Text(label, textAlign: TextAlign.center, style: textStyle),
+          ),
         ],
       );
     }
 
-    final minSize = Size(fullWidth ? double.infinity : 48, height);
-    const textStyle = TextStyle(
-      fontSize: 16,
-      fontWeight: FontWeight.w700,
+    final button = Semantics(
+      button: true,
+      enabled: !disabled && !loading,
+      label: loading ? '$label, выполняется' : null,
+      child: Material(
+        borderRadius: AppRadii.buttonBorder,
+        clipBehavior: Clip.antiAlias,
+        color: primary
+            ? Colors.transparent
+            : secondary
+            ? AppColors.peachSoft
+            : AppColors.border,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: primary ? AppGradients.brand : null,
+          ),
+          child: InkWell(
+            onTap: disabled || loading ? null : onPressed,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: height,
+                minWidth: fullWidth ? double.infinity : 48,
+              ),
+              child: Center(
+                heightFactor: 1,
+                widthFactor: fullWidth ? null : 1,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 8,
+                  ),
+                  child: child,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
-    const shape = RoundedRectangleBorder(borderRadius: AppRadii.buttonBorder);
-
-    switch (variant) {
-      case AppButtonVariant.primary:
-        return FilledButton(
-          onPressed: callback,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.purple,
-            foregroundColor: Colors.white,
-            minimumSize: minSize,
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            textStyle: textStyle,
-            shape: shape,
-          ),
-          child: child,
-        );
-
-      case AppButtonVariant.secondary:
-        return FilledButton(
-          onPressed: callback,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.purpleSoft,
-            foregroundColor: AppColors.purple,
-            minimumSize: minSize,
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            textStyle: textStyle,
-            shape: shape,
-          ),
-          child: child,
-        );
-
-      case AppButtonVariant.disabled:
-        return FilledButton(
-          onPressed: null,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.purpleDisabled,
-            foregroundColor: Colors.white,
-            disabledBackgroundColor: AppColors.purpleDisabled,
-            disabledForegroundColor: Colors.white,
-            minimumSize: minSize,
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            textStyle: textStyle,
-            shape: shape,
-          ),
-          child: child,
-        );
-    }
+    return button;
   }
 }

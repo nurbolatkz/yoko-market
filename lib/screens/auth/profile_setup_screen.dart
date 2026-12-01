@@ -87,13 +87,13 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             child: Text('Выберите город',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700, color: AppColors.navy)),
+                    fontWeight: FontWeight.w700, color: AppColors.ink)),
           ),
           ..._cities.map((city) => ListTile(
                 title: Text(city.name,
-                    style: const TextStyle(color: AppColors.navy, fontSize: 15)),
+                    style: const TextStyle(color: AppColors.ink, fontSize: 15)),
                 trailing: _selectedCity?.code == city.code
-                    ? const Icon(Icons.check_rounded, color: AppColors.purple)
+                    ? const Icon(Icons.check_rounded, color: AppColors.brandRed)
                     : null,
                 onTap: () {
                   setState(() => _selectedCity = city);
@@ -111,9 +111,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     final canSave = !_saving;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.peachBottom,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.peachBottom,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         actions: [
@@ -137,7 +137,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             const SizedBox(height: 8),
             Text('Как к вам обращаться?',
                 style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700, color: AppColors.navy)),
+                    fontWeight: FontWeight.w700, color: AppColors.ink)),
             const SizedBox(height: 32),
             // Name field
             TextField(
@@ -156,7 +156,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: AppRadii.inputBorder,
-                  borderSide: const BorderSide(color: AppColors.purple, width: 2),
+                  borderSide: const BorderSide(color: AppColors.brandRed, width: 2),
                 ),
               ),
               onSubmitted: (_) => _save(),
@@ -187,7 +187,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 child: Text(
                   _selectedCity?.name ?? '',
                   style: const TextStyle(
-                      color: AppColors.navy, fontSize: 15),
+                      color: AppColors.ink, fontSize: 15),
                 ),
               ),
             ),

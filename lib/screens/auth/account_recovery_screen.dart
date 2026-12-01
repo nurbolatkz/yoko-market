@@ -59,9 +59,9 @@ class _AccountRecoveryScreenState extends State<AccountRecoveryScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.peachBottom,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.peachBottom,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: const Text('Восстановление',
@@ -102,7 +102,7 @@ class _SuccessView extends StatelessWidget {
           width: 72,
           height: 72,
           decoration: BoxDecoration(
-            color: const Color(0xFFE6F4EF),
+            color: AppColors.successSoft,
             borderRadius: BorderRadius.circular(36),
           ),
           child: const Icon(Icons.check_rounded,
@@ -112,7 +112,7 @@ class _SuccessView extends StatelessWidget {
         const Text(
           'Запрос отправлен',
           style: TextStyle(
-              color: AppColors.navy,
+              color: AppColors.ink,
               fontSize: 20,
               fontWeight: FontWeight.w700),
           textAlign: TextAlign.center,
@@ -154,7 +154,7 @@ class _FormView extends StatelessWidget {
   );
   static const _focusedBorder = OutlineInputBorder(
     borderRadius: AppRadii.inputBorder,
-    borderSide: BorderSide(color: AppColors.purple, width: 2),
+    borderSide: BorderSide(color: AppColors.brandRed, width: 2),
   );
 
   @override
@@ -164,7 +164,7 @@ class _FormView extends StatelessWidget {
       children: [
         Text('Уже покупали у нас?',
             style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700, color: AppColors.navy)),
+                fontWeight: FontWeight.w700, color: AppColors.ink)),
         const SizedBox(height: 8),
         const Text(
           'Если старые заказы и бонусы не появились, отправьте запрос на восстановление аккаунта.',

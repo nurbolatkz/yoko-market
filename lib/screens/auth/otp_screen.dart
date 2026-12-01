@@ -332,17 +332,17 @@ class _OtpScreenState extends State<OtpScreen> {
                 margin: const EdgeInsets.only(bottom: 16),
                 padding: const EdgeInsets.all(14),
                 decoration: const BoxDecoration(
-                  color: AppColors.purpleSoft,
+                  color: AppColors.peachSoft,
                   borderRadius: AppRadii.cardBorder,
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.shopping_bag_outlined, color: AppColors.purple, size: 20),
+                    Icon(Icons.shopping_bag_outlined, color: AppColors.brandRed, size: 20),
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         'Ваши данные сохранятся — после входа вернём вас к оформлению.',
-                        style: TextStyle(color: AppColors.purple, fontSize: 13, height: 1.4),
+                        style: TextStyle(color: AppColors.brandRed, fontSize: 13, height: 1.4),
                       ),
                     ),
                   ],
@@ -430,7 +430,7 @@ class _OtpScreenState extends State<OtpScreen> {
                                 ? 'Отправить код ещё раз в WhatsApp'
                                 : 'Отправить код повторно',
                             style: const TextStyle(
-                              color: AppColors.purple,
+                              color: AppColors.brandRed,
                               fontWeight: FontWeight.w600,
                               fontSize: 14,
                             ),
@@ -484,7 +484,7 @@ class _OtpCell extends StatelessWidget {
     final borderColor = error
         ? AppColors.error
         : active
-            ? AppColors.purple
+            ? AppColors.brandRed
             : AppColors.border;
     return Container(
       width: 44,
@@ -501,14 +501,14 @@ class _OtpCell extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w700,
-                color: AppColors.navy,
+                color: AppColors.ink,
               ),
             )
           : (active
               ? Container(
                   width: 2,
                   height: 24,
-                  color: AppColors.purple,
+                  color: AppColors.brandRed,
                 )
               : null),
     );

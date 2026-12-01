@@ -123,9 +123,9 @@ class _InviteCodeScreenState extends State<InviteCodeScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.peachBottom,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.peachBottom,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         actions: [
@@ -150,11 +150,11 @@ class _InviteCodeScreenState extends State<InviteCodeScreen> {
                 width: 72,
                 height: 72,
                 decoration: const BoxDecoration(
-                  color: AppColors.purpleSoft,
+                  color: AppColors.peachSoft,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.card_giftcard_rounded,
-                    color: AppColors.purple, size: 36),
+                    color: AppColors.brandRed, size: 36),
               ),
             ),
             const SizedBox(height: 20),
@@ -162,7 +162,7 @@ class _InviteCodeScreenState extends State<InviteCodeScreen> {
               _hasPrefilledCode ? 'Вас пригласили!' : 'Код приглашения',
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w700,
-                color: AppColors.navy,
+                color: AppColors.ink,
               ),
               textAlign: TextAlign.center,
             ),
@@ -186,20 +186,20 @@ class _InviteCodeScreenState extends State<InviteCodeScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                 decoration: BoxDecoration(
-                  color: AppColors.purpleSoft,
+                  color: AppColors.peachSoft,
                   borderRadius: AppRadii.cardBorder,
-                  border: Border.all(color: AppColors.purple.withValues(alpha: 0.3)),
+                  border: Border.all(color: AppColors.brandRed.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
                     const Icon(Icons.check_circle_rounded,
-                        color: AppColors.purple, size: 20),
+                        color: AppColors.brandRed, size: 20),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         widget.pendingCode!,
                         style: const TextStyle(
-                          color: AppColors.purple,
+                          color: AppColors.brandRed,
                           fontWeight: FontWeight.w700,
                           fontSize: 18,
                           letterSpacing: 2,
@@ -250,12 +250,12 @@ class _InviteCodeScreenState extends State<InviteCodeScreen> {
                   child: Row(
                     children: [
                       const Icon(Icons.card_giftcard_outlined,
-                          color: AppColors.purple, size: 20),
+                          color: AppColors.brandRed, size: 20),
                       const SizedBox(width: 10),
                       const Expanded(
                         child: Text('Есть код приглашения?',
                             style: TextStyle(
-                                color: AppColors.navy,
+                                color: AppColors.ink,
                                 fontWeight: FontWeight.w600,
                                 fontSize: 15)),
                       ),
@@ -295,7 +295,7 @@ class _InviteCodeScreenState extends State<InviteCodeScreen> {
                     focusedBorder: OutlineInputBorder(
                       borderRadius: AppRadii.inputBorder,
                       borderSide: const BorderSide(
-                          color: AppColors.purple, width: 2),
+                          color: AppColors.brandRed, width: 2),
                     ),
                     errorText: _error,
                   ),

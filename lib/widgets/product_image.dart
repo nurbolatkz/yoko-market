@@ -42,7 +42,7 @@ class ProductImage extends StatelessWidget {
                 cacheWidth: cacheWidth,
                 loadingBuilder: (context, child, loadingProgress) {
                   if (loadingProgress == null) return child;
-                  return const ColoredBox(color: Color(0xFFD8D0F0));
+                  return const ColoredBox(color: AppColors.peachBottom);
                 },
                 errorBuilder: (_, _, _) => const ProductImagePlaceholder(),
               ),
@@ -57,7 +57,7 @@ class ProductImagePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFFF1EFF7),
+      color: AppColors.peachBottom,
       alignment: Alignment.center,
       padding: const EdgeInsets.all(6),
       child: const FittedBox(
