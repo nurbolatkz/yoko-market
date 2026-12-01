@@ -54,33 +54,57 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
     final banners = widget.banners;
     if (banners.isEmpty) return const SizedBox.shrink();
     final allTextOnly = banners.every((b) => b.imageUrl == null);
+    final reduce = MediaQuery.disableAnimationsOf(context);
     return LayoutBuilder(
       builder: (context, c) {
-        // Illustration banners draw their copy in Flutter, so they grow with
-        // the text scale; ready banners keep the image's own proportions.
-        final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-        final grow = banners.any((b) => b.isIllustration)
-            ? scale.clamp(1.0, 1.7)
-            : 1.0;
+        // Ready banners keep the image's own proportions (text baked in,
+        // never cropped). Illustration banners draw their copy in Flutter,
+        // so they are at least as tall as that copy needs at the current
+        // width and text size — nothing is clipped at 320 pt or 2× text.
+        final imageHeight = c.maxWidth / kHeroBannerAspect;
         final height = allTextOnly
             ? _textCardHeight(context)
-            : c.maxWidth / kHeroBannerAspect * grow;
+            : banners.any((b) => b.isIllustration && b.imageUrl != null)
+            ? (imageHeight > _copyHeight(context, c.maxWidth)
+                  ? imageHeight
+                  : _copyHeight(context, c.maxWidth))
+            : imageHeight;
+        void go(int i) {
+          if (i < 0 || i >= banners.length) return;
+          reduce
+              ? _ctrl.jumpToPage(i)
+              : _ctrl.animateToPage(
+                  i,
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
+                );
+        }
+
         return Column(
           children: [
-            SizedBox(
-              height: height,
-              child: PageView.builder(
-                controller: _ctrl,
-                itemCount: banners.length,
-                onPageChanged: (i) => setState(() => _current = i),
-                itemBuilder: (context, i) => Padding(
-                  padding: EdgeInsets.only(
-                    right: i < banners.length - 1 ? AppSpacing.sm : 0,
-                  ),
-                  child: _HeroCard(
-                    banner: banners[i],
-                    onOpen: () => widget.onOpen(banners[i]),
-                    onAction: () => widget.onAction(banners[i]),
+            Semantics(
+              // VoiceOver: «Баннер 1 из 4», swipe up / down to change.
+              container: true,
+              label: 'Баннер ${_current + 1} из ${banners.length}',
+              onIncrease: _current < banners.length - 1
+                  ? () => go(_current + 1)
+                  : null,
+              onDecrease: _current > 0 ? () => go(_current - 1) : null,
+              child: SizedBox(
+                height: height,
+                child: PageView.builder(
+                  controller: _ctrl,
+                  itemCount: banners.length,
+                  onPageChanged: (i) => setState(() => _current = i),
+                  itemBuilder: (context, i) => Padding(
+                    padding: EdgeInsets.only(
+                      right: i < banners.length - 1 ? AppSpacing.sm : 0,
+                    ),
+                    child: _HeroCard(
+                      banner: banners[i],
+                      onOpen: () => widget.onOpen(banners[i]),
+                      onAction: () => widget.onAction(banners[i]),
+                    ),
                   ),
                 ),
               ),
@@ -97,6 +121,22 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
 
   double _textCardHeight(BuildContext context) =>
       96 + (MediaQuery.textScalerOf(context).scale(16) - 16) * 3;
+
+  /// Height the Flutter-drawn copy of an illustration banner needs:
+  /// padding + title (2–3 lines) + subtitle + 44 pt CTA, at the current
+  /// text size and the copy column width (56 % of the card).
+  double _copyHeight(BuildContext context, double width) {
+    final t = MediaQuery.textScalerOf(context);
+    final copyWidth = width * _copyFactor(context);
+    final titleLines = copyWidth < 190 || t.scale(20) > 26 ? 3 : 2;
+    final title = t.scale(_titleSize) * 1.15 * titleLines;
+    final subtitle = t.scale(_subtitleSize) * 1.25 * (t.scale(10) > 13 ? 1 : 2);
+    final ctaText = t.scale(_ctaSize) * 1.25 * (t.scale(10) > 15 ? 2 : 1);
+    final cta = ctaText + 16 < AppSpacing.minTouch
+        ? AppSpacing.minTouch
+        : ctaText + 16;
+    return 2 * AppSpacing.md + title + 4 + subtitle + AppSpacing.sm + cta;
+  }
 }
 
 /// Loading placeholder with the banner's final proportions (no jump).
@@ -218,7 +258,10 @@ class _IllustrationCard extends StatelessWidget {
                     AppColors.peachTop,
                     AppColors.peachTop.withValues(alpha: 0),
                   ],
-                  stops: const [0.25, 0.62],
+                  // Wider wash when the copy column widens at large text sizes.
+                  stops: _copyFactor(context) > 0.6
+                      ? const [0.55, 0.95]
+                      : const [0.25, 0.62],
                 ),
               ),
             ),
@@ -230,7 +273,7 @@ class _IllustrationCard extends StatelessWidget {
                 AppSpacing.md,
               ),
               child: FractionallySizedBox(
-                widthFactor: 0.56,
+                widthFactor: _copyFactor(context),
                 alignment: Alignment.centerLeft,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,9 +286,10 @@ class _IllustrationCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: AppColors.ink,
-                          fontSize: 19,
-                          height: 1.1,
-                          fontWeight: FontWeight.w900,
+                          fontSize: _titleSize,
+                          height: 1.15,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
                         ),
                       ),
                     ),
@@ -257,8 +301,8 @@ class _IllustrationCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: AppColors.ink,
-                          fontSize: 12,
-                          height: 1.2,
+                          fontSize: _subtitleSize,
+                          height: 1.25,
                         ),
                       ),
                     ],
@@ -299,8 +343,8 @@ class _Cta extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 36),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          constraints: const BoxConstraints(minHeight: AppSpacing.minTouch),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: const BoxDecoration(
             gradient: AppGradients.brand,
             borderRadius: AppRadii.chipBorder,
@@ -309,14 +353,16 @@ class _Cta extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Flexible(
+                // Wraps instead of «К покуп…» at large text sizes.
                 child: Text(
                   label,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: AppColors.surface,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
+                    fontSize: _ctaSize,
+                    height: 1.25,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -402,18 +448,25 @@ class _Dots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    // Position is announced by the carousel itself («Баннер 1 из 4»).
     return ExcludeSemantics(
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           for (var i = 0; i < count; i++)
             AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: i == current ? 16 : 6,
-              height: 5,
-              margin: const EdgeInsets.symmetric(horizontal: 2.5),
+              duration: reduce
+                  ? Duration.zero
+                  : const Duration(milliseconds: 250),
+              curve: Curves.easeOutCubic,
+              width: i == current ? 18 : 6,
+              height: 6,
+              margin: const EdgeInsets.symmetric(horizontal: 3),
               decoration: BoxDecoration(
-                color: i == current ? AppColors.brandRed : AppColors.peachTop,
+                color: i == current
+                    ? AppColors.brandRed
+                    : AppColors.ink.withValues(alpha: 0.18),
                 borderRadius: BorderRadius.circular(999),
               ),
             ),
@@ -422,3 +475,13 @@ class _Dots extends StatelessWidget {
     );
   }
 }
+
+const double _titleSize = 20;
+const double _subtitleSize = 13;
+const double _ctaSize = 15;
+
+/// Width share of the Flutter-drawn copy on an illustration banner: 56 %
+/// (faces stay clear on the right); 80 % at large text sizes, so the title
+/// and the button are not cut to «К покуп…».
+double _copyFactor(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(10) > 13 ? 0.8 : 0.56;

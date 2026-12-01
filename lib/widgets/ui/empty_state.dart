@@ -41,7 +41,6 @@ class EmptyState extends StatelessWidget {
             Text(
               title!,
               style: const TextStyle(
-                fontFamily: 'NunitoSans',
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
                 color: AppColors.navy,
@@ -56,7 +55,6 @@ class EmptyState extends StatelessWidget {
           Text(
             headline,
             style: const TextStyle(
-              fontFamily: 'NunitoSans',
               fontSize: 22,
               fontWeight: FontWeight.w800,
               color: AppColors.navy,
@@ -66,7 +64,6 @@ class EmptyState extends StatelessWidget {
           Text(
             body,
             style: const TextStyle(
-              fontFamily: 'NunitoSans',
               fontSize: 15,
               fontWeight: FontWeight.w400,
               color: AppColors.navyMuted,

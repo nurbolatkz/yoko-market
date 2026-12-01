@@ -38,9 +38,9 @@ class CategoryTile extends StatelessWidget {
                 borderRadius: AppRadii.imageBorder,
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.brandOrange.withValues(alpha: 0.10),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
+                    color: AppColors.brandOrange.withValues(alpha: 0.06),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
                   ),
                 ],
               ),
@@ -59,8 +59,7 @@ class CategoryTile extends StatelessWidget {
               color: AppColors.ink,
               fontSize: labelSize,
               height: 1.2,
-              letterSpacing: -0.1,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ],
@@ -76,13 +75,11 @@ class CategoryTileImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Catalog photos are 602×602 on white with the product taking 67–87 %
-    // of the frame and ≥6.8 % white margin on every side. A uniform 1.12
-    // zoom trims only white margin, so every product keeps its full shape
-    // and the tiles read at one visual scale.
+    // Product photos are shown whole (BoxFit.contain) with a small inset,
+    // so no product is cropped and every tile reads at the same scale.
     return LayoutBuilder(
-      builder: (context, c) => Transform.scale(
-        scale: 1.12,
+      builder: (context, c) => Padding(
+        padding: EdgeInsets.all(c.maxWidth * 0.06),
         child: Image(
           image: appImageProviderSized(
             url,
@@ -91,7 +88,7 @@ class CategoryTileImage extends StatelessWidget {
               512,
             ),
           ),
-          fit: BoxFit.cover,
+          fit: BoxFit.contain,
           width: double.infinity,
           height: double.infinity,
           excludeFromSemantics: true,

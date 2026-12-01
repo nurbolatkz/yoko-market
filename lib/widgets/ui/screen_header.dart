@@ -43,7 +43,6 @@ class ScreenHeader extends StatelessWidget {
                     Text(
                       backLabel ?? 'Назад',
                       style: const TextStyle(
-                        fontFamily: 'NunitoSans',
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: AppColors.purple,
@@ -60,7 +59,6 @@ class ScreenHeader extends StatelessWidget {
                 child: Text(
                   title,
                   style: const TextStyle(
-                    fontFamily: 'NunitoSans',
                     fontSize: 26,
                     fontWeight: FontWeight.w800,
                     color: AppColors.navy,

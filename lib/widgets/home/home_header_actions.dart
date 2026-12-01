@@ -112,40 +112,37 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 44 pt touch target around a 36 pt pill (HIG).
     return PressableScale(
       onTap: onTap,
       semanticLabel: semanticLabel,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 40, minWidth: 40),
-        padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: AppRadii.chipBorder,
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.brandOrange.withValues(alpha: 0.12),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
+      child: SizedBox(
+        height: AppSpacing.minTouch,
+        child: Center(
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 36, minWidth: 36),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
+            decoration: BoxDecoration(
+              color: AppColors.surface.withValues(alpha: 0.92),
+              borderRadius: AppRadii.chipBorder,
             ),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 20, color: iconColor),
-            if (!compact) ...[
-              const SizedBox(width: 6),
-              Text(
-                label,
-                maxLines: 1,
-                style: const TextStyle(
-                  color: AppColors.ink,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 18, color: iconColor),
+                if (!compact) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    style: AppType.subhead.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -163,30 +160,30 @@ class _Bell extends StatelessWidget {
     return PressableScale(
       onTap: onTap,
       semanticLabel: unread > 0 ? 'Уведомления, $unread новых' : 'Уведомления',
-      child: Container(
+      // 44 × 44 touch target around a 36 pt circle (HIG).
+      child: SizedBox(
         key: const Key('home-bell'),
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.brandOrange.withValues(alpha: 0.12),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
+        width: AppSpacing.minTouch,
+        height: AppSpacing.minTouch,
+        child: Center(
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.surface.withValues(alpha: 0.92),
+              shape: BoxShape.circle,
             ),
-          ],
-        ),
-        alignment: Alignment.center,
-        child: Badge(
-          isLabelVisible: unread > 0,
-          backgroundColor: AppColors.brandRed,
-          label: Text(unread > 99 ? '99+' : '$unread'),
-          child: const Icon(
-            Icons.notifications_rounded,
-            size: 22,
-            color: AppColors.ink,
+            alignment: Alignment.center,
+            child: Badge(
+              isLabelVisible: unread > 0,
+              backgroundColor: AppColors.brandRed,
+              label: Text(unread > 99 ? '99+' : '$unread'),
+              child: const Icon(
+                Icons.notifications_none_rounded,
+                size: 22,
+                color: AppColors.ink,
+              ),
+            ),
           ),
         ),
       ),

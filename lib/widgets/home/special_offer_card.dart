@@ -80,7 +80,7 @@ class SpecialOfferCard extends StatelessWidget {
                           style: const TextStyle(
                             color: AppColors.surface,
                             fontSize: 13,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -90,12 +90,7 @@ class SpecialOfferCard extends StatelessWidget {
                       banner.title,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.ink,
-                        fontSize: 15,
-                        height: 1.15,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: AppType.headline.copyWith(fontSize: 16),
                     ),
                     if (subtitle != null && subtitle.isNotEmpty) ...[
                       const SizedBox(height: 4),
@@ -105,16 +100,15 @@ class SpecialOfferCard extends StatelessWidget {
                           subtitle,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.navyMuted,
-                            fontSize: 12,
-                            height: 1.25,
+                          style: AppType.footnote.copyWith(
+                            fontWeight: FontWeight.w400,
                           ),
                         ),
                       ),
                     ],
                     // Room for the illustration under the copy.
                     SizedBox(height: illustration != null ? 56 : AppSpacing.md),
+                    // Visual only — the whole card is the button.
                     Container(
                       width: 40,
                       height: 32,

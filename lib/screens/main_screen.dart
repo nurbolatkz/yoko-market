@@ -128,13 +128,13 @@ class _MainScreenState extends State<MainScreen> {
           ),
           YoNavItem(
             icon: Icons.shopping_cart_outlined,
-            selectedIcon: Icons.shopping_cart,
+            selectedIcon: Icons.shopping_cart_rounded,
             label: 'Корзина',
             badgeCount: cartCount,
           ),
           const YoNavItem(
-            icon: Icons.person_outline,
-            selectedIcon: Icons.person,
+            icon: Icons.person_outline_rounded,
+            selectedIcon: Icons.person_rounded,
             label: 'Профиль',
           ),
         ],

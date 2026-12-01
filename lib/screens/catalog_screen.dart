@@ -9,6 +9,7 @@ import '../providers/wishlist_provider.dart';
 import '../theme/app_theme.dart';
 import '../config/app_config.dart';
 import '../widgets/ui/brand_button.dart';
+import '../widgets/ui/ios_search_field.dart';
 import '../widgets/home/home_category_row.dart';
 import '../widgets/home/home_city_chip.dart';
 import '../widgets/home/home_header_actions.dart';
@@ -149,30 +150,34 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 controller: _scroll,
                 slivers: [
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.page,
+                      AppSpacing.xs,
+                      AppSpacing.page,
+                      0,
+                    ),
                     sliver: SliverList.list(
                       children: [
                         const _Header(),
-                        const SizedBox(height: 8),
-                        _SearchBar(
+                        const SizedBox(height: AppSpacing.sm),
+                        IosSearchField(
+                          fieldKey: const Key('home-search'),
                           controller: _searchCtrl,
+                          hint: 'Поиск товаров',
                           onSubmitted: (value) {
                             provider.setSearchQuery(value);
                             provider.loadProducts();
                             widget.onSearchSubmitted();
                           },
                         ),
-                        const SizedBox(height: 4),
                         // City (and later the delivery promise) under search;
-                        // hidden for guests — they pick a city at checkout.
-                        const Align(
-                          alignment: Alignment.centerLeft,
-                          child: HomeCityChip(),
-                        ),
-                        const SizedBox(height: 4),
+                        // the whole row opens the city sheet. Hidden for
+                        // guests — they pick a city at checkout.
+                        const HomeCityChip(expanded: true),
+                        const SizedBox(height: AppSpacing.xs),
                         if (provider.bannersLoading) ...[
                           const HomeHeroSkeleton(),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: AppSpacing.related),
                         ] else if (heroBanners.isNotEmpty) ...[
                           HomeHeroCarousel(
                             banners: heroBanners,
@@ -181,7 +186,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                                 : _openBanner(b),
                             onAction: _openBannerAction,
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: AppSpacing.related),
                         ],
                         HomeCategoryRow(
                           categories: provider.homeCategoryObjects,
@@ -189,7 +194,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           onSeeAll: widget.onAllCategories ??
                               () => widget.onCategorySelected('All'),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: AppSpacing.related),
                         HomeInfoTiles(
                           maxCashbackPercent: provider.maxCashbackPercent,
                           freeDeliveryFrom: provider.freeDeliveryFrom,
@@ -207,7 +212,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           ),
                         ),
                         if (specialOffers.isNotEmpty) ...[
-                          const SizedBox(height: 22),
+                          const SizedBox(height: AppSpacing.section),
                           const _SectionHeader(
                             title: 'Специальные предложения',
                           ),
@@ -219,12 +224,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           ),
                         ],
                         if (provider.featuredLoading) ...[
-                          const SizedBox(height: 22),
+                          const SizedBox(height: AppSpacing.section),
                           const _SkeletonBox(height: 18, width: 160, radius: 6),
                           const SizedBox(height: 10),
                           const _SkeletonHorizontalRow(),
                         ] else if (popular.isNotEmpty) ...[
-                          const SizedBox(height: 22),
+                          const SizedBox(height: AppSpacing.section),
                           _SectionHeader(
                             title: 'Популярные товары',
                             onSeeAll: () => widget.onCategorySelected('All'),
@@ -237,7 +242,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           ),
                         ],
                         if (bestSellers.isNotEmpty) ...[
-                          const SizedBox(height: 22),
+                          const SizedBox(height: AppSpacing.section),
                           _SectionHeader(
                             title: 'Хиты продаж',
                             onSeeAll: () => widget.onCategorySelected('All'),
@@ -250,7 +255,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           ),
                         ],
                         if (newArrivals.isNotEmpty) ...[
-                          const SizedBox(height: 22),
+                          const SizedBox(height: AppSpacing.section),
                           _SectionHeader(
                             title: 'Новинки',
                             onSeeAll: () => widget.onCategorySelected('All'),
@@ -263,7 +268,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           ),
                         ],
                         if (provider.lastSeenProducts.isNotEmpty) ...[
-                          const SizedBox(height: 22),
+                          const SizedBox(height: AppSpacing.section),
                           const _SectionHeader(title: 'Недавно просмотренные'),
                           const SizedBox(height: 10),
                           _HorizontalProductRow(
@@ -382,7 +387,7 @@ class _HomeSkeleton extends StatelessWidget {
               const _SkeletonBox(height: 44, radius: 22),
               const SizedBox(height: 12),
               const HomeHeroSkeleton(),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpacing.related),
               // Horizontal circle skeletons for category strip
               SizedBox(
                 height: 86,
@@ -406,13 +411,13 @@ class _HomeSkeleton extends StatelessWidget {
                   )),
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: AppSpacing.section),
               const _SkeletonBox(height: 18, width: 160, radius: 6),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpacing.related),
               const _SkeletonHorizontalRow(),
-              const SizedBox(height: 22),
+              const SizedBox(height: AppSpacing.section),
               const _SkeletonBox(height: 18, width: 180, radius: 6),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpacing.related),
             ],
           ),
         ),
@@ -430,16 +435,18 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 44 pt row: logo, YoCoin and the bell share one vertical centre line.
     return const SizedBox(
-      height: 56,
+      height: AppSpacing.minTouch,
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Client's horizontal logo, used as delivered (image). Takes the
-          // free space and shrinks only if the row is really too narrow.
+          // Client's horizontal logo, used as delivered (image), 32 pt high.
+          // Takes the free space; shrinks only if the row is too narrow.
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
-              child: YoMarketLogo(height: 44),
+              child: YoMarketLogo(height: 32),
             ),
           ),
           SizedBox(width: AppSpacing.sm),
@@ -514,54 +521,6 @@ class _HomeBackground extends StatelessWidget {
   }
 }
 
-// ── Search bar ─────────────────────────────────────────────────────────────────
-
-class _SearchBar extends StatelessWidget {
-  const _SearchBar({required this.controller, required this.onSubmitted});
-
-  final TextEditingController controller;
-  final ValueChanged<String> onSubmitted;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      key: const Key('home-search'),
-      controller: controller,
-      textInputAction: TextInputAction.search,
-      onSubmitted: onSubmitted,
-      decoration: InputDecoration(
-        hintText: 'Поиск товаров',
-        hintStyle:
-            const TextStyle(color: AppColors.navyMuted, fontSize: 15),
-        prefixIcon: const Icon(
-          Icons.search_rounded,
-          color: AppColors.navyMuted,
-          size: 20,
-        ),
-        isDense: true,
-        constraints: const BoxConstraints(minHeight: 44),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        filled: true,
-        fillColor: AppColors.surface,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(999),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(999),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(999),
-          borderSide:
-              const BorderSide(color: AppColors.brandOrange, width: 1.5),
-        ),
-      ),
-    );
-  }
-}
-
 // ── Categories ─────────────────────────────────────────────────────────────────
 
 // ── Section header ─────────────────────────────────────────────────────────────
@@ -577,48 +536,50 @@ class _SectionHeader extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Text(
-            title,
-            // Two lines at large text sizes instead of cutting the heading.
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.ink,
-              fontSize: 21,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.2,
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              // Two lines at large text sizes instead of cutting the heading.
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.title2,
             ),
           ),
         ),
         if (onSeeAll != null) ...[
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.sm),
           Semantics(
             button: true,
             label: 'Все: $title',
             excludeSemantics: true,
-            child: GestureDetector(
+            child: InkWell(
               onTap: onSeeAll,
-              behavior: HitTestBehavior.opaque,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Все',
-                      style: TextStyle(
-                        color: AppColors.brandRed,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
+              borderRadius: BorderRadius.circular(AppRadii.field),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: AppSpacing.minTouch,
+                  minWidth: AppSpacing.minTouch,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Все',
+                        style: AppType.subhead.copyWith(
+                          color: AppColors.brandRed,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    SizedBox(width: 2),
-                    Icon(
-                      Icons.arrow_forward_rounded,
-                      size: 16,
-                      color: AppColors.brandRed,
-                    ),
-                  ],
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: AppColors.brandRed,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -165,7 +165,6 @@ class _DigitKey extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              fontFamily: 'NunitoSans',
               fontSize: 24,
               fontWeight: FontWeight.w600,
               color: onTap != null ? AppColors.navy : AppColors.navyMuted,

@@ -158,7 +158,6 @@ class _FastLoginSetupScreenState extends State<FastLoginSetupScreen> {
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.navyMuted,
                       textStyle: const TextStyle(
-                        fontFamily: 'NunitoSans',
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
@@ -203,7 +202,6 @@ class _FeatureRow extends StatelessWidget {
             child: Text(
               text,
               style: const TextStyle(
-                fontFamily: 'NunitoSans',
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
                 color: AppColors.navy,
