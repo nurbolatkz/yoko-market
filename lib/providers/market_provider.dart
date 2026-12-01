@@ -18,8 +18,8 @@ class MarketProvider with ChangeNotifier {
   MarketProvider({
     CatalogDataSource? catalogDataSource,
     HomeInfoLoader? homeInfoLoader,
-  })  : _catalogDataSource = catalogDataSource ?? CatalogApi(),
-        _homeInfoLoader = homeInfoLoader ?? _defaultHomeInfo {
+  }) : _catalogDataSource = catalogDataSource ?? CatalogApi(),
+       _homeInfoLoader = homeInfoLoader ?? _defaultHomeInfo {
     _loadCart();
     _loadLastSeen();
   }
@@ -60,7 +60,6 @@ class MarketProvider with ChangeNotifier {
     } catch (_) {}
     return (maxCashbackPercent: pct, freeDeliveryFrom: null);
   }
-
 
   static const int _pageSize = 50;
   static const String _cartKey = 'cart_v1';
@@ -119,12 +118,14 @@ class MarketProvider with ChangeNotifier {
 
   List<Product> _bestSellerProducts = const [];
   bool _bestSellersLoading = false;
-  List<Product> get bestSellerProducts => List.unmodifiable(_bestSellerProducts);
+  List<Product> get bestSellerProducts =>
+      List.unmodifiable(_bestSellerProducts);
   bool get bestSellersLoading => _bestSellersLoading;
 
   List<Product> _newArrivalProducts = const [];
   bool _newArrivalsLoading = false;
-  List<Product> get newArrivalProducts => List.unmodifiable(_newArrivalProducts);
+  List<Product> get newArrivalProducts =>
+      List.unmodifiable(_newArrivalProducts);
   bool get newArrivalsLoading => _newArrivalsLoading;
 
   List<BannerItem> _banners = const [];
@@ -140,7 +141,9 @@ class MarketProvider with ChangeNotifier {
     _featuredLoading = true;
     notifyListeners();
     try {
-      _featuredProducts = await _catalogDataSource.getProducts(limit: 8);
+      _featuredProducts = await _catalogDataSource.getProducts(
+        limit: homeRowLimit,
+      );
     } catch (_) {}
     _featuredLoading = false;
     notifyListeners();
@@ -150,8 +153,10 @@ class MarketProvider with ChangeNotifier {
     _bestSellersLoading = true;
     notifyListeners();
     try {
-      _bestSellerProducts =
-          await _catalogDataSource.getProducts(limit: 8, sort: 'sales');
+      _bestSellerProducts = await _catalogDataSource.getProducts(
+        limit: homeRowLimit,
+        sort: 'sales',
+      );
     } catch (_) {
       _bestSellerProducts = const [];
     }
@@ -163,8 +168,10 @@ class MarketProvider with ChangeNotifier {
     _newArrivalsLoading = true;
     notifyListeners();
     try {
-      _newArrivalProducts =
-          await _catalogDataSource.getProducts(limit: 8, sort: 'new');
+      _newArrivalProducts = await _catalogDataSource.getProducts(
+        limit: homeRowLimit,
+        sort: 'new',
+      );
     } catch (_) {
       _newArrivalProducts = const [];
     }
@@ -197,18 +204,30 @@ class MarketProvider with ChangeNotifier {
 
   void _saveLastSeen() {
     SharedPreferences.getInstance()
-        .then((prefs) => prefs.setString(
-          _lastSeenKey,
-          jsonEncode(_lastSeenProducts.map((p) => p.toJson()).toList()),
-        ))
+        .then(
+          (prefs) => prefs.setString(
+            _lastSeenKey,
+            jsonEncode(_lastSeenProducts.map((p) => p.toJson()).toList()),
+          ),
+        )
         .catchError((_) => false);
   }
 
   Future<Map<String, dynamic>> getBannerById(String id) =>
       _catalogDataSource.getBannerById(id);
 
-  Future<({Product product, List<ProductVariant> variants})> getProductById(String id) =>
-      _catalogDataSource.getProductById(id);
+  Future<({Product product, List<ProductVariant> variants})> getProductById(
+    String id,
+  ) => _catalogDataSource.getProductById(id);
+
+  /// Products per Home row («Популярные», «Хиты продаж», «Новинки»).
+  static const homeRowLimit = 10;
+
+  /// Full list behind a Home row's «Все»: the same request as the row, in
+  /// the backend's order for [sort] (`popular` / `sales` / `new`), without
+  /// the row's limit. Throws on network error.
+  Future<List<Product>> fetchSectionProducts(String sort) =>
+      _catalogDataSource.getProducts(limit: 500, sort: sort);
 
   /// All active products of one category for the category screen, in the
   /// backend's popularity order. Sorting/filtering happens on the client
@@ -370,8 +389,7 @@ class MarketProvider with ChangeNotifier {
       _cartItems.values.fold(0.0, (sum, item) => sum + item.totalPrice);
 
   /// Returns how many units of [product] the cart already holds.
-  int cartQuantityFor(String productId) =>
-      _cartItems[productId]?.quantity ?? 0;
+  int cartQuantityFor(String productId) => _cartItems[productId]?.quantity ?? 0;
 
   void addToCart(Product product) {
     if (!product.inStock) return;
@@ -469,10 +487,12 @@ class MarketProvider with ChangeNotifier {
 
   void _saveCart() {
     SharedPreferences.getInstance()
-        .then((prefs) => prefs.setString(
-          _cartKey,
-          jsonEncode(_cartItems.values.map((i) => i.toJson()).toList()),
-        ))
+        .then(
+          (prefs) => prefs.setString(
+            _cartKey,
+            jsonEncode(_cartItems.values.map((i) => i.toJson()).toList()),
+          ),
+        )
         .catchError((_) => false);
   }
 

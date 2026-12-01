@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/product.dart';
+import '../../models/product_attributes.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
 import '../product_image.dart';
@@ -49,6 +50,12 @@ class AppProductCard extends StatelessWidget {
   static const _priceSize = 18.0;
   static const _nameSize = 13.5;
   static const _metaSize = 12.5;
+  static const _metaStyle = TextStyle(
+    color: AppColors.navyMuted,
+    fontSize: _metaSize,
+    height: 1.3,
+    fontWeight: FontWeight.w500,
+  );
 
   /// Height of a card of [width] at the current text size.
   static double heightFor(BuildContext context, double width) {
@@ -71,8 +78,9 @@ class AppProductCard extends StatelessWidget {
     final discPct = hasDiscount
         ? ((1 - product.price / product.originalPrice!) * 100).round()
         : 0;
-    final size = product.size.isNotEmpty ? product.size : product.packageInfo;
-    final sizeText = size.isNotEmpty ? 'Размер $size' : '';
+    // Real attributes only: «Размер L · 9–13 кг» for diapers, «100 шт.» /
+    // «5 л» for household goods — never «Размер M» on dishwasher tablets.
+    final sizeText = ProductAttributes.of(product).join(' · ');
     final meta = [sizeText, if (soldOut) 'Нет в наличии'].join('\n').trim();
 
     return InkWell(
@@ -244,28 +252,30 @@ class AppProductCard extends StatelessWidget {
             // ── Size · stock (real data only) ──────────────────────────
             if (meta.isNotEmpty) ...[
               const SizedBox(height: 2),
-              Text.rich(
-                TextSpan(
+              // Stock status keeps its own line, so long attributes can
+              // never push «Нет в наличии» out of the card.
+              Semantics(
+                key: Key('$imageKeyPrefix-meta-${product.id}'),
+                label: meta.replaceAll('\n', ', '),
+                excludeSemantics: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (sizeText.isNotEmpty) TextSpan(text: sizeText),
-                    if (sizeText.isNotEmpty && soldOut)
-                      const TextSpan(text: '\n'),
+                    if (sizeText.isNotEmpty)
+                      Text(
+                        sizeText,
+                        maxLines: soldOut ? 1 : 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: _metaStyle,
+                      ),
                     if (soldOut)
-                      const TextSpan(
-                        text: 'Нет в наличии',
-                        style: TextStyle(color: AppColors.warn),
+                      Text(
+                        'Нет в наличии',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _metaStyle.copyWith(color: AppColors.warn),
                       ),
                   ],
-                ),
-                key: Key('$imageKeyPrefix-meta-${product.id}'),
-                semanticsLabel: meta.replaceAll('\n', ', '),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.navyMuted,
-                  fontSize: _metaSize,
-                  height: 1.3,
-                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],

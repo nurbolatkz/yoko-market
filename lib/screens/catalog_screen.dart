@@ -20,6 +20,7 @@ import '../widgets/yo_market_logo.dart';
 import '../widgets/ui/app_product_card.dart';
 import '../widgets/ui/error_state.dart';
 import 'delivery_info_screen.dart';
+import 'home_section_screen.dart';
 import 'product_detail_screen.dart';
 import 'promotion_detail_screen.dart';
 import 'yocoin_screen.dart';
@@ -31,6 +32,7 @@ class CatalogScreen extends StatefulWidget {
     required this.onSearchSubmitted,
     required this.onCartTapped,
     this.onAllCategories,
+    this.onSectionSeeAll,
   });
 
   final ValueChanged<String> onCategorySelected;
@@ -40,16 +42,32 @@ class CatalogScreen extends StatefulWidget {
   /// «Все категории» tile → Catalog tab grid. Falls back to all products.
   final VoidCallback? onAllCategories;
 
+  /// «Все» of a product row → that row's full list. Without it the list is
+  /// pushed over Home.
+  final ValueChanged<HomeSection>? onSectionSeeAll;
+
   @override
   State<CatalogScreen> createState() => _CatalogScreenState();
 }
 
 class _CatalogScreenState extends State<CatalogScreen> {
   /// Cards per Home row — a short shelf; «Все» opens the full list.
-  static const _rowLimit = 8;
+  static const _rowLimit = MarketProvider.homeRowLimit;
 
   final TextEditingController _searchCtrl = TextEditingController();
   final ScrollController _scroll = ScrollController();
+
+  void _openSection(HomeSection section) {
+    final open = widget.onSectionSeeAll;
+    if (open != null) {
+      open(section);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => HomeSectionScreen(section: section)),
+    );
+  }
 
   /// CTA of an illustration banner: only existing destinations.
   Future<void> _openBannerAction(BannerItem banner) async {
@@ -254,7 +272,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           const SizedBox(height: AppSpacing.section),
                           _SectionHeader(
                             title: 'Популярные товары',
-                            onSeeAll: () => widget.onCategorySelected('All'),
+                            seeAllKey: const Key('home-all-popular'),
+                            onSeeAll: () => _openSection(HomeSection.popular),
                           ),
                           const SizedBox(height: 10),
                           _HorizontalProductRow(
@@ -267,7 +286,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           const SizedBox(height: AppSpacing.section),
                           _SectionHeader(
                             title: 'Хиты продаж',
-                            onSeeAll: () => widget.onCategorySelected('All'),
+                            seeAllKey: const Key('home-all-bestsellers'),
+                            onSeeAll: () => _openSection(HomeSection.bestsellers),
                           ),
                           const SizedBox(height: 10),
                           _HorizontalProductRow(
@@ -280,7 +300,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           const SizedBox(height: AppSpacing.section),
                           _SectionHeader(
                             title: 'Новинки',
-                            onSeeAll: () => widget.onCategorySelected('All'),
+                            seeAllKey: const Key('home-all-newArrivals'),
+                            onSeeAll: () => _openSection(HomeSection.newArrivals),
                           ),
                           const SizedBox(height: 10),
                           _HorizontalProductRow(
@@ -548,10 +569,11 @@ class _HomeBackground extends StatelessWidget {
 // ── Section header ─────────────────────────────────────────────────────────────
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, this.onSeeAll});
+  const _SectionHeader({required this.title, this.onSeeAll, this.seeAllKey});
 
   final String title;
   final VoidCallback? onSeeAll;
+  final Key? seeAllKey;
 
   @override
   Widget build(BuildContext context) {
@@ -576,6 +598,7 @@ class _SectionHeader extends StatelessWidget {
             label: 'Все: $title',
             excludeSemantics: true,
             child: InkWell(
+              key: seeAllKey,
               onTap: onSeeAll,
               borderRadius: BorderRadius.circular(AppRadii.field),
               child: ConstrainedBox(
@@ -624,14 +647,28 @@ class _HorizontalProductRow extends StatelessWidget {
   final List<Product> products;
   final MarketProvider provider;
 
-  static const _cardWidth = 156.0;
+  /// Card width for this screen and text size: about 2.2 cards visible on
+  /// a standard phone (the next card peeks in to show the row scrolls),
+  /// fewer and wider ones on narrow screens or at large text.
+  static double cardWidth(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context).width;
+    final available = screen - 2 * AppSpacing.page;
+    final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
+    final visible = scale >= 1.6
+        ? 1.4
+        : scale >= 1.25
+            ? 1.8
+            : (screen < 360 ? 2.1 : 2.25);
+    return ((available + AppSpacing.md) / visible - AppSpacing.md)
+        .clamp(128.0, 260.0);
+  }
 
   @override
   Widget build(BuildContext context) {
     final wishlist = context.watch<WishlistProvider>();
-    // Same proportions as the 2-column grid card, grown with text scale.
-    // Exactly the height the card content needs at this text size.
-    final height = AppProductCard.heightFor(context, _cardWidth);
+    final width = cardWidth(context);
+    // Exactly the height the card content needs at this width and text size.
+    final height = AppProductCard.heightFor(context, width);
     return SizedBox(
       height: height,
       child: ListView.separated(
@@ -645,7 +682,7 @@ class _HorizontalProductRow extends StatelessWidget {
           final cartQty = provider.cartQuantityFor(product.id);
           final canAdd = product.inStock && cartQty < product.stockQuantity;
           return SizedBox(
-            width: _cardWidth,
+            width: width,
             child: AppProductCard(
               product: product,
               cartQty: cartQty,

@@ -218,7 +218,7 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
   }
 
   Widget _body(List<Product>? all, List<Product> visible) {
-    if (_loading) return const _ProductGridSkeleton();
+    if (_loading) return const ProductGridSkeleton();
     if (_error != null) {
       return Center(
         child: ErrorState(message: _error, onRetry: _load),
@@ -347,8 +347,8 @@ double productCardExtent(BuildContext context) {
   return AppProductCard.heightFor(context, card);
 }
 
-class _ProductGridSkeleton extends StatelessWidget {
-  const _ProductGridSkeleton();
+class ProductGridSkeleton extends StatelessWidget {
+  const ProductGridSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {

@@ -7,6 +7,7 @@ import '../providers/wishlist_provider.dart';
 import 'catalog_screen.dart';
 import 'cart_screen.dart';
 import 'favorites_screen.dart';
+import 'home_section_screen.dart';
 import 'categories_screen.dart';
 import 'category_products_screen.dart';
 import 'product_catalog_screen.dart';
@@ -74,6 +75,8 @@ class _MainScreenState extends State<MainScreen> {
         onCategorySelected: (category) =>
             _openCategoryByName(marketProvider, category),
         onAllCategories: () => _openInCatalog(),
+        onSectionSeeAll: (section) =>
+            _openInCatalog(HomeSectionScreen(section: section)),
         // Home already put the query into MarketProvider.
         onSearchSubmitted: () => _openInCatalog(const ProductCatalogScreen()),
         onCartTapped: () => setState(() => _currentIndex = cartTab),
