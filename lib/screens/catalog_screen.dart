@@ -426,8 +426,8 @@ class _Header extends StatelessWidget {
       height: 56,
       child: Row(
         children: [
-          // Client logo, used as delivered (image, not redrawn).
-          YoMarketLogo(size: 52),
+          // Client's horizontal logo, used as delivered (image).
+          YoMarketLogo(height: 48),
           SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Row(

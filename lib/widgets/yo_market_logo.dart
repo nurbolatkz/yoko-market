@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 
-/// The client's «YO market» logo, shown exactly as delivered (2026-11):
-/// assets/images/brand/yo_market_logo.png — the original file, only resized
-/// and with the white outside its rounded corners made transparent. Letters,
-/// sizes and spacing are never redrawn or re-arranged in code.
+/// The client's horizontal «YO market» logo, shown exactly as delivered
+/// (2026-12): assets/images/brand/yo_market_logo_line.png — the original
+/// transparent PNG, only trimmed of empty margins. Never redrawn or
+/// re-arranged in code.
+///
+/// The square version (assets/images/brand/yo_market_logo.png) is kept for
+/// app-icon / splash use.
 class YoMarketLogo extends StatelessWidget {
-  const YoMarketLogo({super.key, this.size = 52});
+  const YoMarketLogo({super.key, this.height = 48});
 
-  static const asset = 'assets/images/brand/yo_market_logo.png';
+  static const asset = 'assets/images/brand/yo_market_logo_line.png';
 
-  /// Width and height (the logo is square).
-  final double size;
+  /// Pixel size of the asset (width : height), for the layout width.
+  static const _aspect = 1911 / 654;
+
+  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -20,8 +25,8 @@ class YoMarketLogo extends StatelessWidget {
       excludeSemantics: true,
       child: Image.asset(
         asset,
-        width: size,
-        height: size,
+        height: height,
+        width: height * _aspect,
         fit: BoxFit.contain,
         filterQuality: FilterQuality.medium,
       ),
