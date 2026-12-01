@@ -5,11 +5,17 @@ import '../models/order.dart';
 import '../providers/auth_provider.dart';
 import '../providers/orders_provider.dart';
 import '../theme/app_theme.dart';
+import '../utils/format.dart';
+import '../widgets/orders/order_widgets.dart';
 import '../widgets/ui/empty_state.dart';
-import '../widgets/ui/error_state.dart';
+import '../widgets/ui/skeleton.dart';
+import '../widgets/ui/subpage_header.dart';
 import 'order_detail_screen.dart';
 import 'reorder_screen.dart';
 
+/// «Мои заказы» (YO market): white order cards on the warm page — number,
+/// status, date, what was bought, total, and «Повторить» for finished
+/// orders. Data and actions are unchanged (`OrdersProvider`).
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
 
@@ -36,49 +42,55 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final auth = context.watch<AuthProvider>();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Мои заказы',
-          style: TextStyle(fontWeight: FontWeight.w700),
+      backgroundColor: AppColors.peachBottom,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SubpageHeader(title: 'Мои заказы'),
+            Expanded(child: _body(context, prov, auth)),
+          ],
         ),
       ),
-      body: _buildBody(context, prov, auth),
     );
   }
 
-  Widget _buildBody(
-      BuildContext context, OrdersProvider prov, AuthProvider auth) {
+  Widget _body(BuildContext context, OrdersProvider prov, AuthProvider auth) {
     if (!auth.isAuthenticated) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(32),
-          child: Text(
-            'Войдите в аккаунт, чтобы видеть заказы',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.navyMuted, fontSize: 15),
+      return const SingleChildScrollView(
+        child: EmptyState(
+          icon: Icon(
+            Icons.lock_outline_rounded,
+            size: 56,
+            color: AppColors.brandOrange,
           ),
+          headline: 'Войдите в аккаунт',
+          body: 'Войдите, чтобы видеть заказы и их статусы.',
         ),
       );
     }
 
-    if (prov.loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    if (prov.error == 'auth') {
-      return Center(
-        child: ErrorState(
-          message: 'Сессия истекла. Войдите снова.',
-          onRetry: _load,
-        ),
-      );
-    }
+    if (prov.loading) return const _ListSkeleton();
 
     if (prov.error != null) {
-      return Center(
-        child: ErrorState(
-          message: prov.error,
-          onRetry: _load,
+      return SingleChildScrollView(
+        child: EmptyState(
+          key: const Key('orders-error'),
+          icon: const Icon(
+            Icons.cloud_off_rounded,
+            size: 56,
+            color: AppColors.brandOrange,
+          ),
+          headline: prov.error == 'auth'
+              ? 'Сессия истекла'
+              : 'Не получилось загрузить',
+          body: prov.error == 'auth'
+              ? 'Войдите снова, чтобы увидеть заказы.'
+              : prov.error!,
+          actionLabel: 'Повторить',
+          brandAction: true,
+          onAction: _load,
         ),
       );
     }
@@ -89,28 +101,35 @@ class _OrdersScreenState extends State<OrdersScreen> {
           icon: const Icon(
             Icons.receipt_long_outlined,
             size: 56,
-            color: AppColors.navyMuted,
+            color: AppColors.brandOrange,
           ),
           headline: 'Первая покупка впереди',
-          body: 'Здесь появятся ваши заказы, статусы доставки и возможность повторить покупку.',
+          body:
+              'Здесь появятся ваши заказы, статусы доставки и возможность '
+              'повторить покупку.',
           actionLabel: 'Открыть каталог',
+          brandAction: true,
           onAction: () => Navigator.pop(context),
         ),
       );
     }
 
     return RefreshIndicator(
-      onRefresh: () =>
-          context.read<OrdersProvider>().fetchOrders(context.read<AuthProvider>()),
+      color: AppColors.brandOrange,
+      onRefresh: () => context.read<OrdersProvider>().fetchOrders(
+        context.read<AuthProvider>(),
+      ),
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        key: const Key('orders-list'),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         itemCount: prov.orders.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
         itemBuilder: (context, i) {
           final order = prov.orders[i];
           final isCompleted =
               order.status == 'delivered' || order.status == 'cancelled';
-          return _OrderCard(
+          return OrderCard(
+            key: Key('order-${order.id}'),
             order: order,
             onTap: () => Navigator.push(
               context,
@@ -120,11 +139,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
             ),
             onReorder: isCompleted
                 ? () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ReorderScreen(order: order),
-                      ),
-                    )
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ReorderScreen(order: order),
+                    ),
+                  )
                 : null,
           );
         },
@@ -133,165 +152,159 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 }
 
-// ── Order card ────────────────────────────────────────────────────────────────
-
-class _OrderCard extends StatelessWidget {
-  const _OrderCard({
+/// One order in the list. The whole card opens the order; «Повторить» is a
+/// separate 44 pt button for delivered / cancelled orders.
+class OrderCard extends StatelessWidget {
+  const OrderCard({
+    super.key,
     required this.order,
     required this.onTap,
     this.onReorder,
   });
+
   final OrderSummary order;
   final VoidCallback onTap;
   final VoidCallback? onReorder;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
+    final count = order.items.fold<int>(0, (s, i) => s + i.qty);
+    final countText = '$count ${pluralRu(count, 'товар', 'товара', 'товаров')}';
+    final names = order.items.map((i) => i.name).toList();
+    final preview = names.isEmpty
+        ? null
+        : names.length == 1
+        ? names.first
+        : '${names.first} и ещё ${names.length - 1}';
+
+    return Material(
+      color: AppColors.surface,
       borderRadius: AppRadii.cardBorder,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: AppRadii.cardBorder,
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(
-                  '№ ${order.orderNumber}',
-                  style: const TextStyle(
-                    color: AppColors.navy,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                  ),
+      child: InkWell(
+        borderRadius: AppRadii.cardBorder,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                button: true,
+                label:
+                    'Заказ ${order.orderNumber}, ${order.statusLabel}, '
+                    '${formatOrderDate(order.createdAt, withTime: false)}, '
+                    '$countText, ${formatMoney(order.totalAmount)}',
+                excludeSemantics: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Number and status; the badge moves under the number
+                    // when they do not fit side by side.
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      alignment: WrapAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Заказ № ${order.orderNumber}',
+                          style: AppType.body.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        OrderStatusBadge(status: order.status),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      formatOrderDate(order.createdAt),
+                      style: AppType.footnote.copyWith(
+                        color: AppColors.navyMuted,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                    if (preview != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        preview,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.subhead.copyWith(
+                          color: AppColors.navyMuted,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpacing.sm,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          countText,
+                          style: AppType.subhead.copyWith(
+                            color: AppColors.navyMuted,
+                          ),
+                        ),
+                        Text(
+                          formatMoney(order.totalAmount),
+                          style: AppType.body.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                const Spacer(),
-                _StatusChip(status: order.status, label: order.statusLabel),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _fmtDate(order.createdAt),
-              style: const TextStyle(
-                color: AppColors.navyMuted,
-                fontSize: 12,
               ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Text(
-                  '${order.items.length} '
-                  '${_itemWord(order.items.length)}',
-                  style: const TextStyle(
-                    color: AppColors.navyMuted,
-                    fontSize: 13,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  '${_fmt(order.totalAmount)} ₸',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
-                  ),
-                ),
-              ],
-            ),
-            if (onReorder != null) ...[
-              const SizedBox(height: 6),
-              const Divider(height: 1, color: AppColors.border),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: onReorder,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.purple,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 0, vertical: 8),
-                    textStyle: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+              if (onReorder != null) ...[
+                const SizedBox(height: 10),
+                const Divider(height: 1, color: AppColors.border),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: Key('reorder-${order.id}'),
+                    onPressed: onReorder,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.brandRed,
+                      minimumSize: const Size(
+                        AppSpacing.minTouch,
+                        AppSpacing.minTouch,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                    icon: const Icon(Icons.replay_rounded, size: 18),
+                    label: Text(
+                      'Повторить заказ',
+                      style: AppType.subhead.copyWith(
+                        color: AppColors.brandRed,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.replay_rounded, size: 15),
-                      SizedBox(width: 4),
-                      Text('Повторить'),
-                    ],
-                  ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status, required this.label});
-  final String status;
-  final String label;
+class _ListSkeleton extends StatelessWidget {
+  const _ListSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    final color = _color(status);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: 4,
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+      itemBuilder: (_, _) => const Skeleton(height: 128, radius: AppRadii.card),
     );
   }
-
-  static Color _color(String status) => switch (status) {
-        'delivered' => const Color(0xFF23804A),
-        'cancelled' => const Color(0xFFD32F2F),
-        'shipped' || 'confirmed' || 'payment_received' => AppColors.purple,
-        _ => AppColors.navyMuted,
-      };
-}
-
-// ── Formatters ────────────────────────────────────────────────────────────────
-
-String _fmt(int amount) => amount.toString().replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-      (m) => '${m[1]} ',
-    );
-
-String _fmtDate(DateTime dt) {
-  final local = dt.toLocal();
-  final months = [
-    'янв', 'фев', 'мар', 'апр', 'май', 'июн',
-    'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
-  ];
-  return '${local.day} ${months[local.month - 1]} ${local.year}';
-}
-
-String _itemWord(int n) {
-  final mod10 = n % 10;
-  final mod100 = n % 100;
-  if (mod100 >= 11 && mod100 <= 19) return 'товаров';
-  if (mod10 == 1) return 'товар';
-  if (mod10 >= 2 && mod10 <= 4) return 'товара';
-  return 'товаров';
 }

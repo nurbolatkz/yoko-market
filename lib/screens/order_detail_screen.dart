@@ -2,274 +2,182 @@ import 'package:flutter/material.dart';
 
 import '../models/order.dart';
 import '../theme/app_theme.dart';
-import '../widgets/ui/app_button.dart';
+import '../utils/format.dart';
+import '../widgets/orders/order_widgets.dart';
+import '../widgets/ui/brand_button.dart';
+import '../widgets/ui/subpage_header.dart';
 import 'reorder_screen.dart';
 
+/// Order details (YO market): status with a timeline from the real status,
+/// items, payment breakdown, delivery address, and «Повторить заказ» for
+/// finished orders. Every number comes from the order as returned by the
+/// API — nothing is recalculated except the items subtotal shown before.
 class OrderDetailScreen extends StatelessWidget {
   const OrderDetailScreen({super.key, required this.order});
 
   final OrderSummary order;
 
+  bool get _completed =>
+      order.status == 'delivered' || order.status == 'cancelled';
+
   @override
   Widget build(BuildContext context) {
+    final subtotal = order.items.fold<int>(0, (s, i) => s + i.lineTotal);
+    final count = order.items.fold<int>(0, (s, i) => s + i.qty);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          '№ ${order.orderNumber}',
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
-        children: [
-          // Status + date
-          _InfoCard(
-            children: [
-              Row(
+      backgroundColor: AppColors.peachBottom,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SubpageHeader(title: 'Заказ № ${order.orderNumber}'),
+            Expanded(
+              child: ListView(
+                key: const Key('order-detail-list'),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 children: [
-                  const Text(
-                    'Статус',
-                    style: TextStyle(color: AppColors.navyMuted, fontSize: 14),
+                  // ── Status ───────────────────────────────────────────
+                  OrderSection(
+                    children: [
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          OrderStatusBadge(status: order.status),
+                          Text(
+                            formatOrderDate(order.createdAt),
+                            style: AppType.footnote.copyWith(
+                              color: AppColors.navyMuted,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (OrderProgress.reachedStep(order.status) != null) ...[
+                        const SizedBox(height: AppSpacing.page),
+                        OrderProgress(status: order.status),
+                      ],
+                    ],
                   ),
-                  const Spacer(),
-                  _StatusChip(
-                      status: order.status, label: order.statusLabel),
+                  const SizedBox(height: AppSpacing.section),
+
+                  // ── Items ────────────────────────────────────────────
+                  OrderSection(
+                    title: 'Товары · $count шт.',
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.page,
+                      vertical: 4,
+                    ),
+                    children: [
+                      for (var i = 0; i < order.items.length; i++) ...[
+                        if (i > 0)
+                          const Divider(height: 1, color: AppColors.border),
+                        _ItemRow(item: order.items[i]),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.section),
+
+                  // ── Payment ──────────────────────────────────────────
+                  OrderSection(
+                    title: 'Оплата',
+                    children: [
+                      _AmountRow(label: 'Товары', value: formatMoney(subtotal)),
+                      if (order.promoDiscount > 0)
+                        _AmountRow(
+                          label: order.promoCodeUsed != null
+                              ? 'Промокод ${order.promoCodeUsed}'
+                              : 'Промокод',
+                          value: '−${formatMoney(order.promoDiscount)}',
+                          color: AppColors.success,
+                        ),
+                      if (order.bonusUsed > 0)
+                        _AmountRow(
+                          label: 'Оплачено YoCoin',
+                          value: '−${formatMoney(order.bonusUsed)}',
+                          color: AppColors.success,
+                        ),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: Divider(height: 1, color: AppColors.border),
+                      ),
+                      _AmountRow(
+                        key: const Key('order-total'),
+                        label: 'Итого',
+                        value: formatMoney(order.totalAmount),
+                        strong: true,
+                      ),
+                    ],
+                  ),
+                  if (order.address.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.section),
+
+                    // ── Delivery ───────────────────────────────────────
+                    OrderSection(
+                      title: 'Доставка',
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: AppColors.peachSoft,
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                              child: const Icon(
+                                Icons.location_on_rounded,
+                                size: 19,
+                                color: AppColors.brandRed,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 5),
+                                child: Text(order.address, style: AppType.body),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
-              const SizedBox(height: 12),
-              _DetailRow(label: 'Дата заказа', value: _fmtDate(order.createdAt)),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Items
-          _SectionLabel(title: 'Товары (${order.items.length})'),
-          const SizedBox(height: 8),
-          _InfoCard(
-            children: [
-              for (int i = 0; i < order.items.length; i++) ...[
-                if (i > 0)
-                  const Divider(
-                      height: 1,
-                      indent: 0,
-                      color: AppColors.border),
-                _ItemRow(item: order.items[i]),
-              ],
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Payment breakdown
-          _SectionLabel(title: 'Расчёт'),
-          const SizedBox(height: 8),
-          _InfoCard(
-            children: [
-              _DetailRow(
-                label: 'Товары',
-                value: '${_fmt(order.items.fold(0, (s, i) => s + i.lineTotal))} ₸',
-              ),
-              if (order.promoDiscount > 0) ...[
-                const SizedBox(height: 8),
-                _DetailRow(
-                  label: 'Промокод${order.promoCodeUsed != null ? ' (${order.promoCodeUsed})' : ''}',
-                  value: '−${_fmt(order.promoDiscount)} ₸',
-                  valueColor: const Color(0xFF23804A),
+            ),
+            // «Повторить заказ» pinned above the home indicator.
+            if (_completed)
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: AppColors.surface,
+                  border: Border(top: BorderSide(color: AppColors.border)),
                 ),
-              ],
-              if (order.bonusUsed > 0) ...[
-                const SizedBox(height: 8),
-                _DetailRow(
-                  label: 'Бонусы',
-                  value: '−${_fmt(order.bonusUsed)} ₸',
-                  valueColor: const Color(0xFF23804A),
-                ),
-              ],
-              const SizedBox(height: 12),
-              const Divider(height: 1, color: AppColors.border),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Итого',
-                      style: TextStyle(
-                        color: AppColors.navy,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
+                child: SafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.only(bottom: 8),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                    child: BrandButton(
+                      key: const Key('order-reorder'),
+                      label: 'Повторить заказ',
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ReorderScreen(order: order),
+                        ),
                       ),
                     ),
                   ),
-                  Text(
-                    '${_fmt(order.totalAmount)} ₸',
-                    style: const TextStyle(
-                      color: AppColors.navy,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Delivery address
-          _SectionLabel(title: 'Доставка'),
-          const SizedBox(height: 8),
-          _InfoCard(
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(Icons.location_on_outlined,
-                      size: 18, color: AppColors.navyMuted),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      order.address,
-                      style: const TextStyle(
-                          color: AppColors.navy, fontSize: 14, height: 1.4),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-
-          // Reorder — visible for completed orders
-          if (order.status == 'delivered' || order.status == 'cancelled') ...[
-            const SizedBox(height: 24),
-            AppButton(
-              label: 'Повторить заказ',
-              icon: const Icon(Icons.replay_rounded, size: 18),
-              fullWidth: true,
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ReorderScreen(order: order),
                 ),
               ),
-            ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-// ── Status chip ───────────────────────────────────────────────────────────────
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status, required this.label});
-  final String status;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = _color(status);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-            color: color, fontSize: 12, fontWeight: FontWeight.w600),
-      ),
-    );
-  }
-
-  static Color _color(String status) => switch (status) {
-        'delivered' => const Color(0xFF23804A),
-        'cancelled' => const Color(0xFFD32F2F),
-        'shipped' || 'confirmed' || 'payment_received' => AppColors.purple,
-        _ => AppColors.navyMuted,
-      };
-}
-
-String _fmt(int amount) => amount.toString().replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-      (m) => '${m[1]} ',
-    );
-
-String _fmtDate(DateTime dt) {
-  final local = dt.toLocal();
-  final months = [
-    'янв', 'фев', 'мар', 'апр', 'май', 'июн',
-    'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
-  ];
-  return '${local.day} ${months[local.month - 1]} ${local.year}';
-}
-
-// ── Shared widgets ────────────────────────────────────────────────────────────
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.title});
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: AppColors.navyMuted,
-            letterSpacing: .3,
-          ),
-    );
-  }
-}
-
-class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.children});
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadii.cardBorder,
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: children,
-      ),
-    );
-  }
-}
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({
-    required this.label,
-    required this.value,
-    this.valueColor = AppColors.navy,
-  });
-  final String label;
-  final String value;
-  final Color valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(color: AppColors.navyMuted, fontSize: 14),
-          ),
         ),
-        const SizedBox(width: 8),
-        Text(
-          value,
-          style: TextStyle(
-              color: valueColor, fontSize: 14, fontWeight: FontWeight.w600),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -281,43 +189,75 @@ class _ItemRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Text(
-              item.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppColors.navy,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                height: 1.3,
-              ),
-            ),
+          Text(
+            item.name,
+            style: AppType.subhead.copyWith(color: AppColors.ink),
           ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          const SizedBox(height: 4),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: AppSpacing.sm,
+            runSpacing: 2,
             children: [
               Text(
-                '${item.qty} × ${_fmt(item.unitPrice)} ₸',
-                style: const TextStyle(
-                    color: AppColors.navyMuted, fontSize: 12),
+                '${item.qty} × ${formatMoney(item.unitPrice)}',
+                style: AppType.footnote.copyWith(
+                  color: AppColors.navyMuted,
+                  fontWeight: FontWeight.w400,
+                ),
               ),
-              const SizedBox(height: 2),
               Text(
-                '${_fmt(item.lineTotal)} ₸',
-                style: const TextStyle(
-                  color: AppColors.navy,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+                formatMoney(item.lineTotal),
+                style: AppType.subhead.copyWith(
+                  color: AppColors.ink,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Label on the left, amount on the right; the amount moves under the label
+/// when both do not fit (large text).
+class _AmountRow extends StatelessWidget {
+  const _AmountRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.color = AppColors.ink,
+    this.strong = false,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    final labelStyle = strong
+        ? AppType.body.copyWith(fontWeight: FontWeight.w700)
+        : AppType.subhead.copyWith(color: AppColors.navyMuted);
+    final valueStyle = strong
+        ? AppType.body.copyWith(fontWeight: FontWeight.w700, color: color)
+        : AppType.subhead.copyWith(color: color, fontWeight: FontWeight.w600);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: AppSpacing.sm,
+        runSpacing: 2,
+        children: [
+          Text(label, style: labelStyle),
+          Text(value, style: valueStyle),
         ],
       ),
     );
