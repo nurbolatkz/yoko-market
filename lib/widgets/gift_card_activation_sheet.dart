@@ -6,7 +6,7 @@ import '../services/wallet_api.dart';
 import '../theme/app_theme.dart';
 import '../utils/codes.dart';
 import '../utils/format.dart';
-import 'ui/app_button.dart';
+import 'ui/brand_button.dart';
 import 'ui/app_text_field.dart';
 
 /// Opens the «Активировать подарочную карту» sheet. Resolves with the
@@ -24,7 +24,18 @@ Future<GiftCardActivation?> showGiftCardActivationSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.card)),
     ),
-    builder: (_) => _ActivationSheet(api: api, token: token),
+    // YO market accents (cursor, focus border) instead of the old purple.
+    builder: (ctx) => Theme(
+      data: Theme.of(ctx).copyWith(
+        colorScheme: Theme.of(
+          ctx,
+        ).colorScheme.copyWith(primary: AppColors.brandRed),
+        textSelectionTheme: const TextSelectionThemeData(
+          cursorColor: AppColors.brandRed,
+        ),
+      ),
+      child: _ActivationSheet(api: api, token: token),
+    ),
   );
 }
 
@@ -118,11 +129,7 @@ class _ActivationSheetState extends State<_ActivationSheet> {
   List<Widget> _form() => [
         const Text(
           'Активировать подарочную карту',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            color: AppColors.navy,
-          ),
+          style: AppType.title2,
         ),
         const SizedBox(height: AppSpacing.xs),
         const Text(
@@ -145,31 +152,34 @@ class _ActivationSheetState extends State<_ActivationSheet> {
           onSubmitted: (_) => _activate(),
         ),
         const SizedBox(height: AppSpacing.lg),
-        AppButton(
+        BrandButton(
           label: 'Активировать',
           loading: _loading,
-          variant: _complete && !_locked
-              ? AppButtonVariant.primary
-              : AppButtonVariant.disabled,
-          onPressed: _activate,
+          onPressed: _complete && !_locked ? _activate : null,
         ),
       ];
 
   List<Widget> _success(GiftCardActivation r) => [
-        const Icon(
-          Icons.card_giftcard_rounded,
-          size: 56,
-          color: AppColors.purple,
+        Center(
+          child: Container(
+            width: 72,
+            height: 72,
+            decoration: const BoxDecoration(
+              color: AppColors.peachSoft,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.card_giftcard_rounded,
+              size: 38,
+              color: AppColors.brandRed,
+            ),
+          ),
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
           'Карта на ${formatMoney(r.amount)} активирована',
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            color: AppColors.navy,
-          ),
+          style: AppType.title2,
         ),
         if (r.fromName != null) ...[
           const SizedBox(height: AppSpacing.xs),
@@ -201,7 +211,7 @@ class _ActivationSheetState extends State<_ActivationSheet> {
           style: const TextStyle(fontSize: 13, color: AppColors.navyMuted),
         ),
         const SizedBox(height: AppSpacing.x2l),
-        AppButton(
+        BrandButton(
           label: 'Готово',
           onPressed: () => Navigator.of(context).pop(r),
         ),

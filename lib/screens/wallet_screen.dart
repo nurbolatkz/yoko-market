@@ -9,12 +9,11 @@ import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/cashback_progress_card.dart';
 import '../widgets/gift_card_activation_sheet.dart';
-import '../widgets/ui/app_button.dart';
-import '../widgets/ui/app_card.dart';
+import '../widgets/ui/section_card.dart';
+import '../widgets/ui/brand_button.dart';
 import '../widgets/ui/empty_state.dart';
-import '../widgets/ui/error_state.dart';
-import '../widgets/ui/hero_balance_card.dart';
 import '../widgets/ui/skeleton.dart';
+import '../widgets/ui/subpage_header.dart';
 
 /// «Мой кошелёк»: gift balance, YoCoin with this month's cashback progress,
 /// gift-card activation and the combined history.
@@ -123,102 +122,103 @@ class _WalletScreenState extends State<WalletScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Мой кошелёк',
-          style: TextStyle(fontWeight: FontWeight.w700),
+      backgroundColor: AppColors.peachBottom,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SubpageHeader(title: 'Мой кошелёк'),
+            Expanded(child: _body(auth)),
+          ],
         ),
       ),
-      body: SafeArea(top: false, child: _body(auth)),
     );
   }
 
   Widget _body(AuthProvider auth) {
     if (!auth.isAuthenticated) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(AppSpacing.x3l),
-          child: Text(
-            'Войдите в аккаунт, чтобы видеть кошелёк',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.navyMuted, fontSize: 15),
+      return const SingleChildScrollView(
+        child: EmptyState(
+          icon: Icon(
+            Icons.lock_outline_rounded,
+            size: 56,
+            color: AppColors.brandOrange,
           ),
+          headline: 'Войдите в аккаунт',
+          body: 'Войдите в аккаунт, чтобы видеть кошелёк',
         ),
       );
     }
     if (_loading) return const _WalletSkeleton();
     if (_error != null) {
-      return Center(child: ErrorState(message: _error, onRetry: _load));
+      return SingleChildScrollView(
+        child: EmptyState(
+          key: const Key('wallet-error'),
+          icon: const Icon(
+            Icons.cloud_off_rounded,
+            size: 56,
+            color: AppColors.brandOrange,
+          ),
+          headline: 'Не получилось загрузить',
+          body: _error!,
+          actionLabel: 'Повторить',
+          brandAction: true,
+          onAction: _load,
+        ),
+      );
     }
     final wallet = _wallet!;
     final cashback = wallet.cashback;
 
     return RefreshIndicator(
+      color: AppColors.brandOrange,
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.x3l,
-        ),
+        key: const Key('wallet-list'),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
           if (AppConfig.mockWallet) ...[
             const _DemoNotice(),
             const SizedBox(height: AppSpacing.md),
           ],
-          HeroBalanceCard(
-            topLabel: 'Подарочный баланс',
-            value: formatMoney(wallet.giftBalance),
-            subtitle: wallet.giftBalance > 0 && wallet.giftExpiresAt != null
-                ? 'Действует до ${formatDate(wallet.giftExpiresAt!)}'
-                : 'Активируйте подарочную карту — баланс можно '
-                    'потратить на любые товары',
+          _GiftBalanceCard(
+            balance: wallet.giftBalance,
+            expiresAt: wallet.giftExpiresAt,
+            onActivate: _activate,
           ),
           const SizedBox(height: AppSpacing.md),
-          AppButton(
-            label: 'Активировать карту',
-            icon: const Icon(Icons.card_giftcard_rounded, size: 20),
-            onPressed: _activate,
-          ),
-          const SizedBox(height: AppSpacing.lg),
           _YoCoinBalance(balance: wallet.yocoinBalance),
           if (cashback != null) ...[
             const SizedBox(height: AppSpacing.md),
             CashbackProgressCard(cashback: cashback),
           ],
-          const SizedBox(height: AppSpacing.x2l),
-          const Text(
-            'История',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: AppColors.navy,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.section),
           if (_history.isEmpty)
             const EmptyState(
               icon: Icon(
                 Icons.receipt_long_outlined,
                 size: 48,
-                color: AppColors.navyMuted,
+                color: AppColors.brandOrange,
               ),
               headline: 'Пока пусто',
               body: 'Здесь появятся начисления YoCoin, подарки и оплаты.',
             )
           else
-            AppCard(
+            SectionCard(
+              title: 'История',
               padding: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  for (var i = 0; i < _history.length; i++) ...[
-                    if (i > 0)
-                      const Divider(height: 1, color: AppColors.border),
-                    _TxRow(tx: _history[i]),
-                  ],
+              children: [
+                for (var i = 0; i < _history.length; i++) ...[
+                  if (i > 0)
+                    const Divider(
+                      height: 1,
+                      indent: 60,
+                      color: AppColors.border,
+                    ),
+                  _TxRow(tx: _history[i]),
                 ],
-              ),
+              ],
             ),
           if (_nextCursor != null) ...[
             const SizedBox(height: AppSpacing.sm),
@@ -231,13 +231,23 @@ class _WalletScreenState extends State<WalletScreen> {
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: AppColors.purple,
+                          color: AppColors.brandOrange,
                         ),
                       ),
                     )
                   : TextButton(
                       onPressed: _loadMore,
-                      child: const Text('Показать ещё'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.brandRed,
+                        minimumSize: const Size(44, 44),
+                      ),
+                      child: Text(
+                        'Показать ещё',
+                        style: AppType.subhead.copyWith(
+                          color: AppColors.brandRed,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
             ),
           ],
@@ -256,18 +266,77 @@ class _DemoNotice extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: const BoxDecoration(
         color: AppColors.warnSoft,
-        borderRadius: AppRadii.buttonBorder,
+        borderRadius: AppRadii.cardBorder,
       ),
-      child: const Row(
+      child: Row(
         children: [
-          Icon(Icons.science_outlined, size: 18, color: AppColors.warn),
-          SizedBox(width: AppSpacing.sm),
+          const Icon(Icons.science_outlined, size: 18, color: AppColors.warn),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               'Демо-данные: кошелёк ещё не подключён к серверу',
-              style: TextStyle(fontSize: 13, color: AppColors.warn),
+              style: AppType.footnote.copyWith(
+                color: AppColors.warn,
+                fontWeight: FontWeight.w400,
+              ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Gift balance on the light loyalty surface with the activation action.
+class _GiftBalanceCard extends StatelessWidget {
+  const _GiftBalanceCard({
+    required this.balance,
+    required this.expiresAt,
+    required this.onActivate,
+  });
+
+  final int balance;
+  final DateTime? expiresAt;
+  final VoidCallback onActivate;
+
+  @override
+  Widget build(BuildContext context) {
+    final subtitle = balance > 0 && expiresAt != null
+        ? 'Действует до ${formatDate(expiresAt!)}'
+        : 'Активируйте подарочную карту — баланс можно потратить на любые '
+              'товары';
+    return Container(
+      key: const Key('wallet-gift'),
+      padding: const EdgeInsets.all(AppSpacing.page),
+      decoration: const BoxDecoration(
+        gradient: AppGradients.loyalty,
+        borderRadius: AppRadii.cardBorder,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Подарочный баланс',
+            style: AppType.footnote.copyWith(color: AppColors.navyMuted),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            formatMoney(balance),
+            style: const TextStyle(
+              color: AppColors.ink,
+              fontSize: 34,
+              height: 1.15,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.5,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: AppType.subhead.copyWith(color: AppColors.navyMuted),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          BrandButton(label: 'Активировать карту', onPressed: onActivate),
         ],
       ),
     );
@@ -281,54 +350,65 @@ class _YoCoinBalance extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
+    final large = MediaQuery.textScalerOf(context).scale(10) / 10 > 1.3;
+    final value = Text(
+      formatNumber(balance),
+      key: const Key('wallet-yocoin'),
+      style: AppType.title2.copyWith(fontSize: 22),
+    );
+    final label = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'YoCoin',
+          style: AppType.body.copyWith(fontWeight: FontWeight.w600),
+        ),
+        Text(
+          '1 YoCoin = 1 ₸ при оплате заказа',
+          style: AppType.footnote.copyWith(
+            color: AppColors.navyMuted,
+            fontWeight: FontWeight.w400,
+          ),
+        ),
+      ],
+    );
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.page),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadii.cardBorder,
+      ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: 44,
             height: 44,
-            alignment: Alignment.center,
             decoration: const BoxDecoration(
-              color: AppColors.yellow,
+              color: AppColors.peachSoft,
               shape: BoxShape.circle,
             ),
-            child: const Text(
-              'Y',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                color: AppColors.purple,
-              ),
+            child: const Icon(
+              Icons.toll_rounded,
+              color: AppColors.brandOrange,
+              size: 26,
             ),
           ),
           const SizedBox(width: AppSpacing.md),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'YoCoin',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.navy,
+          // At large text the balance goes under the label.
+          Expanded(
+            child: large
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [label, const SizedBox(height: 4), value],
+                  )
+                : Row(
+                    children: [
+                      Expanded(child: label),
+                      const SizedBox(width: AppSpacing.sm),
+                      value,
+                    ],
                   ),
-                ),
-                Text(
-                  '1 YoCoin = 1 ₸ при оплате заказа',
-                  style: TextStyle(fontSize: 12, color: AppColors.navyMuted),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Text(
-            formatNumber(balance),
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: AppColors.navy,
-            ),
           ),
         ],
       ),
@@ -349,52 +429,60 @@ class _TxRow extends StatelessWidget {
         ? '$sign${formatMoney(tx.amount.abs())}'
         : '$sign${formatNumber(tx.amount.abs())} YoCoin';
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.md,
-      ),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            isGift ? Icons.card_giftcard_rounded : Icons.toll_rounded,
-            size: 22,
-            color: isGift ? AppColors.purple : AppColors.warn,
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: isGift ? AppColors.peachSoft : AppColors.yellowSoft,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(
+              isGift ? Icons.card_giftcard_rounded : Icons.toll_rounded,
+              size: 19,
+              color: isGift ? AppColors.brandRed : AppColors.brandOrange,
+            ),
           ),
           const SizedBox(width: AppSpacing.md),
+          // Title and date on the left, amount under them when it does not
+          // fit on the same line (large text).
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: AppSpacing.sm,
+              runSpacing: 2,
               children: [
-                Text(
-                  tx.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.navy,
-                  ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tx.title,
+                      style: AppType.subhead.copyWith(
+                        color: AppColors.ink,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      formatDate(tx.createdAt),
+                      style: AppType.footnote.copyWith(
+                        color: AppColors.navyMuted,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  ],
                 ),
                 Text(
-                  formatDate(tx.createdAt),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.navyMuted,
+                  amount,
+                  style: AppType.subhead.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: tx.isCredit ? AppColors.success : AppColors.ink,
                   ),
                 ),
               ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Flexible(
-            child: Text(
-              amount,
-              textAlign: TextAlign.end,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: tx.isCredit ? AppColors.success : AppColors.navy,
-              ),
             ),
           ),
         ],
@@ -410,16 +498,14 @@ class _WalletSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       children: const [
-        Skeleton(height: 132, radius: AppRadii.card),
+        Skeleton(height: 176, radius: AppRadii.card),
         SizedBox(height: AppSpacing.md),
-        Skeleton(height: 52, radius: AppRadii.button),
-        SizedBox(height: AppSpacing.lg),
         Skeleton(height: 76, radius: AppRadii.card),
         SizedBox(height: AppSpacing.md),
         Skeleton(height: 150, radius: AppRadii.card),
-        SizedBox(height: AppSpacing.x2l),
+        SizedBox(height: AppSpacing.section),
         Skeleton(height: 220, radius: AppRadii.card),
       ],
     );

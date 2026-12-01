@@ -181,55 +181,6 @@ class _Step extends StatelessWidget {
   }
 }
 
-/// White rounded section card used on the order screens.
-class OrderSection extends StatelessWidget {
-  const OrderSection({
-    super.key,
-    required this.children,
-    this.title,
-    this.padding = const EdgeInsets.all(AppSpacing.page),
-  });
-
-  final String? title;
-  final List<Widget> children;
-  final EdgeInsets padding;
-
-  @override
-  Widget build(BuildContext context) {
-    final card = Container(
-      padding: padding,
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadii.cardBorder,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
-      ),
-    );
-    if (title == null) return card;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-          child: Semantics(
-            header: true,
-            child: Text(
-              title!,
-              style: AppType.footnote.copyWith(
-                color: AppColors.navyMuted,
-                fontWeight: FontWeight.w400,
-              ),
-            ),
-          ),
-        ),
-        card,
-      ],
-    );
-  }
-}
-
 /// «20 ноября 2026 · 15:00» (local time).
 String formatOrderDate(DateTime dt, {bool withTime = true}) {
   const months = [
