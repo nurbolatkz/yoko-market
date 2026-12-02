@@ -41,10 +41,12 @@ Current deviations → [`references/deviations.md`](references/deviations.md)
 
 ## 1. Visual system
 
-**Background palette:** lavender background (`AppColors.background = #EDE8FA`), white surfaces, lavender accents, primary purple `#6D35D4`.
+**Palette (YO market):** warm peach page (`AppColors.peachBottom`), white cards and grouped lists, `ink` text, `brandRed` accents, orange→red `AppGradients.brand` for primary actions only. The old purple / lavender palette is gone — see `references/tokens.md`.
 **Font:** the platform system font (SF Pro on iOS, Roboto on Android) via `AppTheme` (`fontFamily: null`); bundled `NunitoSans` is only a fallback for missing glyphs such as ₸. Never set `fontFamily` inside individual widgets. Text sizes/weights: `AppType` (no black weights on Home); layout: `AppSpacing.page` 16 / `related` 12 / `section` 24, touch targets `AppSpacing.minTouch` 44.
 **Hierarchy:** readability over decoration. No heavy shadows, no blur-for-blur's-sake, no excessive gradients.
-**Logo:** use the approved in-code logo (yellow circle + "Y" + "Yo Market" RichText) — do not redesign or render on product cards.
+**Logo:** `YoMarketLogo` — the client's logo image as delivered (`assets/images/brand/yo_market_logo_line.png`). Never redraw it in code; never on product cards.
+
+**Shared building blocks:** `SubpageHeader` (pushed pages), `SectionCard` / `ProfileMenuGroup` + `ProfileMenuRow` (grouped lists), `AppProductCard` / `ConnectedProductCard` (every product grid and row), `BrandButton` / `AppButton`, `EmptyState(brandAction: true)`, `Skeleton`.
 
 Rule: **all colours must be `AppColors.*` tokens. Zero hardcoded hex in widget files.**
 

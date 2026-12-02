@@ -24,7 +24,7 @@ class OrderConfirmationScreen extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: AppColors.homeBackground,
+      backgroundColor: AppColors.peachBottom,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
@@ -43,7 +43,7 @@ class OrderConfirmationScreen extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
+                  color: AppColors.ink,
                 ),
               ),
               const SizedBox(height: 6),
@@ -99,7 +99,7 @@ class OrderConfirmationScreen extends StatelessWidget {
                           '${_fmt(result.total)} ₸',
                           style: theme.textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w800,
-                            color: AppColors.navy,
+                            color: AppColors.ink,
                           ),
                         ),
                       ],

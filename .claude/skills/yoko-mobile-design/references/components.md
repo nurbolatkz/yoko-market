@@ -19,12 +19,12 @@
 - Left: `YoMarketLogo` — the client's horizontal «YO market» logo **as delivered** (transparent PNG): `assets/images/brand/yo_market_logo_line.png`. The square version `yo_market_logo.png` is for icon / splash only. Use the image only — never redraw it, re-arrange it, or change its letters, spacing, size ratios or weights in code; never on product cards or banners.
 - City selector: `ConstrainedBox(maxWidth: 50)` + `overflow: ellipsis` for long names.
 - Home header (YO market redesign): `YoMarketLogo` + pill search field below it. Submitting search opens the Catalog tab.
-- AppBar title style: `NunitoSans, 24 px, w800, AppColors.navy`.
+- AppBar / `SubpageHeader` title: `AppType.title2` (system font, 20 pt w700, `AppColors.ink`).
 
 ## Search field
 
 - Catalog tab only. Home tab must not have an inline search `TextField`.
-- State: idle border `AppColors.border`; focused border `AppColors.purple (1.5 dp)`.
+- State: idle border `AppColors.border`; focused border `AppColors.brandRed (1.5 dp)`.
 - Error: `AppColors.error` border + inline `bodySmall` message.
 
 ## Banner carousel (Home hero — YO market)
@@ -45,7 +45,7 @@ Widget: `HomeHeroCarousel` (`lib/widgets/home/home_hero_banner.dart`).
 
 - 4 tiles per row; max 8 displayed (4 × 2). Order from backend `set_home` field.
 - Shape: `ClipRRect(BorderRadius.circular(AppRadii.image))` over a fixed square.
-- Background: `AppColors.purpleSoft` when no image.
+- Background: `AppColors.peachBottom` when no image.
 - Image: `Image.network`, `BoxFit.cover`; fallback `Icons.category_outlined, AppColors.navyMuted`.
 - Label: `bodySmall`, `textAlign: center`, `maxLines: 2`, `overflow: ellipsis`.
 - Tap: `onCategorySelected(category.name)` → switch to Catalog tab pre-filtered.
@@ -65,15 +65,15 @@ Home shows products only in short horizontal rows (≤ 8 cards) + «Смотре
 
 ## Price display
 
-- Regular: `titleMedium, AppColors.navy`.
-- Promo: promo price `titleMedium, AppColors.purple` + original `bodySmall, navyMuted, TextDecoration.lineThrough`.
+- Regular: `AppColors.ink`.
+- Promo: promo price `AppColors.brandRed` + original `bodySmall, navyMuted, TextDecoration.lineThrough`.
 - Currency symbol: `₸` — always after the number (`1 490 ₸`).
 - Do not invent discounts or promo prices not present in API data.
 
 ## Stock / availability
 
 - In stock: `AppColors.success` dot or text "В наличии".
-- Low stock: `AppColors.yellow` indicator (threshold defined by backend).
+- Low stock: `AppColors.warn` indicator (threshold defined by backend).
 - Out of stock: `AppColors.navyMuted`, button disabled.
 - Do not display stock numbers not provided by the API.
 
@@ -81,11 +81,11 @@ Home shows products only in short horizontal rows (≤ 8 cards) + «Смотре
 
 - Min size per cell: 48 × 48 dp.
 - States: at min → decrement button disabled; at stock limit → increment disabled.
-- Loading: show `CircularProgressIndicator(strokeWidth: 2, color: AppColors.purple)` in place of value.
+- Loading: show `CircularProgressIndicator(strokeWidth: 2, color: AppColors.brandOrange)` in place of value.
 
 ## Cart (bottom nav badge)
 
-- Badge: `Badge(label: Text('$count'))` on Cart nav item, `AppColors.yellow` bg / `AppColors.navy` text.
+- Badge: `Badge(label: Text('$count'))` on Cart nav item, `AppColors.brandRed` bg / white text.
 - No floating cart panel over Home content — cart count visible via nav badge only.
 
 ## CTA buttons
@@ -93,7 +93,7 @@ Home shows products only in short horizontal rows (≤ 8 cards) + «Смотре
 | Variant | Widget | Use |
 |---|---|---|
 | Primary | `FilledButton` / `AppButton(variant: .primary)` | Add to cart, confirm, pay |
-| Secondary | `AppButton(variant: .secondary)` | Secondary actions (purpleSoft bg) |
+| Secondary | `AppButton(variant: .secondary)` | Secondary actions (peachSoft bg, brandRed text) |
 | Outlined | `OutlinedButton` | Cancel, back-to-catalog |
 | Text | `TextButton` | Destructive / tertiary (navyMuted) |
 
@@ -109,8 +109,8 @@ Selected icon: filled/rounded variant. Unselected: outlined variant.
 ## Forms and OTP
 
 - `TextField` uses `InputDecorationTheme` from `AppTheme` — never override border or fill manually.
-- Focused border: `AppColors.purple, 1.5 dp`. Error border: `AppColors.error`.
-- OTP / PIN cells: 48 × 48 dp minimum; filled `AppColors.purpleSoft` when empty, `AppColors.purple` border when active.
+- Focused border: `AppColors.brandRed, 1.5 dp`. Error border: `AppColors.error`.
+- OTP / PIN cells: 48 × 48 dp minimum; white when empty, `AppColors.brandRed` border when active; cells shrink to fit 320 pt.
 - Error: `AppColors.error` border + `bodySmall` inline message below the field — not a snackbar for field-level errors.
 - Success: immediate navigation; no artificial delay.
 - Keyboard: use `keyboardType` and `textInputAction` to give users the right keyboard.
@@ -120,7 +120,7 @@ Selected icon: filled/rounded variant. Unselected: outlined variant.
 Use `Skeleton` widget from `lib/widgets/ui/skeleton.dart`:
 - `Skeleton.rect(width: ..., height: ..., radius: ...)` — rectangular areas.
 - `Skeleton.circle(size: ...)` — avatars, icons.
-- Background: `AppColors.purpleSoft`; 1 200 ms pulse animation.
+- Background: `AppColors.peachSoft`; 1 200 ms pulse animation.
 - Skeletons must match the loaded layout dimensions to avoid reflow.
 
 ## EmptyState
@@ -139,9 +139,9 @@ Use `EmptyState` widget from `lib/widgets/ui/empty_state.dart`.
 |---|---|
 | AppBar title | `giveaway` → "Розыгрыш"; default → "Подборка" |
 | Hero image | `BoxFit.fitWidth`, `width: double.infinity` — full image, no cropping |
-| Ended banner | `AppColors.yellowSoft` bg + `AppColors.navy` text (use tokens, not hardcoded hex) |
+| Ended banner | `AppColors.warnSoft` bg + `AppColors.warn` text (use tokens, not hardcoded hex) |
 | Sections | Render from `sections` JSON; `full_description` text as plain fallback |
 | CTA (hasAction) | `_ActionButton` with product or catalog routing |
 | CTA (no action) | `_CatalogButton` — "Смотреть товары", same `FilledButton` style |
 | Spacing | top padding 12 dp, section gap 20 dp, button margin-top 24 dp |
-| Description text | `AppColors.navy` (not `navyMuted`) — full contrast |
+| Description text | `AppColors.ink` (not `navyMuted`) — full contrast |

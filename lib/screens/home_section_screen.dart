@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import '../widgets/connected_product_card.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/error_state.dart';
+import '../widgets/ui/subpage_header.dart';
 import 'category_products_screen.dart'
     show ProductGridSkeleton, productCardExtent;
 
@@ -105,13 +106,16 @@ class _HomeSectionScreenState extends State<HomeSectionScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.peachBottom,
-      appBar: AppBar(
-        backgroundColor: AppColors.peachBottom,
-        surfaceTintColor: Colors.transparent,
-        foregroundColor: AppColors.ink,
-        title: Text(widget.section.title, style: AppType.headline),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SubpageHeader(title: widget.section.title),
+            Expanded(child: body),
+          ],
+        ),
       ),
-      body: body,
     );
   }
 }

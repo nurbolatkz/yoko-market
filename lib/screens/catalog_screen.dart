@@ -363,7 +363,7 @@ class _SkeletonBox extends StatelessWidget {
       height: height,
       width: width,
       decoration: BoxDecoration(
-        color: AppColors.lavenderMid,
+        color: AppColors.peachSoft,
         borderRadius: BorderRadius.circular(radius),
       ),
     );

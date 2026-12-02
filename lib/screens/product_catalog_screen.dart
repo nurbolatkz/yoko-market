@@ -90,7 +90,7 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
           ..loadProducts();
       },
       child: Scaffold(
-        backgroundColor: AppColors.homeBackground,
+        backgroundColor: AppColors.peachBottom,
         body: SafeArea(
           bottom: false,
           child: Column(
@@ -189,13 +189,13 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
                         _scrollToTop();
                         provider.loadProducts();
                       },
-                      selectedColor: AppColors.purple,
+                      selectedColor: AppColors.brandRed,
                       backgroundColor: AppColors.surface,
                       side: BorderSide(
-                        color: selected ? AppColors.purple : AppColors.border,
+                        color: selected ? AppColors.brandRed : AppColors.border,
                       ),
                       labelStyle: TextStyle(
-                        color: selected ? Colors.white : AppColors.navy,
+                        color: selected ? Colors.white : AppColors.ink,
                         fontWeight: FontWeight.w600,
                         fontSize: 13,
                       ),
@@ -422,7 +422,7 @@ class _CatalogLoadingSkeleton extends StatelessWidget {
       itemCount: 6,
       itemBuilder: (_, _) => Container(
         decoration: BoxDecoration(
-          color: AppColors.lavenderMid,
+          color: AppColors.peachSoft,
           borderRadius: AppRadii.cardBorder,
         ),
       ),
@@ -471,7 +471,7 @@ class _SearchSuggestions extends StatelessWidget {
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
-            color: AppColors.navy,
+            color: AppColors.ink,
           ),
         ),
         const SizedBox(height: AppSpacing.md),

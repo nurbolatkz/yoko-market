@@ -27,7 +27,7 @@ class HeroBalanceCard extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: gradient ??
             const LinearGradient(
-              colors: [AppColors.purple, AppColors.purpleDark],
+              colors: [AppColors.brandRed, AppColors.brandRed],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),

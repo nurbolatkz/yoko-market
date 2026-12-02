@@ -1,3 +1,5 @@
+> **2026-12:** the purple palette described below has been removed from the code; entries here are kept as history. Current tokens: `tokens.md`.
+
 # Current UI Deviations
 *Snapshot: 2026-11-09 (branch: main, after PR #34 merge)*
 

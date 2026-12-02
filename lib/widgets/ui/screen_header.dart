@@ -37,7 +37,7 @@ class ScreenHeader extends StatelessWidget {
                     const Icon(
                       Icons.arrow_back_ios_rounded,
                       size: 14,
-                      color: AppColors.purple,
+                      color: AppColors.brandRed,
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -45,7 +45,7 @@ class ScreenHeader extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.purple,
+                        color: AppColors.brandRed,
                       ),
                     ),
                   ],
@@ -61,7 +61,7 @@ class ScreenHeader extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
+                    color: AppColors.ink,
                   ),
                 ),
               ),

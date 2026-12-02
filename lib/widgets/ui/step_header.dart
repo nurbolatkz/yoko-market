@@ -36,8 +36,8 @@ class StepHeader extends StatelessWidget {
                       EdgeInsets.only(right: i < total - 1 ? 4 : 0),
                   decoration: BoxDecoration(
                     color: i < current
-                        ? AppColors.purple
-                        : AppColors.purpleSoft,
+                        ? AppColors.brandRed
+                        : AppColors.peachSoft,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),

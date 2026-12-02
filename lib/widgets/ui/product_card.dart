@@ -47,7 +47,7 @@ class ProductCard extends StatelessWidget {
               child: AspectRatio(
                 aspectRatio: 1,
                 child: Container(
-                  color: AppColors.purpleSoft,
+                  color: AppColors.peachSoft,
                   child: imageUrl != null && imageUrl!.isNotEmpty
                       ? ProductImage(imageUrl: imageUrl!)
                       : const ProductImagePlaceholder(),
@@ -66,7 +66,7 @@ class ProductCard extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
+                      color: AppColors.ink,
                     ),
                   ),
                   if (meta != null || size != null) ...[
@@ -93,7 +93,7 @@ class ProductCard extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.navy,
+                              color: AppColors.ink,
                             ),
                           ),
                           if (regularPrice != null && regularPrice! > price)
@@ -135,13 +135,13 @@ class _AddButton extends StatelessWidget {
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: isInCart ? AppColors.purple : AppColors.purpleSoft,
+          color: isInCart ? AppColors.brandRed : AppColors.peachSoft,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Icon(
           isInCart ? Icons.check : Icons.add,
           size: 20,
-          color: isInCart ? Colors.white : AppColors.purple,
+          color: isInCart ? Colors.white : AppColors.brandRed,
         ),
       ),
     );

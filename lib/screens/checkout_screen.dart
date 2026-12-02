@@ -1786,7 +1786,7 @@ class _SavedAddressPicker extends StatelessWidget {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: AppColors.navy,
+                color: AppColors.ink,
               ),
             ),
           ),
@@ -1821,7 +1821,7 @@ class _SavedAddressPicker extends StatelessWidget {
                       fontSize: 14,
                       color: text.isEmpty
                           ? AppColors.navyMuted
-                          : AppColors.navy,
+                          : AppColors.ink,
                     ),
                   ),
                   trailing: addr.isDefault

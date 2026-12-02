@@ -52,9 +52,9 @@ class StatusChip extends StatelessWidget {
   (String, Color, Color) _resolve() {
     switch (status) {
       case OrderStatusVariant.pending:
-        return ('Ожидает оплаты', AppColors.purpleSoft, AppColors.purple);
+        return ('Ожидает оплаты', AppColors.peachSoft, AppColors.brandRed);
       case OrderStatusVariant.confirmed:
-        return ('Подтверждён', AppColors.purpleSoft, AppColors.purpleDark);
+        return ('Подтверждён', AppColors.peachSoft, AppColors.brandRed);
       case OrderStatusVariant.shipped:
         return ('В пути', AppColors.successSoft, AppColors.success);
       case OrderStatusVariant.delivered:

@@ -30,7 +30,7 @@ class _UiGalleryScreenState extends State<UiGalleryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.peachBottom,
       appBar: AppBar(title: const Text('UI Gallery')),
       body: ListView(
         padding: const EdgeInsets.symmetric(
@@ -127,7 +127,7 @@ class _UiGalleryScreenState extends State<UiGalleryScreen> {
               onTap: () {},
               leading: const Icon(
                 Icons.card_giftcard,
-                color: AppColors.navy,
+                color: AppColors.ink,
                 size: 28,
               ),
             ),
@@ -252,7 +252,7 @@ class _Section extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
-                color: AppColors.navy,
+                color: AppColors.ink,
               ),
             ),
           ),
