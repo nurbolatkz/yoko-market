@@ -186,10 +186,10 @@ class _PinSetupScreenState extends State<PinSetupScreen>
         : '4-значный код для быстрого входа';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.peachBottom,
       appBar: AppBar(
         title: const Text('Создание PIN'),
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.peachBottom,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),
@@ -203,14 +203,14 @@ class _PinSetupScreenState extends State<PinSetupScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SizedBox(height: 28),
+                    SizedBox(height: _short(context) ? 8 : 28),
                     Row(
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: AppColors.purpleSoft,
+                            color: AppColors.peachSoft,
                             borderRadius: AppRadii.chipBorder,
                           ),
                           child: Text(
@@ -218,7 +218,7 @@ class _PinSetupScreenState extends State<PinSetupScreen>
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.purple,
+                              color: AppColors.brandRed,
                             ),
                           ),
                         ),
@@ -229,7 +229,7 @@ class _PinSetupScreenState extends State<PinSetupScreen>
                       title,
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
+                        color: AppColors.ink,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -239,7 +239,7 @@ class _PinSetupScreenState extends State<PinSetupScreen>
                         color: AppColors.navyMuted,
                       ),
                     ),
-                    const SizedBox(height: 40),
+                    SizedBox(height: _short(context) ? 16 : 40),
                     AnimatedBuilder(
                       animation: _shakeAnim,
                       builder: (context, child) => Transform.translate(
@@ -281,10 +281,10 @@ class _PinSetupScreenState extends State<PinSetupScreen>
   Widget _buildBiometricOffer(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.peachBottom,
       appBar: AppBar(
         title: const Text('Создание PIN'),
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.peachBottom,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         automaticallyImplyLeading: false, // PIN is saved; can't go back
@@ -305,12 +305,12 @@ class _PinSetupScreenState extends State<PinSetupScreen>
                         width: 80,
                         height: 80,
                         decoration: const BoxDecoration(
-                          color: AppColors.purpleSoft,
+                          color: AppColors.peachSoft,
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           Icons.fingerprint_rounded,
-                          color: AppColors.purple,
+                          color: AppColors.brandRed,
                           size: 44,
                         ),
                       ),
@@ -320,7 +320,7 @@ class _PinSetupScreenState extends State<PinSetupScreen>
                       'Включить биометрию?',
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
+                        color: AppColors.ink,
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -370,3 +370,7 @@ class _PinSetupScreenState extends State<PinSetupScreen>
     );
   }
 }
+
+/// Short screens (iPhone SE): tighter spacing so the PIN cells stay above
+/// the keypad.
+bool _short(BuildContext context) => MediaQuery.sizeOf(context).height < 700;

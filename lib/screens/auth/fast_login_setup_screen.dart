@@ -78,7 +78,7 @@ class _FastLoginSetupScreenState extends State<FastLoginSetupScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.peachBottom,
       body: SafeArea(
         child: Column(
           children: [
@@ -94,12 +94,12 @@ class _FastLoginSetupScreenState extends State<FastLoginSetupScreen> {
                         width: 80,
                         height: 80,
                         decoration: const BoxDecoration(
-                          color: AppColors.purpleSoft,
+                          color: AppColors.peachSoft,
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           Icons.fingerprint_rounded,
-                          color: AppColors.purple,
+                          color: AppColors.brandRed,
                           size: 44,
                         ),
                       ),
@@ -109,7 +109,7 @@ class _FastLoginSetupScreenState extends State<FastLoginSetupScreen> {
                       'Быстрый вход',
                       style: theme.textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
+                        color: AppColors.ink,
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -190,10 +190,10 @@ class _FeatureRow extends StatelessWidget {
           width: 36,
           height: 36,
           decoration: const BoxDecoration(
-            color: AppColors.purpleSoft,
+            color: AppColors.peachSoft,
             shape: BoxShape.circle,
           ),
-          child: Icon(icon, color: AppColors.purple, size: 20),
+          child: Icon(icon, color: AppColors.brandRed, size: 20),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -204,7 +204,7 @@ class _FeatureRow extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: AppColors.navy,
+                color: AppColors.ink,
                 height: 1.4,
               ),
             ),

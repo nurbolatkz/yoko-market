@@ -229,14 +229,16 @@ abstract final class AppTheme {
 
   static ThemeData get light {
     const colorScheme = ColorScheme.light(
-      primary: AppColors.purple,
+      // YO market: brand red for focus, selection, switches and text
+      // buttons; warm peach containers; dark ink text.
+      primary: AppColors.brandRed,
       onPrimary: Colors.white,
-      primaryContainer: AppColors.purpleSoft,
-      onPrimaryContainer: AppColors.navy,
-      secondary: AppColors.yellow,
-      onSecondary: AppColors.navy,
+      primaryContainer: AppColors.peachSoft,
+      onPrimaryContainer: AppColors.ink,
+      secondary: AppColors.brandOrange,
+      onSecondary: Colors.white,
       surface: AppColors.surface,
-      onSurface: AppColors.navy,
+      onSurface: AppColors.ink,
       outline: AppColors.border,
       error: AppColors.error,
     );
@@ -249,22 +251,20 @@ abstract final class AppTheme {
       // Bundled font with ₸ and Kazakh letters, used only for glyphs the
       // system font lacks.
       fontFamilyFallback: const ['NunitoSans'],
-      scaffoldBackgroundColor: AppColors.background,
+      scaffoldBackgroundColor: AppColors.peachBottom,
     );
 
     return base.copyWith(
       textTheme: _textTheme(base.textTheme),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.background,
-        foregroundColor: AppColors.navy,
+      appBarTheme: AppBarTheme(
+        backgroundColor: AppColors.peachBottom,
+        foregroundColor: AppColors.ink,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: TextStyle(
+        titleTextStyle: AppType.title2.copyWith(
           fontFamily: _fontFamily,
-          color: AppColors.navy,
-          fontSize: 24,
-          fontWeight: FontWeight.w800,
+          fontFamilyFallback: const ['NunitoSans'],
         ),
       ),
       cardTheme: const CardThemeData(
@@ -274,12 +274,11 @@ abstract final class AppTheme {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadii.cardBorder,
-          side: BorderSide(color: AppColors.border),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.purple,
+          backgroundColor: AppColors.brandRed,
           foregroundColor: Colors.white,
           minimumSize: const Size(48, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -295,7 +294,7 @@ abstract final class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.purple,
+          backgroundColor: AppColors.brandRed,
           foregroundColor: Colors.white,
           elevation: 0,
           minimumSize: const Size(48, 52),
@@ -311,14 +310,14 @@ abstract final class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.purple,
+          foregroundColor: AppColors.brandRed,
           minimumSize: const Size(48, 52),
           textStyle: const TextStyle(
             fontFamily: _fontFamily,
             fontSize: 16,
             fontWeight: FontWeight.w700,
           ),
-          side: const BorderSide(color: AppColors.purple),
+          side: const BorderSide(color: AppColors.brandRed),
           shape: const RoundedRectangleBorder(
             borderRadius: AppRadii.buttonBorder,
           ),
@@ -346,7 +345,7 @@ abstract final class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.input),
-          borderSide: const BorderSide(color: AppColors.purple, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.brandRed, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.input),
@@ -368,7 +367,7 @@ abstract final class AppTheme {
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             color: states.contains(WidgetState.selected)
-                ? AppColors.purple
+                ? AppColors.brandRed
                 : AppColors.navyMuted,
             size: 24,
           ),
@@ -377,7 +376,7 @@ abstract final class AppTheme {
           (states) => TextStyle(
             fontFamily: _fontFamily,
             color: states.contains(WidgetState.selected)
-                ? AppColors.purple
+                ? AppColors.brandRed
                 : AppColors.navyMuted,
             fontSize: 11,
             overflow: TextOverflow.ellipsis,
@@ -388,16 +387,28 @@ abstract final class AppTheme {
         ),
       ),
       badgeTheme: const BadgeThemeData(
-        backgroundColor: AppColors.yellow,
-        textColor: AppColors.navy,
+        backgroundColor: AppColors.brandRed,
+        textColor: Colors.white,
       ),
       dividerColor: AppColors.border,
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.brandRed,
+          minimumSize: const Size(44, 44),
+        ),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: AppColors.brandOrange,
+      ),
+      textSelectionTheme: const TextSelectionThemeData(
+        cursorColor: AppColors.brandRed,
+      ),
     );
   }
 
   static TextTheme _textTheme(TextTheme base) {
     TextStyle? ns(TextStyle? style) =>
-        style?.copyWith(fontFamily: _fontFamily, color: AppColors.navy);
+        style?.copyWith(fontFamily: _fontFamily, color: AppColors.ink);
 
     return base.copyWith(
       displayLarge: ns(base.displayLarge)

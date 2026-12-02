@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/yo_market_logo.dart';
 import '../widgets/ui/app_button.dart';
 import 'auth/phone_screen.dart';
 
@@ -13,10 +14,10 @@ import 'auth/phone_screen.dart';
 /// animation finishes or the user taps to skip.
 ///
 /// Motion timeline (single controller, 2.8 s):
-///   0.00–0.30  halo grows, "Y" badge pops in with spring + tilt
+///   0.00–0.30  halo grows, the client's YO market logo pops in with spring
+///              + tilt
 ///   0.18–0.64  «Сәлем!» drawn stroke-by-stroke with a glowing pen tip
-///   0.60–0.80  "Yo Market" wordmark slides up and fades in
-///   0.66–0.82  yellow swoosh under the wordmark
+///   0.66–0.82  amber swoosh under the greeting
 ///   0.86–1.00  everything zooms through and fades, revealing the app
 ///
 /// Haptics: light tap on badge land, tick per letter, medium on wordmark.
@@ -37,7 +38,6 @@ class _WelcomeOverlayState extends State<WelcomeOverlay>
   static const _badge = Interval(0.02, 0.30, curve: Curves.elasticOut);
   static const _badgeTilt = Interval(0.02, 0.26, curve: Curves.easeOutBack);
   static const _draw = Interval(0.18, 0.64, curve: Curves.easeInOut);
-  static const _wordmark = Interval(0.60, 0.80, curve: Curves.easeOutCubic);
   static const _swoosh = Interval(0.66, 0.82, curve: Curves.easeInOutCubic);
   static const _exit = Interval(0.86, 1.00, curve: Curves.easeInCubic);
 
@@ -136,14 +136,13 @@ class _WelcomeOverlayState extends State<WelcomeOverlay>
           final badge = _badge.transform(t);
           final tilt = 1 - _badgeTilt.transform(t);
           final draw = _draw.transform(t);
-          final word = _wordmark.transform(t);
           final swoosh = _swoosh.transform(t);
 
           return Opacity(
             opacity: 1 - exit,
             child: SizedBox.expand(
               child: Material(
-                color: AppColors.background,
+                color: AppColors.peachBottom,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
@@ -159,8 +158,8 @@ class _WelcomeOverlayState extends State<WelcomeOverlay>
                             shape: BoxShape.circle,
                             gradient: RadialGradient(
                               colors: [
-                                AppColors.purpleSoft,
-                                AppColors.background,
+                                AppColors.peachSoft,
+                                AppColors.peachBottom,
                               ],
                             ),
                           ),
@@ -176,7 +175,9 @@ class _WelcomeOverlayState extends State<WelcomeOverlay>
                             angle: -0.35 * tilt,
                             child: Transform.scale(
                               scale: badge,
-                              child: const _YBadge(),
+                              // The client's logo image as delivered — not
+                              // redrawn in code.
+                              child: const YoMarketLogo(height: 72),
                             ),
                           ),
                           const SizedBox(height: AppSpacing.x2l),
@@ -184,16 +185,8 @@ class _WelcomeOverlayState extends State<WelcomeOverlay>
                             size: const Size(272, 72),
                             painter: _SalemPainter(
                               progress: draw,
-                              color: AppColors.purple,
-                              tipColor: AppColors.yellow,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xl),
-                          Opacity(
-                            opacity: word,
-                            child: Transform.translate(
-                              offset: Offset(0, 18 * (1 - word)),
-                              child: const _AnimWordmark(),
+                              color: AppColors.brandRed,
+                              tipColor: AppColors.brandAmber,
                             ),
                           ),
                           const SizedBox(height: AppSpacing.sm),
@@ -201,7 +194,7 @@ class _WelcomeOverlayState extends State<WelcomeOverlay>
                             size: const Size(140, 14),
                             painter: _SwooshPainter(
                               progress: swoosh,
-                              color: AppColors.yellow,
+                              color: AppColors.brandAmber,
                             ),
                           ),
                         ],
@@ -213,78 +206,6 @@ class _WelcomeOverlayState extends State<WelcomeOverlay>
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _YBadge extends StatelessWidget {
-  const _YBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 72,
-      height: 72,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: AppColors.yellow,
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.purple.withValues(alpha: 0.18),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: const Text(
-        'Y',
-        style: TextStyle(
-          color: AppColors.purple,
-          fontSize: 42,
-          fontWeight: FontWeight.w900,
-          height: 1,
-        ),
-      ),
-    );
-  }
-}
-
-class _AnimWordmark extends StatelessWidget {
-  const _AnimWordmark();
-
-  @override
-  Widget build(BuildContext context) {
-    return RichText(
-      text: const TextSpan(
-        style: TextStyle(letterSpacing: -0.5),
-        children: [
-          TextSpan(
-            text: 'Y',
-            style: TextStyle(
-              color: AppColors.purple,
-              fontSize: 36,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          TextSpan(
-            text: 'o',
-            style: TextStyle(
-              color: AppColors.yellow,
-              fontSize: 36,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          TextSpan(
-            text: ' Market',
-            style: TextStyle(
-              color: AppColors.navy,
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -469,7 +390,7 @@ class WelcomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.purpleSoft,
+      backgroundColor: AppColors.peachSoft,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -498,9 +419,9 @@ class WelcomeScreen extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    AppColors.purpleSoft.withValues(alpha: 0.0),
-                    AppColors.purpleSoft.withValues(alpha: 0.92),
-                    AppColors.purpleSoft,
+                    AppColors.peachSoft.withValues(alpha: 0.0),
+                    AppColors.peachSoft.withValues(alpha: 0.92),
+                    AppColors.peachSoft,
                   ],
                   stops: const [0.0, 0.55, 1.0],
                 ),

@@ -209,7 +209,7 @@ class _PinEntryScreenState extends State<PinEntryScreen>
     final showBiometric = _biometricAvailable && !_isLocked && !_wiped;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.peachBottom,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -225,7 +225,7 @@ class _PinEntryScreenState extends State<PinEntryScreen>
                       'Введите PIN',
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
+                        color: AppColors.ink,
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -349,13 +349,13 @@ class _BiometricButton extends StatelessWidget {
                 height: 24,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.5,
-                  color: AppColors.purple,
+                  color: AppColors.brandRed,
                 ),
               )
             : const Icon(
                 Icons.fingerprint_rounded,
                 size: 48,
-                color: AppColors.purple,
+                color: AppColors.brandRed,
               ),
       ),
     );

@@ -147,7 +147,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.peachBottom,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),
@@ -172,7 +172,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
               widget.forgotPin ? 'Подтвердите номер' : 'Рады вас видеть',
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w700,
-                color: AppColors.navy,
+                color: AppColors.ink,
               ),
             ),
             const SizedBox(height: 6),
@@ -206,7 +206,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.navy,
+                    color: AppColors.ink,
                   ),
                 ),
                 prefixIcon: const Icon(Icons.phone_outlined),
@@ -356,9 +356,9 @@ class _LegalFooter extends StatelessWidget {
       TextSpan(
         text: text,
         style: const TextStyle(
-          color: AppColors.purple,
+          color: AppColors.brandRed,
           decoration: TextDecoration.underline,
-          decorationColor: AppColors.purple,
+          decorationColor: AppColors.brandRed,
         ),
         recognizer: TapGestureRecognizer()
           ..onTap = () async {

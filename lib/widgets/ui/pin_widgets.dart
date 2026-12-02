@@ -14,24 +14,39 @@ class PinCellsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(4, (i) {
-        final filled = i < pin.length;
-        final active = !error && i == pin.length && pin.length < 4;
-        return _PinCell(filled: filled, active: active, error: error);
-      }),
+    // Up to 60 pt cells; narrower on small phones so four always fit.
+    return LayoutBuilder(
+      builder: (context, c) {
+        const gap = 12.0;
+        final width = ((c.maxWidth - 3 * gap) / 4).clamp(44.0, 60.0);
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < 4; i++) ...[
+              if (i > 0) const SizedBox(width: gap),
+              _PinCell(
+                width: width,
+                filled: i < pin.length,
+                active: !error && i == pin.length && pin.length < 4,
+                error: error,
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
 
 class _PinCell extends StatelessWidget {
   const _PinCell({
+    required this.width,
     required this.filled,
     required this.active,
     required this.error,
   });
 
+  final double width;
   final bool filled;
   final bool active;
   final bool error;
@@ -41,14 +56,13 @@ class _PinCell extends StatelessWidget {
     final borderColor = error
         ? AppColors.error
         : active
-            ? AppColors.purple
-            : AppColors.border;
+        ? AppColors.brandRed
+        : AppColors.border;
     final borderWidth = (active || error) ? 2.0 : 1.5;
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8),
-      width: 60,
-      height: 68,
+      width: width,
+      height: width + 4, // 64 pt on standard phones, less on small ones
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppRadii.inputBorder,
@@ -60,13 +74,13 @@ class _PinCell extends StatelessWidget {
               width: 14,
               height: 14,
               decoration: BoxDecoration(
-                color: error ? AppColors.error : AppColors.navy,
+                color: error ? AppColors.error : AppColors.ink,
                 shape: BoxShape.circle,
               ),
             )
           : (active
-              ? Container(width: 2, height: 28, color: AppColors.purple)
-              : null),
+                ? Container(width: 2, height: 28, color: AppColors.brandRed)
+                : null),
     );
   }
 }
@@ -89,11 +103,23 @@ class PinKeypad extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _KeyRow(keys: const ['1', '2', '3'], onDigit: onDigit, disabled: disabled),
+        _KeyRow(
+          keys: const ['1', '2', '3'],
+          onDigit: onDigit,
+          disabled: disabled,
+        ),
         const SizedBox(height: 10),
-        _KeyRow(keys: const ['4', '5', '6'], onDigit: onDigit, disabled: disabled),
+        _KeyRow(
+          keys: const ['4', '5', '6'],
+          onDigit: onDigit,
+          disabled: disabled,
+        ),
         const SizedBox(height: 10),
-        _KeyRow(keys: const ['7', '8', '9'], onDigit: onDigit, disabled: disabled),
+        _KeyRow(
+          keys: const ['7', '8', '9'],
+          onDigit: onDigit,
+          disabled: disabled,
+        ),
         const SizedBox(height: 10),
         Row(
           children: [
@@ -160,14 +186,14 @@ class _DigitKey extends StatelessWidget {
         onTap: onTap,
         borderRadius: AppRadii.inputBorder,
         child: Container(
-          height: 64,
+          height: _keyHeight(context),
           alignment: Alignment.center,
           child: Text(
             label,
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w600,
-              color: onTap != null ? AppColors.navy : AppColors.navyMuted,
+              color: onTap != null ? AppColors.ink : AppColors.navyMuted,
             ),
           ),
         ),
@@ -190,15 +216,20 @@ class _BackspaceKey extends StatelessWidget {
         onTap: onTap,
         borderRadius: AppRadii.inputBorder,
         child: Container(
-          height: 64,
+          height: _keyHeight(context),
           alignment: Alignment.center,
           child: Icon(
             Icons.backspace_outlined,
             size: 22,
-            color: onTap != null ? AppColors.navy : AppColors.navyMuted,
+            color: onTap != null ? AppColors.ink : AppColors.navyMuted,
           ),
         ),
       ),
     );
   }
 }
+
+/// 64 pt keys; 48 pt on short screens (iPhone SE) so the PIN cells above
+/// stay visible — never below the 44 pt touch target.
+double _keyHeight(BuildContext context) =>
+    MediaQuery.sizeOf(context).height < 700 ? 48 : 64;
