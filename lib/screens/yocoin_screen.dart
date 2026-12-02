@@ -9,14 +9,17 @@ import '../services/yocoin_legacy_api.dart';
 // ── Entry point ────────────────────────────────────────────────────────────────
 
 class YoCoinScreen extends StatefulWidget {
-  const YoCoinScreen({super.key});
+  const YoCoinScreen({super.key, this.api});
+
+  /// Injected in tests; defaults to [YoCoinLegacyApi()].
+  final YoCoinLegacyApi? api;
 
   @override
   State<YoCoinScreen> createState() => _YoCoinScreenState();
 }
 
 class _YoCoinScreenState extends State<YoCoinScreen> {
-  final _api = YoCoinLegacyApi();
+  late final _api = widget.api ?? YoCoinLegacyApi();
 
   _LoyaltyRules? _rules;
   bool _loading = true;
@@ -58,11 +61,13 @@ class _YoCoinScreenState extends State<YoCoinScreen> {
     final user = context.watch<AuthProvider>().user;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.peachBottom,
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
-            expandedHeight: 180,
+            // Grows with the text size so the large balance never clips.
+            expandedHeight:
+                140 + 40 * MediaQuery.textScalerOf(context).scale(10) / 10,
             pinned: true,
             flexibleSpace: FlexibleSpaceBar(
               background: _HeroHeader(
@@ -108,11 +113,7 @@ class _HeroHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF4A2FA0), AppColors.purple],
-        ),
+        gradient: AppGradients.level,
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.end,
@@ -177,7 +178,7 @@ class _RulesSection extends StatelessWidget {
       children: [
         _RuleCard(
           icon: Icons.trending_up_rounded,
-          iconColor: const Color(0xFF23804A),
+          iconColor: AppColors.success,
           title: 'Как начисляются YoCoin',
           children: [
             _RuleRow(
@@ -197,7 +198,7 @@ class _RulesSection extends StatelessWidget {
         const SizedBox(height: 12),
         _RuleCard(
           icon: Icons.shopping_cart_outlined,
-          iconColor: AppColors.purple,
+          iconColor: AppColors.brandRed,
           title: 'Когда можно использовать',
           children: [
             _RuleRow(
@@ -216,7 +217,7 @@ class _RulesSection extends StatelessWidget {
         const SizedBox(height: 12),
         _RuleCard(
           icon: Icons.all_inclusive_rounded,
-          iconColor: AppColors.navy,
+          iconColor: AppColors.ink,
           title: 'Срок действия',
           children: [
             _RuleRow(
@@ -229,7 +230,7 @@ class _RulesSection extends StatelessWidget {
         const SizedBox(height: 12),
         _RuleCard(
           icon: Icons.undo_rounded,
-          iconColor: const Color(0xFFE05C2A),
+          iconColor: AppColors.brandOrange,
           title: 'При возврате заказа',
           children: [
             _RuleRow(
@@ -262,7 +263,7 @@ class _TierTable extends StatelessWidget {
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
-            color: AppColors.navy,
+            color: AppColors.ink,
           ),
         ),
         const SizedBox(height: 12),
@@ -304,7 +305,7 @@ class _TierRow extends StatelessWidget {
         color = const Color(0xFF9E9E9E);
         threshold = 'от ${_fmtAmount(tier.min)} ₸';
       case 'gold':
-        color = const Color(0xFFF9B830);
+        color = AppColors.brandAmber;
         threshold = 'от ${_fmtAmount(tier.min)} ₸';
       default:
         color = AppColors.navyMuted;
@@ -328,7 +329,7 @@ class _TierRow extends StatelessWidget {
                 Text(
                   tier.label,
                   style: const TextStyle(
-                    color: AppColors.navy,
+                    color: AppColors.ink,
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                   ),
@@ -349,7 +350,7 @@ class _TierRow extends StatelessWidget {
               Text(
                 '${tier.discountPct}% кэшбэк',
                 style: const TextStyle(
-                  color: AppColors.purple,
+                  color: AppColors.brandRed,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
@@ -358,7 +359,7 @@ class _TierRow extends StatelessWidget {
                 const Text(
                   'бесплатная доставка',
                   style: TextStyle(
-                    color: Color(0xFF23804A),
+                    color: AppColors.success,
                     fontSize: 11,
                   ),
                 )
@@ -406,15 +407,19 @@ class _RuleCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(icon, size: 20, color: iconColor),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: const TextStyle(
-                  color: AppColors.navy,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+              // Wraps at large text instead of overflowing.
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -485,7 +490,7 @@ class _ErrorView extends StatelessWidget {
               message,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: AppColors.navy,
+                color: AppColors.ink,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
               ),

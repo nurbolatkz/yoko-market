@@ -1,25 +1,31 @@
 # Design Tokens — YokoMarket
 *Source: `lib/theme/app_theme.dart` — verified 2026-11-09*
 
-## Colors — `AppColors`
+## Colors — `AppColors` (YO market, 2026-12)
+
+The old purple / lavender / navy / yellow palette was **removed** from the
+code. Use only these tokens:
 
 | Token | Hex | Semantic use |
 |---|---|---|
-| `background` | `#EDE8FA` | Scaffold / page background (lavender) |
-| `surface` | `#FFFFFF` | Cards, bottom sheets, nav bar |
-| `lavenderDeep` | `#D6CCEF` | Deeper lavender accent |
-| `lavenderMid` | `#D8D0F0` | Mid lavender — skeleton base, loading placeholder |
-| `navy` | `#202039` | Primary text |
+| `peachTop` | `#FBE1CE` | Top of the warm Home gradient |
+| `peachBottom` | `#FEF7F5` | Page / scaffold / app bar background |
+| `peachSoft` | `#FCE9DF` | Icon tiles, chips, secondary button, soft cards |
+| `surface` | `#FFFFFF` | Cards, grouped lists, sheets |
+| `ink` | `#2B2A30` | Primary text |
 | `navyMuted` | `#66637A` | Secondary / hint / caption text |
-| `purple` | `#6D35D4` | Brand primary — CTAs, selected states, active icons |
-| `purpleDark` | `#5428AB` | Pressed / hover purple |
-| `purpleSoft` | `#EDE8FA` | Purple tint — nav indicator, category tile bg, chip bg |
-| `purpleDisabled` | `#C2A8E8` | Disabled button background |
-| `yellow` | `#FFD84F` | Logo badge, cart count badge bg |
-| `yellowSoft` | `#FFF8D6` | Soft yellow — warning/info banners |
-| `border` | `#EEECF3` | Dividers, card borders |
-| `success` | `#1B7F5E` | Success states, stock "В наличии" |
-| `error` | `#D92D2D` | Error text, error border |
+| `border` | `#EEECF3` | Dividers, disabled button background |
+| `brandRed` | `#E3222F` | Accent: selection, focus, links, badges, active tab |
+| `brandOrange` | `#F25A1D` | Gradient start, icons, progress indicators |
+| `brandAmber` / `brandYellow` | `#FCAF03` / `#FFD425` | Coins, swoosh, small highlights |
+| `brandMagenta` | `#CC0966` | End of `AppGradients.level` |
+| `success` / `successSoft` | `#23804A` / `#EAF7EF` | Delivered, accruals, in stock |
+| `error` / `errorSoft` | `#D92D2D` / `#FFF0F0` | Errors, destructive actions, cancelled |
+| `warn` / `warnSoft` | `#B45309` / `#FEF3C7` | Warnings, out of stock, pending payment, demo notices |
+
+Gradients (`AppGradients`): `brand` (orange → red) — primary buttons only;
+`loyalty` (peach → pale pink) — light loyalty / balance surfaces with dark
+text; `level` (red → magenta) — hero cards with white text; `homeBackground`.
 
 **Rule:** never hardcode hex in widget files. Use `AppColors.*` tokens only.
 

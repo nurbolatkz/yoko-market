@@ -77,7 +77,7 @@ class AppTextField extends StatelessWidget {
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w400,
-              color: AppColors.navy,
+              color: AppColors.ink,
             ),
             decoration: InputDecoration(
               hintText: hint,

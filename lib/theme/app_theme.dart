@@ -1,22 +1,10 @@
 import 'package:flutter/material.dart';
 
 abstract final class AppColors {
-  static const background = Color(0xFFEDE8FA);
-
-  /// Near-white background for the redesigned Home screen.
-  /// Keeps lavender accents but reduces heavy lavender fills.
-  static const homeBackground = Color(0xFFF7F7FA);
-  static const lavenderDeep = Color(0xFFD6CCEF);
-  static const lavenderMid = Color(0xFFD8D0F0);
+  // The old purple / lavender / navy / yellow palette was removed (2026-12):
+  // every screen now uses the YO market tokens below.
   static const surface = Colors.white;
-  static const navy = Color(0xFF202039);
   static const navyMuted = Color(0xFF66637A);
-  static const purple = Color(0xFF6D35D4);
-  static const purpleDark = Color(0xFF5428AB);
-  static const purpleSoft = Color(0xFFEDE8FA);
-  static const purpleDisabled = Color(0xFFC2A8E8);
-  static const yellow = Color(0xFFFFD84F);
-  static const yellowSoft = Color(0xFFFFF8D6);
   static const border = Color(0xFFEEECF3);
 
   // ── Semantic status ──────────────────────────────────────────────────────────
@@ -218,8 +206,8 @@ abstract final class AppTheme {
   static const String? _fontFamily = null;
 
   /// [base] with YO market accents for form controls (focus border,
-  /// cursor, switches, dropdown highlight) — for sheets and screens that
-  /// are already restyled while the global theme is still purple.
+  /// cursor, switches, dropdown highlight). The global theme uses the same
+  /// accents now; kept for sheets that set them explicitly.
   static ThemeData brandAccent(ThemeData base) => base.copyWith(
     colorScheme: base.colorScheme.copyWith(primary: AppColors.brandRed),
     textSelectionTheme: const TextSelectionThemeData(

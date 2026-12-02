@@ -41,7 +41,7 @@ class NavRow extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
+                      color: AppColors.ink,
                     ),
                   ),
                   if (subtitle != null) ...[
@@ -64,7 +64,7 @@ class NavRow extends StatelessWidget {
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w600,
-                color: AppColors.purple,
+                color: AppColors.brandRed,
               ),
             ),
           ],

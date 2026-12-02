@@ -437,7 +437,7 @@ class _TxRow extends StatelessWidget {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: isGift ? AppColors.peachSoft : AppColors.yellowSoft,
+              color: isGift ? AppColors.peachSoft : AppColors.peachSoft,
               borderRadius: BorderRadius.circular(9),
             ),
             child: Icon(

@@ -9,14 +9,17 @@ import '../theme/app_theme.dart';
 import 'auth/phone_screen.dart';
 
 class InviteScreen extends StatefulWidget {
-  const InviteScreen({super.key});
+  const InviteScreen({super.key, this.api});
+
+  /// Injected in tests; defaults to [ReferralApi()].
+  final ReferralApi? api;
 
   @override
   State<InviteScreen> createState() => _InviteScreenState();
 }
 
 class _InviteScreenState extends State<InviteScreen> {
-  final _api = ReferralApi();
+  late final _api = widget.api ?? ReferralApi();
 
   ReferralInfo? _info;
   ReferralStats? _stats;
@@ -91,11 +94,11 @@ class _InviteScreenState extends State<InviteScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.peachBottom,
       appBar: AppBar(
         title: const Text('Пригласить друга',
             style: TextStyle(fontWeight: FontWeight.w700)),
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.peachBottom,
         surfaceTintColor: Colors.transparent,
       ),
       body: _buildBody(),
@@ -131,7 +134,7 @@ class _InviteScreenState extends State<InviteScreen> {
                 _error!,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                    color: AppColors.navy,
+                    color: AppColors.ink,
                     fontSize: 15,
                     fontWeight: FontWeight.w600),
               ),
@@ -195,11 +198,8 @@ class _CodeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF6D35D4), Color(0xFF9B5DE5)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        // Brand red → magenta keeps the white code readable.
+        gradient: AppGradients.level,
         borderRadius: AppRadii.cardBorder,
       ),
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
@@ -218,14 +218,21 @@ class _CodeCard extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
+              // The code stays on one line (shrinks at large text) —
+              // never «AIGE-2 / 026».
               Expanded(
-                child: Text(
-                  info.code,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 36,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 6,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    info.code,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 36,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 6,
+                    ),
                   ),
                 ),
               ),
@@ -287,7 +294,7 @@ class _CodeCard extends StatelessWidget {
               ),
               style: FilledButton.styleFrom(
                 backgroundColor: Colors.white,
-                foregroundColor: AppColors.purple,
+                foregroundColor: AppColors.brandRed,
                 padding: const EdgeInsets.symmetric(vertical: 13),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),
@@ -351,7 +358,7 @@ class _ConditionsCard extends StatelessWidget {
           const Text(
             'Как это работает',
             style: TextStyle(
-              color: AppColors.navy,
+              color: AppColors.ink,
               fontSize: 15,
               fontWeight: FontWeight.w700,
             ),
@@ -402,14 +409,14 @@ class _Step extends StatelessWidget {
           width: 26,
           height: 26,
           decoration: BoxDecoration(
-            color: highlight ? AppColors.purple : AppColors.purpleSoft,
+            color: highlight ? AppColors.brandRed : AppColors.peachSoft,
             shape: BoxShape.circle,
           ),
           alignment: Alignment.center,
           child: Text(
             step,
             style: TextStyle(
-              color: highlight ? Colors.white : AppColors.purple,
+              color: highlight ? Colors.white : AppColors.brandRed,
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),
@@ -422,7 +429,7 @@ class _Step extends StatelessWidget {
             child: Text(
               text,
               style: TextStyle(
-                color: highlight ? AppColors.navy : AppColors.navyMuted,
+                color: highlight ? AppColors.ink : AppColors.navyMuted,
                 fontSize: 14,
                 height: 1.4,
                 fontWeight:
@@ -459,7 +466,7 @@ class _StatsCard extends StatelessWidget {
               const Text(
                 'Ваша команда',
                 style: TextStyle(
-                  color: AppColors.navy,
+                  color: AppColors.ink,
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                 ),
@@ -469,13 +476,13 @@ class _StatsCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppColors.purpleSoft,
+                  color: AppColors.peachSoft,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   '${stats.referredCount} чел.',
                   style: const TextStyle(
-                    color: AppColors.purple,
+                    color: AppColors.brandRed,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -520,14 +527,14 @@ class _TeamRow extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: const BoxDecoration(
-              color: AppColors.purpleSoft,
+              color: AppColors.peachSoft,
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
             child: Text(
               member.name.isNotEmpty ? member.name[0].toUpperCase() : '?',
               style: const TextStyle(
-                color: AppColors.purple,
+                color: AppColors.brandRed,
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
               ),
@@ -541,7 +548,7 @@ class _TeamRow extends StatelessWidget {
                 Text(
                   member.name,
                   style: const TextStyle(
-                    color: AppColors.navy,
+                    color: AppColors.ink,
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
@@ -586,13 +593,13 @@ class _GuestPrompt extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.people_outline_rounded,
-                size: 64, color: AppColors.purple),
+                size: 64, color: AppColors.brandRed),
             const SizedBox(height: 16),
             const Text(
               'Войдите, чтобы получить\nкод приглашения',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: AppColors.navy,
+                color: AppColors.ink,
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
                 height: 1.3,

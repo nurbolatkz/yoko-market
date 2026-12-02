@@ -55,11 +55,11 @@ class OrderSummary {
   String get statusLabel => orderStatusLabel(status);
 
   Color get statusColor => switch (status) {
-        'delivered' => const Color(0xFF23804A),
-        'cancelled' => const Color(0xFFD32F2F),
-        'shipped' => AppColors.purple,
-        'confirmed' => AppColors.purple,
-        'payment_received' => AppColors.purple,
+        'delivered' => AppColors.success,
+        'cancelled' => AppColors.error,
+        'shipped' => AppColors.brandRed,
+        'confirmed' => AppColors.brandRed,
+        'payment_received' => AppColors.brandRed,
         _ => AppColors.navyMuted,
       };
 

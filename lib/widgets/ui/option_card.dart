@@ -29,7 +29,7 @@ class OptionCard extends StatelessWidget {
           color: AppColors.surface,
           borderRadius: AppRadii.cardBorder,
           border: Border.all(
-            color: selected ? AppColors.purple : AppColors.border,
+            color: selected ? AppColors.brandRed : AppColors.border,
             width: selected ? 1.5 : 1,
           ),
         ),
@@ -49,7 +49,7 @@ class OptionCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: selected ? AppColors.purple : AppColors.navy,
+                      color: selected ? AppColors.brandRed : AppColors.ink,
                     ),
                   ),
                   if (subtitle != null) ...[
@@ -78,11 +78,11 @@ class OptionCard extends StatelessWidget {
                 height: 22,
                 decoration: BoxDecoration(
                   color:
-                      selected ? AppColors.purple : Colors.transparent,
+                      selected ? AppColors.brandRed : Colors.transparent,
                   borderRadius: BorderRadius.circular(4),
                   border: Border.all(
                     color: selected
-                        ? AppColors.purple
+                        ? AppColors.brandRed
                         : AppColors.navyMuted,
                     width: 1.5,
                   ),
@@ -101,7 +101,7 @@ class OptionCard extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: selected
-                        ? AppColors.purple
+                        ? AppColors.brandRed
                         : AppColors.navyMuted,
                     width: selected ? 6 : 1.5,
                   ),

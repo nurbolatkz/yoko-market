@@ -15,7 +15,10 @@ import 'cart_screen.dart';
 import 'product_catalog_screen.dart';
 
 class ReorderScreen extends StatefulWidget {
-  const ReorderScreen({super.key, required this.order});
+  const ReorderScreen({super.key, required this.order, this.catalog});
+
+  /// Injected in tests; defaults to [CatalogApi()].
+  final CatalogDataSource? catalog;
 
   final OrderSummary order;
 
@@ -93,7 +96,7 @@ class _ReorderItem {
 // ── Screen state ───────────────────────────────────────────────────────────────
 
 class _ReorderScreenState extends State<ReorderScreen> {
-  late final CatalogApi _api;
+  late final CatalogDataSource _api;
   List<_ReorderItem>? _items;
   Object? _error;
   bool _isAdding = false;
@@ -101,7 +104,7 @@ class _ReorderScreenState extends State<ReorderScreen> {
   @override
   void initState() {
     super.initState();
-    _api = CatalogApi();
+    _api = widget.catalog ?? CatalogApi();
     _load();
   }
 
@@ -310,7 +313,7 @@ class _ReorderScreenState extends State<ReorderScreen> {
               const Text(
                 'Проверьте товары',
                 style: TextStyle(
-                  color: AppColors.navy,
+                  color: AppColors.ink,
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                 ),
@@ -371,7 +374,7 @@ class _ReorderScreenState extends State<ReorderScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: (ri.isAvailable || showChips)
-                            ? AppColors.navy
+                            ? AppColors.ink
                             : AppColors.navyMuted,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -422,7 +425,7 @@ class _ReorderScreenState extends State<ReorderScreen> {
             : 'Текущая цена · ${formatMoney(ri.effectiveProduct!.price.round())}',
         style: TextStyle(
           color: ri.selectedVariantLabel == null
-              ? AppColors.purple
+              ? AppColors.brandRed
               : AppColors.navyMuted,
           fontSize: 12,
           fontWeight: ri.selectedVariantLabel == null
@@ -453,7 +456,7 @@ class _ReorderScreenState extends State<ReorderScreen> {
             Text(
               'сейчас ${formatMoney(ri.product!.price.round())}',
               style: const TextStyle(
-                color: AppColors.purple,
+                color: AppColors.brandRed,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -498,9 +501,9 @@ class _ReorderScreenState extends State<ReorderScreen> {
         width: 28,
         height: 28,
         decoration: BoxDecoration(
-          color: active ? AppColors.purple : Colors.transparent,
+          color: active ? AppColors.brandRed : Colors.transparent,
           border: Border.all(
-            color: active ? AppColors.purple : AppColors.border,
+            color: active ? AppColors.brandRed : AppColors.border,
             width: 2,
           ),
           borderRadius: BorderRadius.circular(8),
@@ -611,7 +614,7 @@ class _ReorderScreenState extends State<ReorderScreen> {
               'Товары из этого заказа\nсейчас недоступны',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: AppColors.navy,
+                color: AppColors.ink,
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
                 height: 1.35,

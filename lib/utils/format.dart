@@ -52,7 +52,7 @@ class MoneyText extends StatelessWidget {
         TextStyle(
           fontWeight: weight,
           fontSize: size ?? 18,
-          color: color ?? AppColors.navy,
+          color: color ?? AppColors.ink,
         );
     return Text(formatMoney(amount), style: base);
   }

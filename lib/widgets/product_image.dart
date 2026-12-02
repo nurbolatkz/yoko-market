@@ -6,7 +6,7 @@ class ProductImage extends StatelessWidget {
   const ProductImage({
     super.key,
     required this.imageUrl,
-    this.background = const Color(0xFFF6F4FB),
+    this.background = AppColors.surface,
     this.cacheWidth = 400,
     this.padding = const EdgeInsets.all(10),
   });

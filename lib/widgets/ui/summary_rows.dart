@@ -37,7 +37,7 @@ class SummaryRows extends StatelessWidget {
                   fontSize: row.isTotal ? 16 : 14,
                   fontWeight:
                       row.isTotal ? FontWeight.w700 : FontWeight.w400,
-                  color: row.isTotal ? AppColors.navy : AppColors.navyMuted,
+                  color: row.isTotal ? AppColors.ink : AppColors.navyMuted,
                 ),
               ),
               Text(
@@ -46,7 +46,7 @@ class SummaryRows extends StatelessWidget {
                   fontSize: row.isTotal ? 18 : 14,
                   fontWeight:
                       row.isTotal ? FontWeight.w800 : FontWeight.w600,
-                  color: row.valueColor ?? AppColors.navy,
+                  color: row.valueColor ?? AppColors.ink,
                 ),
               ),
             ],
@@ -77,7 +77,7 @@ List<SummaryRow> buildOrderSummaryRows({
     rows.add(SummaryRow(
       label: 'Бонусы',
       value: '−${formatMoney(bonusUsed)}',
-      valueColor: AppColors.purple,
+      valueColor: AppColors.brandRed,
     ));
   }
   rows.add(SummaryRow(

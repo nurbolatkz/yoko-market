@@ -291,7 +291,7 @@ class _StartScreenState extends State<_StartScreen> {
     final auth = context.watch<AuthProvider>();
 
     if (_pinNeeded == null) {
-      return const ColoredBox(color: AppColors.background);
+      return const ColoredBox(color: AppColors.peachBottom);
     }
 
     if (_pinNeeded!) {

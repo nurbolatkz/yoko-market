@@ -65,7 +65,7 @@ class _SkeletonState extends State<Skeleton>
           width: widget.width,
           height: widget.height,
           decoration: BoxDecoration(
-            color: AppColors.purpleSoft,
+            color: AppColors.peachSoft,
             borderRadius: widget.borderRadius ??
                 BorderRadius.circular(
                     widget.radius ?? widget.height / 2),

@@ -36,7 +36,7 @@ class ProgressCard extends StatelessWidget {
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: AppColors.navy,
+              color: AppColors.ink,
             ),
           ),
         if (subtitle != null) ...[
@@ -55,9 +55,9 @@ class ProgressCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(6),
           child: LinearProgressIndicator(
             value: progress.clamp(0.0, 1.0),
-            backgroundColor: AppColors.purpleSoft,
+            backgroundColor: AppColors.peachSoft,
             valueColor:
-                const AlwaysStoppedAnimation<Color>(AppColors.purple),
+                const AlwaysStoppedAnimation<Color>(AppColors.brandRed),
             minHeight: 8,
           ),
         ),
@@ -79,7 +79,7 @@ class ProgressCard extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.purple,
+                    color: AppColors.brandRed,
                   ),
                 ),
               ),

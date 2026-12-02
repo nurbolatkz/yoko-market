@@ -175,7 +175,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                 'Аккаунт удалён',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
+                      color: AppColors.ink,
                     ),
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -238,7 +238,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: AppColors.navy,
+                    color: AppColors.ink,
                   ),
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -254,7 +254,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
             if (bonusBalance > 0) ...[
               _WarningCard(
                 icon: Icons.monetization_on_outlined,
-                color: const Color(0xFFB45309),
+                color: AppColors.warn,
                 message:
                     'Вы потеряете ${_fmt(bonusBalance)} ₸ YoCoin-бонусов.',
               ),

@@ -43,7 +43,7 @@ class EmptyState extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
-                color: AppColors.navy,
+                color: AppColors.ink,
               ),
             ),
             const SizedBox(height: AppSpacing.x3l),
@@ -57,7 +57,7 @@ class EmptyState extends StatelessWidget {
             style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: AppColors.navy,
+              color: AppColors.ink,
             ),
           ),
           const SizedBox(height: AppSpacing.sm),

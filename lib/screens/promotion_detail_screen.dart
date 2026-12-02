@@ -8,7 +8,10 @@ import 'product_detail_screen.dart';
 import '../services/catalog_api.dart';
 
 class PromotionDetailScreen extends StatefulWidget {
-  const PromotionDetailScreen({super.key, required this.bannerId});
+  const PromotionDetailScreen({super.key, required this.bannerId, this.catalog});
+
+  /// Injected in tests; defaults to [CatalogApi()].
+  final CatalogDataSource? catalog;
 
   final String bannerId;
 
@@ -24,7 +27,7 @@ class _PromotionDetailScreenState extends State<PromotionDetailScreen> {
   String _errorMessage = '';
   bool _actionLoading = false;
 
-  final _catalog = CatalogApi();
+  late final CatalogDataSource _catalog = widget.catalog ?? CatalogApi();
 
   @override
   void initState() {
@@ -82,12 +85,12 @@ class _PromotionDetailScreenState extends State<PromotionDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.peachBottom,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.peachBottom,
         leading: BackButton(
           onPressed: () => Navigator.pop(context),
-          color: AppColors.navy,
+          color: AppColors.ink,
         ),
         title: Text(_appBarTitle),
       ),
@@ -131,7 +134,7 @@ class _LoadingBody extends StatelessWidget {
         height: 36,
         child: CircularProgressIndicator(
           strokeWidth: 3,
-          color: AppColors.purple,
+          color: AppColors.brandRed,
         ),
       ),
     );
@@ -274,7 +277,7 @@ class _ContentBody extends StatelessWidget {
                 Text(
                   title,
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: AppColors.navy,
+                    color: AppColors.ink,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -309,7 +312,7 @@ class _ContentBody extends StatelessWidget {
                   Text(
                     descriptionHeading,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: AppColors.navy,
+                      color: AppColors.ink,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.3,
                     ),
@@ -318,7 +321,7 @@ class _ContentBody extends StatelessWidget {
                   Text(
                     fullDescription,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.navy,
+                      color: AppColors.ink,
                       height: 1.55,
                     ),
                   ),
@@ -383,12 +386,12 @@ class _HighlightsSection extends StatelessWidget {
   final Map<String, dynamic> section;
 
   static Color _parseColor(String? hex) {
-    if (hex == null || hex.isEmpty) return AppColors.purple;
+    if (hex == null || hex.isEmpty) return AppColors.brandRed;
     try {
       final clean = hex.replaceFirst('#', '');
       return Color(int.parse('FF$clean', radix: 16));
     } catch (_) {
-      return AppColors.purple;
+      return AppColors.brandRed;
     }
   }
 
@@ -471,7 +474,7 @@ class _ListSection extends StatelessWidget {
             Text(
               title,
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: AppColors.navy,
+                color: AppColors.ink,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -510,7 +513,7 @@ class _ListItem extends StatelessWidget {
         width: 22,
         height: 22,
         decoration: BoxDecoration(
-          color: AppColors.purple,
+          color: AppColors.brandRed,
           borderRadius: BorderRadius.circular(11),
         ),
         alignment: Alignment.center,
@@ -528,13 +531,13 @@ class _ListItem extends StatelessWidget {
         width: 22,
         height: 22,
         decoration: BoxDecoration(
-          color: AppColors.purpleSoft,
+          color: AppColors.peachSoft,
           borderRadius: BorderRadius.circular(11),
         ),
         alignment: Alignment.center,
         child: const Icon(
           Icons.check_rounded,
-          color: AppColors.purple,
+          color: AppColors.brandRed,
           size: 14,
         ),
       );
@@ -549,7 +552,7 @@ class _ListItem extends StatelessWidget {
           child: Text(
             text,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: AppColors.navy,
+              color: AppColors.ink,
               height: 1.45,
             ),
           ),
@@ -574,11 +577,7 @@ class _PrizeSection extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF6C5CE7), Color(0xFF9B59B6)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        gradient: AppGradients.level,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -641,21 +640,21 @@ class _EndedBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFFFFF3CD),
+      color: AppColors.warnSoft,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
           const Icon(
             Icons.info_outline_rounded,
             size: 18,
-            color: Color(0xFF856404),
+            color: AppColors.warn,
           ),
           const SizedBox(width: 8),
           Flexible(
             child: Text(
               'Акция завершена',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: const Color(0xFF856404),
+                color: AppColors.warn,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -686,7 +685,7 @@ class _HeroImage extends StatelessWidget {
           cacheWidth: physicalW.clamp(800, 2048),
           errorBuilder: (_, _e, _st) => Container(
             height: 200,
-            color: AppColors.homeBackground,
+            color: AppColors.peachBottom,
             alignment: Alignment.center,
             child: const Icon(
               Icons.broken_image_outlined,
@@ -710,13 +709,13 @@ class _BadgeChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.purpleSoft,
+        color: AppColors.peachSoft,
         borderRadius: BorderRadius.circular(AppRadii.button),
       ),
       child: Text(
         label,
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: AppColors.purple,
+          color: AppColors.brandRed,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -741,7 +740,7 @@ class _DateRow extends StatelessWidget {
         Icon(
           Icons.calendar_today_outlined,
           size: 14,
-          color: isEnded ? AppColors.navyMuted : AppColors.purple,
+          color: isEnded ? AppColors.navyMuted : AppColors.brandRed,
         ),
         const SizedBox(width: 6),
         Flexible(

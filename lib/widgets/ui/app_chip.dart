@@ -24,10 +24,10 @@ class AppChip extends StatelessWidget {
           vertical: AppSpacing.sm,
         ),
         decoration: BoxDecoration(
-          color: selected ? AppColors.purple : AppColors.surface,
+          color: selected ? AppColors.brandRed : AppColors.surface,
           borderRadius: AppRadii.chipBorder,
           border: Border.all(
-            color: selected ? AppColors.purple : AppColors.border,
+            color: selected ? AppColors.brandRed : AppColors.border,
           ),
         ),
         child: Text(
@@ -35,7 +35,7 @@ class AppChip extends StatelessWidget {
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : AppColors.navy,
+            color: selected ? Colors.white : AppColors.ink,
           ),
         ),
       ),

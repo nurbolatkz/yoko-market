@@ -4,7 +4,9 @@ import 'package:yokomarket/models/user_address.dart';
 import 'package:yokomarket/services/address_api.dart';
 import 'package:yokomarket/services/checkout_api.dart';
 import 'package:yokomarket/services/legal_settings_api.dart';
+import 'package:yokomarket/services/referral_api.dart';
 import 'package:yokomarket/services/support_api.dart';
+import 'package:yokomarket/services/yocoin_legacy_api.dart';
 
 const demoAddresses = [
   UserAddress(
@@ -134,4 +136,67 @@ class FakeLegalApi extends LegalSettingsApi {
     privacyUrl: 'https://example.kz/privacy',
     termsUrl: 'https://example.kz/terms',
   );
+}
+
+class FakeReferralApi extends ReferralApi {
+  @override
+  Future<ReferralInfo> getOrCreateCode(String token) async =>
+      ReferralInfo.fromJson({
+        'referral_code': 'AIGE-2026',
+        'invite_link': 'https://yomarket.kz/i/AIGE-2026',
+        'bonus_referrer': 300,
+        'bonus_user': 1000,
+      });
+
+  @override
+  Future<ReferralStats> getStats(String token) async => ReferralStats.fromJson({
+    'referred_count': 2,
+    'bonuses_earned': 600,
+    'team': [
+      {'name': 'Асель', 'orders': 3, 'total': 41200},
+      {'name': 'Данияр', 'orders': 1, 'total': 8008},
+    ],
+  });
+}
+
+class FakeLegacyRulesApi extends YoCoinLegacyApi {
+  @override
+  Future<Map<String, dynamic>> getRulesJson() async => {
+    'accrual': {'default_pct': 3, 'min_order_amount': 5000},
+    'redemption': {'max_pct_of_order': 100},
+    'expiry': {'coins_expire': false},
+    'tiers': [
+      {
+        'key': 'base',
+        'label': 'Новичок',
+        'min': 0,
+        'max': 49999,
+        'discount_pct': 0,
+        'free_delivery_threshold': 10000,
+      },
+      {
+        'key': 'bronze',
+        'label': 'Бронза',
+        'min': 50000,
+        'max': 99999,
+        'discount_pct': 3,
+        'free_delivery_threshold': 10000,
+      },
+      {
+        'key': 'silver',
+        'label': 'Серебро',
+        'min': 100000,
+        'max': 199999,
+        'discount_pct': 5,
+        'free_delivery_threshold': 10000,
+      },
+      {
+        'key': 'gold',
+        'label': 'Золото',
+        'min': 200000,
+        'discount_pct': 10,
+        'free_delivery_threshold': 0,
+      },
+    ],
+  };
 }

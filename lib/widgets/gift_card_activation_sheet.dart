@@ -179,7 +179,7 @@ class _ActivationSheetState extends State<_ActivationSheet> {
           Text(
             'Подарок от ${r.fromName}',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 15, color: AppColors.navy),
+            style: const TextStyle(fontSize: 15, color: AppColors.ink),
           ),
         ],
         if (r.message != null && r.message!.isNotEmpty) ...[

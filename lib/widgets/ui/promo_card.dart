@@ -23,7 +23,7 @@ class PromoCard extends StatelessWidget {
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          color: backgroundColor ?? AppColors.yellowSoft,
+          color: backgroundColor ?? AppColors.peachSoft,
           borderRadius: AppRadii.cardBorder,
         ),
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -42,7 +42,7 @@ class PromoCard extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
+                      color: AppColors.ink,
                     ),
                   ),
                   const SizedBox(height: 4),

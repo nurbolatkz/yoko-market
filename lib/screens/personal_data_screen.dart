@@ -128,7 +128,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
         if (allow && context.mounted) Navigator.pop(context);
       },
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.peachBottom,
         appBar: AppBar(
           title: const Text(
             'Личные данные',
@@ -263,7 +263,7 @@ class _NameField extends StatelessWidget {
       textCapitalization: TextCapitalization.words,
       textInputAction: TextInputAction.done,
       style: const TextStyle(
-        color: AppColors.navy,
+        color: AppColors.ink,
         fontSize: 16,
         fontWeight: FontWeight.w500,
       ),
@@ -281,7 +281,7 @@ class _NameField extends StatelessWidget {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.purple, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.brandRed, width: 1.5),
         ),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -317,7 +317,7 @@ class _PhoneField extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       decoration: BoxDecoration(
-        color: AppColors.background,
+        color: AppColors.peachBottom,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.border),
       ),
@@ -353,20 +353,20 @@ class _ErrorBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF0F0),
+        color: AppColors.errorSoft,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFFFCDD2)),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
           const Icon(Icons.error_outline_rounded,
-              size: 16, color: Color(0xFFD32F2F)),
+              size: 16, color: AppColors.error),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               message,
               style: const TextStyle(
-                color: Color(0xFFD32F2F),
+                color: AppColors.error,
                 fontSize: 13,
                 height: 1.4,
               ),
