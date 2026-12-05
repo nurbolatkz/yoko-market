@@ -15,6 +15,7 @@ Future<GiftCardActivation?> showGiftCardActivationSheet(
   BuildContext context, {
   required WalletApi api,
   required String token,
+  String? initialCode,
 }) {
   return showModalBottomSheet<GiftCardActivation>(
     context: context,
@@ -27,23 +28,38 @@ Future<GiftCardActivation?> showGiftCardActivationSheet(
     // YO market accents (cursor, focus border) instead of the old purple.
     builder: (ctx) => Theme(
       data: AppTheme.brandAccent(Theme.of(ctx)),
-      child: _ActivationSheet(api: api, token: token),
+      child: _ActivationSheet(
+        api: api,
+        token: token,
+        initialCode: initialCode,
+      ),
     ),
   );
 }
 
 class _ActivationSheet extends StatefulWidget {
-  const _ActivationSheet({required this.api, required this.token});
+  const _ActivationSheet({
+    required this.api,
+    required this.token,
+    this.initialCode,
+  });
 
   final WalletApi api;
   final String token;
+
+  /// From a `/gift/<code>` link — filled in, the customer confirms.
+  final String? initialCode;
 
   @override
   State<_ActivationSheet> createState() => _ActivationSheetState();
 }
 
 class _ActivationSheetState extends State<_ActivationSheet> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(
+    text: widget.initialCode == null
+        ? ''
+        : Codes.formatGiftCard(Codes.normalize(widget.initialCode!)),
+  );
   bool _loading = false;
   String? _error;
   bool _locked = false;
@@ -133,7 +149,7 @@ class _ActivationSheetState extends State<_ActivationSheet> {
         AppTextField(
           controller: _controller,
           hint: 'XXXX-XXXX-XXXX',
-          autofocus: true,
+          autofocus: widget.initialCode == null,
           enabled: !_locked,
           errorText: _error,
           keyboardType: TextInputType.visiblePassword,

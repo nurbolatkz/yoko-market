@@ -14,6 +14,7 @@ import '../widgets/ui/brand_button.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/skeleton.dart';
 import '../widgets/ui/subpage_header.dart';
+import 'gift_card_screen.dart';
 
 /// «Мой кошелёк»: gift balance, YoCoin with this month's cashback progress,
 /// gift-card activation and the combined history.
@@ -186,6 +187,12 @@ class _WalletScreenState extends State<WalletScreen> {
             balance: wallet.giftBalance,
             expiresAt: wallet.giftExpiresAt,
             onActivate: _activate,
+            onGift: () async {
+              await Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => GiftCardScreen(api: _api)),
+              );
+              _load();
+            },
           ),
           const SizedBox(height: AppSpacing.md),
           _YoCoinBalance(balance: wallet.yocoinBalance),
@@ -293,11 +300,13 @@ class _GiftBalanceCard extends StatelessWidget {
     required this.balance,
     required this.expiresAt,
     required this.onActivate,
+    required this.onGift,
   });
 
   final int balance;
   final DateTime? expiresAt;
   final VoidCallback onActivate;
+  final VoidCallback onGift;
 
   @override
   Widget build(BuildContext context) {
@@ -337,6 +346,17 @@ class _GiftBalanceCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           BrandButton(label: 'Активировать карту', onPressed: onActivate),
+          const SizedBox(height: AppSpacing.sm),
+          TextButton.icon(
+            key: const Key('wallet-gift-give'),
+            onPressed: onGift,
+            icon: const Icon(Icons.card_giftcard_rounded, size: 20),
+            label: const Text('Подарить сертификат'),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.brandRed,
+              minimumSize: const Size.fromHeight(AppSpacing.minTouch),
+            ),
+          ),
         ],
       ),
     );

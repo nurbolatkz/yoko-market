@@ -24,7 +24,7 @@ import 'home_section_screen.dart';
 import 'product_detail_screen.dart';
 import 'promotion_detail_screen.dart';
 import 'yocoin_screen.dart';
-import 'wallet_screen.dart';
+import 'gift_card_screen.dart';
 import '../widgets/ui/brand_chip.dart';
 import '../widgets/connected_product_card.dart';
 
@@ -272,13 +272,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
                               builder: (_) => const DeliveryInfoScreen(),
                             ),
                           ),
-                          // Gift cards live in the wallet; hidden where the
-                          // wallet is not available yet (release, no API).
+                          // Hidden where the wallet is not available yet
+                          // (release, no API).
                           onGiftTap: AppConfig.walletVisible
                               ? () => Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (_) => const WalletScreen(),
+                                      builder: (_) => const GiftCardScreen(),
                                     ),
                                   )
                               : null,

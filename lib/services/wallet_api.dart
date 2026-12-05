@@ -28,6 +28,21 @@ abstract class WalletApi {
   Future<GiftCardActivation> activateGiftCard(String token, String code);
 
   Future<List<SentGiftCard>> getSentGiftCards(String token);
+
+  /// Gift nominals (API_CONTRACT.md › POST /gift-cards/purchase).
+  static const nominals = [5000, 10000, 20000, 50000];
+
+  /// Buys a certificate: to [recipientPhone] (the server texts them), or —
+  /// without it — the buyer gets a code and a link to send themselves.
+  Future<GiftCardPurchase> purchaseGiftCard(
+    String token, {
+    required int amount,
+    String? recipientPhone,
+    String? message,
+  });
+
+  /// Status after paying on Kaspi (code and link once paid).
+  Future<GiftCardPurchase> getGiftCard(String token, int id);
 }
 
 class HttpWalletApi implements WalletApi {
@@ -83,6 +98,35 @@ class HttpWalletApi implements WalletApi {
   }
 
   @override
+  Future<GiftCardPurchase> purchaseGiftCard(
+    String token, {
+    required int amount,
+    String? recipientPhone,
+    String? message,
+  }) async {
+    final resp = await _dio.post<dynamic>(
+      '/gift-cards/purchase',
+      data: {
+        'amount': amount,
+        'recipient_phone': ?recipientPhone,
+        'message': ?message,
+        'payment_method': 'kaspi',
+      },
+      options: ApiClient.bearer(token),
+    );
+    return GiftCardPurchase.fromJson(resp.data as Map<String, dynamic>);
+  }
+
+  @override
+  Future<GiftCardPurchase> getGiftCard(String token, int id) async {
+    final resp = await _dio.get<dynamic>(
+      '/gift-cards/$id',
+      options: ApiClient.bearer(token),
+    );
+    return GiftCardPurchase.fromJson(resp.data as Map<String, dynamic>);
+  }
+
+  @override
   Future<List<SentGiftCard>> getSentGiftCards(String token) async {
     final resp = await _dio.get<dynamic>(
       '/gift-cards/sent',
@@ -123,10 +167,14 @@ class MockWalletApi implements WalletApi {
   static const maxFailedAttempts = 5;
   static const _monthSpent = 62500;
 
-  static const _cards = <String, (int, String?, String?)>{
+  static final _cards = <String, (int, String?, String?)>{
     'K7QM29XTH4PB': (20000, 'Асель', 'С днём рождения малыша!'),
     'DEMA5555CARD': (5000, null, null),
   };
+
+  final List<SentGiftCard> _sent = [];
+  final Map<int, GiftCardPurchase> _purchases = {};
+  int _codeSeq = 0;
 
   int _giftBalance = 0;
   DateTime? _giftExpiresAt;
@@ -266,6 +314,7 @@ class MockWalletApi implements WalletApi {
   Future<List<SentGiftCard>> getSentGiftCards(String token) async {
     await Future<void>.delayed(delay);
     return [
+      ..._sent.reversed,
       SentGiftCard(
         id: 314,
         amount: 10000,
@@ -274,6 +323,72 @@ class MockWalletApi implements WalletApi {
         createdAt: _clock().subtract(const Duration(days: 3)),
       ),
     ];
+  }
+
+  /// Mock payment succeeds at once; the minted code can then be activated
+  /// (try it from another account: the link fills it in).
+  @override
+  Future<GiftCardPurchase> purchaseGiftCard(
+    String token, {
+    required int amount,
+    String? recipientPhone,
+    String? message,
+  }) async {
+    await Future<void>.delayed(delay);
+    if (!WalletApi.nominals.contains(amount)) {
+      final ro = RequestOptions(path: '/gift-cards/purchase');
+      throw DioException(
+        requestOptions: ro,
+        response: Response(
+          requestOptions: ro,
+          statusCode: 422,
+          data: {'detail': 'invalid_amount'},
+        ),
+      );
+    }
+    const a = Codes.alphabet;
+    final n = 1000003 * (++_codeSeq) + _clock().millisecondsSinceEpoch;
+    final code = List.generate(12, (i) => a[(n ~/ (i + 1) + i * 7) % a.length])
+        .join();
+    _cards[code] = (amount, 'Айгерим', message);
+    final id = 400 + _codeSeq;
+    final label = recipientPhone == null ? null : _mask(recipientPhone);
+    _sent.add(
+      SentGiftCard(
+        id: id,
+        amount: amount,
+        recipientLabel: label ?? 'Ссылкой',
+        status: 'sold',
+        createdAt: _clock(),
+      ),
+    );
+    final formatted = Codes.formatGiftCard(code);
+    final p = GiftCardPurchase(
+      id: id,
+      amount: amount,
+      status: 'sold',
+      code: recipientPhone == null ? formatted : null,
+      shareUrl: recipientPhone == null
+          ? '${AppConfig.inviteDomain}/gift/$formatted'
+          : null,
+      recipientLabel: label,
+    );
+    _purchases[id] = p;
+    return p;
+  }
+
+  @override
+  Future<GiftCardPurchase> getGiftCard(String token, int id) async {
+    await Future<void>.delayed(delay);
+    return _purchases[id] ??
+        GiftCardPurchase(id: id, amount: 0, status: 'pending_payment');
+  }
+
+  static String _mask(String phone) {
+    final d = phone.replaceAll(RegExp(r'\D'), '');
+    if (d.length < 4) return phone;
+    return '+7 ${d.substring(1, 4)} ••• ${d.substring(d.length - 4, d.length - 2)} '
+        '${d.substring(d.length - 2)}';
   }
 
   static const _months = [
