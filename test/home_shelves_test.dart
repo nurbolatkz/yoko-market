@@ -57,7 +57,7 @@ void main() {
     expect(File(YoMarketLogo.asset).existsSync(), isTrue);
   });
 
-  testWidgets('short shelves: popular row ≤ 10 cards, no full grid, '
+  testWidgets('short shelves: products row ≤ 10 cards, no full grid, '
       '«Смотреть все товары» at the end', (tester) async {
     await pump(tester);
     final scroll = find.byKey(const Key('home-scroll'));
@@ -83,7 +83,7 @@ void main() {
       findsNothing,
     );
 
-    final popular = find.byKey(const Key('home-row-popular'));
+    final popular = find.byKey(const Key('home-row-products'));
     expect(popular, findsOneWidget);
     final list = tester.widget<ListView>(
       find.descendant(of: popular, matching: find.byType(ListView)),

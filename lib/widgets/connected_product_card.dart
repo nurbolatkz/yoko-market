@@ -15,10 +15,14 @@ class ConnectedProductCard extends StatelessWidget {
     super.key,
     required this.product,
     required this.imageKeyPrefix,
+    this.compact = false,
   });
 
   final Product product;
   final String imageKeyPrefix;
+
+  /// Horizontal card (photo left) — see [AppProductCard.compact].
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +35,7 @@ class ConnectedProductCard extends StatelessWidget {
       cartQty: cartQty,
       isFavorite: wishlist.isFavorite(product.id),
       imageKeyPrefix: imageKeyPrefix,
+      compact: compact,
       onTap: () {
         market.recordView(product);
         Navigator.of(context).push(
