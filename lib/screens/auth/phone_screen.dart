@@ -11,6 +11,7 @@ import '../../services/legal_settings_api.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ui/app_button.dart';
 import 'otp_screen.dart';
+import 'password_screens.dart';
 
 class PhoneScreen extends StatefulWidget {
   const PhoneScreen({
@@ -74,12 +75,55 @@ class _PhoneScreenState extends State<PhoneScreen> {
     // 11 digits starting with 7: full number without '+'
     if (digits.length == 11 && digits.startsWith('7')) return '+$digits';
     // 11 digits starting with 8: legacy RU/KZ format
-    if (digits.length == 11 && digits.startsWith('8')) return '+7${digits.substring(1)}';
+    if (digits.length == 11 && digits.startsWith('8')) {
+      return '+7${digits.substring(1)}';
+    }
     return null; // let backend reject anything else
   }
 
-  int get _digitCount =>
-      _controller.text.replaceAll(RegExp(r'\D'), '').length;
+  int get _digitCount => _controller.text.replaceAll(RegExp(r'\D'), '').length;
+
+  /// Password sign-in on: existing customer → password, new → code +
+  /// password (PasswordAuthFlow). Off: the code-only flow below.
+  bool get _passwordFlow => AppConfig.passwordAuthEnabled && !widget.forgotPin;
+
+  Future<void> _continue() async {
+    if (!_passwordFlow) return _requestOtp();
+    final phone = _toE164(_controller.text);
+    if (phone == null) {
+      setState(() {
+        _fieldError = 'Введите 10 цифр номера (без +7)';
+        _serviceError = null;
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _fieldError = null;
+      _serviceError = null;
+    });
+    try {
+      final ok = await PasswordAuthFlow.start(context, phone);
+      if (ok && mounted) {
+        widget.onSuccess?.call();
+        Navigator.of(context).pop();
+      }
+    } on DioException catch (e) {
+      if (!mounted) return;
+      final detail = _detail(e);
+      setState(() {
+        if (detail == 'invalid_phone') {
+          _fieldError = 'Неверный формат номера.';
+        } else if (detail == 'too_many_requests') {
+          _serviceError = OtpScreen.resendErrorText(e);
+        } else {
+          _serviceError = _mapServiceError(detail);
+        }
+      });
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   Future<void> _requestOtp() async {
     final phone = _toE164(_controller.text);
@@ -96,7 +140,9 @@ class _PhoneScreenState extends State<PhoneScreen> {
       _serviceError = null;
     });
     try {
-      final request = await context.read<AuthProvider>().requestLoginCode(phone);
+      final request = await context.read<AuthProvider>().requestLoginCode(
+        phone,
+      );
       if (!mounted) return;
       final success = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
@@ -127,18 +173,20 @@ class _PhoneScreenState extends State<PhoneScreen> {
   }
 
   String _mapServiceError(String? detail) => switch (detail) {
-    'too_many_requests' => 'Слишком много запросов. Подождите минуту и попробуйте снова.',
+    'too_many_requests' =>
+      'Слишком много запросов. Подождите минуту и попробуйте снова.',
     'sms_not_configured' =>
       'SMS-сервис временно недоступен.\nОбратитесь в поддержку.',
-    'sms_send_failed' => 'Не удалось отправить SMS. Попробуйте снова через минуту.',
-    'otp_send_failed' => 'Не удалось отправить код. Попробуйте снова через минуту.',
+    'sms_send_failed' =>
+      'Не удалось отправить SMS. Попробуйте снова через минуту.',
+    'otp_send_failed' =>
+      'Не удалось отправить код. Попробуйте снова через минуту.',
     _ => 'Ошибка соединения. Проверьте интернет и повторите попытку.',
   };
 
-  static String? _detail(DioException e) =>
-      (e.response?.data is Map)
-          ? (e.response!.data as Map)['detail'] as String?
-          : null;
+  static String? _detail(DioException e) => (e.response?.data is Map)
+      ? (e.response!.data as Map)['detail'] as String?
+      : null;
 
   @override
   Widget build(BuildContext context) {
@@ -177,13 +225,16 @@ class _PhoneScreenState extends State<PhoneScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              AppConfig.otpWhatsapp
+              _passwordFlow
+                  ? 'Войдите по паролю или зарегистрируйтесь — '
+                        'подтвердим номер кодом.'
+                  : AppConfig.otpWhatsapp
                   ? (widget.forgotPin
-                      ? 'Отправим код в WhatsApp для подтверждения личности.'
-                      : 'Отправим код в WhatsApp. Нет WhatsApp — пришлём SMS.')
+                        ? 'Отправим код в WhatsApp для подтверждения личности.'
+                        : 'Отправим код в WhatsApp. Нет WhatsApp — пришлём SMS.')
                   : (widget.forgotPin
-                      ? 'Отправим SMS-код для подтверждения личности.'
-                      : 'Отправим SMS с кодом.'),
+                        ? 'Отправим SMS-код для подтверждения личности.'
+                        : 'Отправим SMS с кодом.'),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppColors.navyMuted,
               ),
@@ -227,23 +278,27 @@ class _PhoneScreenState extends State<PhoneScreen> {
                 }
               },
               onSubmitted: (_) {
-                if (canSubmit) _requestOtp();
+                if (canSubmit) _continue();
               },
             ),
             const SizedBox(height: 20),
             AppButton(
-              label: 'Получить код',
+              key: const Key('phone-continue'),
+              label: _passwordFlow ? 'Продолжить' : 'Получить код',
               loading: _loading,
               variant: canSubmit
                   ? AppButtonVariant.primary
                   : AppButtonVariant.disabled,
-              onPressed: canSubmit ? _requestOtp : null,
+              onPressed: canSubmit ? _continue : null,
             ),
             // ── Service error banner (separate from field format errors) ─
             if (_serviceError != null) ...[
               const SizedBox(height: 16),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.error.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(10),
@@ -292,7 +347,9 @@ class _PhoneScreenState extends State<PhoneScreen> {
 class _PhoneMaskFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
-      TextEditingValue old, TextEditingValue val) {
+    TextEditingValue old,
+    TextEditingValue val,
+  ) {
     var digits = val.text.replaceAll(RegExp(r'\D'), '');
     // Strip leading country code from pasted numbers
     if (digits.length == 11 &&

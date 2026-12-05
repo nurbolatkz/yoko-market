@@ -51,6 +51,10 @@ class AuthService {
     return UserProfile.fromJson(data['user'] as Map<String, dynamic>);
   }
 
+  /// Stores the tokens of a session obtained elsewhere (password sign-in).
+  Future<void> saveSession(String access, String refresh) =>
+      _saveTokens(access, refresh);
+
   Future<String?> tryRefresh() async {
     // If a refresh is already in flight, piggyback on it instead of starting another.
     if (_refreshInFlight != null) return _refreshInFlight!.future;

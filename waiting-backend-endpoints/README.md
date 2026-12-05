@@ -13,6 +13,7 @@
 | Файл | Что | Экраны | Mock-флаг | Приоритет |
 |---|---|---|---|---|
 | [whatsapp-otp.md](whatsapp-otp.md) | Вход по коду из WhatsApp вместо SMS | Телефон, код | — (нужен бэкенд) | **1 — блокирует вход** |
+| [password-auth.md](password-auth.md) | Регистрация и вход по паролю, сброс через WhatsApp / SMS с растущей паузой | Телефон, пароль, код | `PASSWORD_AUTH`, `MOCK_PASSWORD_AUTH` | 1 |
 | [notifications.md](notifications.md) | Лента уведомлений, прочитано, push при смене статуса заказа | Профиль, «Уведомления» | `MOCK_NOTIFICATIONS` | 2 |
 | [loyalty-level.md](loyalty-level.md) | Уровень кэшбэка за месяц, правила | Профиль, «Мой кошелёк» | `MOCK_LOYALTY`, `MOCK_WALLET` | 3 |
 | [gift-cards.md](gift-cards.md) | Подарочные карты: активация, баланс, оплата в заказе, возврат | «Мой кошелёк», оформление | `MOCK_WALLET` | 4 |

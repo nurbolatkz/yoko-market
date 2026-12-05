@@ -22,6 +22,9 @@ class OtpScreen extends StatefulWidget {
     this.onSuccess,
     this.returnResultOnSuccess = false,
     this.fromCheckout = false,
+    this.codeVerifier,
+    this.resendCode,
+    this.purposeLabel,
   });
 
   final String phone;
@@ -37,6 +40,21 @@ class OtpScreen extends StatefulWidget {
 
   /// Passed through from PhoneScreen; may be used by downstream screens.
   final bool fromCheckout;
+
+  /// Registration / password reset: checks the code without signing in
+  /// (`/auth/verify-code`) and pops with what it returns (the ticket).
+  final Future<String> Function(String code)? codeVerifier;
+
+  /// New code for that purpose (same WhatsApp → SMS rules).
+  final Future<OtpRequest> Function(OtpChannel? channel)? resendCode;
+
+  /// Line under the headline, e.g. «для сброса пароля».
+  final String? purposeLabel;
+
+  /// Text for a failed code request — `too_many_requests` with the server's
+  /// `retry_after` becomes «Попробуйте через 58 мин».
+  static String resendErrorText(DioException e) =>
+      _OtpScreenState.resendErrorText(e);
 
   @override
   State<OtpScreen> createState() => _OtpScreenState();
@@ -109,7 +127,11 @@ class _OtpScreenState extends State<OtpScreen> {
 
   Future<void> _verify() async {
     final code = _code.trim();
-    if (code.length != 6 || _loading || _submitted || _tooManyAttempts || _ttlSeconds == 0) {
+    if (code.length != 6 ||
+        _loading ||
+        _submitted ||
+        _tooManyAttempts ||
+        _ttlSeconds == 0) {
       return;
     }
     _submitted = true; // set before setState — blocks any concurrent call
@@ -118,6 +140,13 @@ class _OtpScreenState extends State<OtpScreen> {
       _error = null;
     });
     try {
+      final verifier = widget.codeVerifier;
+      if (verifier != null) {
+        final ticket = await verifier(code);
+        if (!mounted) return;
+        Navigator.of(context).pop(ticket);
+        return;
+      }
       if (widget.returnResultOnSuccess) {
         await context.read<AuthProvider>().verifyOtpSilent(widget.phone, code);
         if (!mounted) return;
@@ -169,9 +198,14 @@ class _OtpScreenState extends State<OtpScreen> {
       _tooManyAttempts = false;
     });
     try {
-      final next = await context
-          .read<AuthProvider>()
-          .requestLoginCode(widget.phone, channel: channel ?? _channel);
+      final wanted = channel ?? _channel;
+      final custom = widget.resendCode;
+      final next = custom != null
+          ? await custom(wanted)
+          : await context.read<AuthProvider>().requestLoginCode(
+              widget.phone,
+              channel: wanted,
+            );
       if (!mounted) return;
       _otpController.clear();
       _hasError = false;
@@ -180,16 +214,15 @@ class _OtpScreenState extends State<OtpScreen> {
       _startTimers(); // fresh TTL and resend cooldown from the server
     } on DioException catch (e) {
       if (!mounted) return;
-      setState(() => _error = _mapResendError(_detail(e)));
+      setState(() => _error = resendErrorText(e));
     } finally {
       if (mounted) setState(() => _resending = false);
     }
   }
 
-  static String? _detail(DioException e) =>
-      (e.response?.data is Map)
-          ? (e.response!.data as Map)['detail'] as String?
-          : null;
+  static String? _detail(DioException e) => (e.response?.data is Map)
+      ? (e.response!.data as Map)['detail'] as String?
+      : null;
 
   String _mapVerifyError(String? detail) => switch (detail) {
     'code_expired' => 'Код истёк. Запросите новый.',
@@ -204,7 +237,9 @@ class _OtpScreenState extends State<OtpScreen> {
       mode: LaunchMode.externalApplication,
     ).catchError((_) => false);
     if (!ok && mounted) {
-      setState(() => _error = 'Не удалось открыть WhatsApp. Откройте его вручную.');
+      setState(
+        () => _error = 'Не удалось открыть WhatsApp. Откройте его вручную.',
+      );
     }
   }
 
@@ -226,12 +261,27 @@ class _OtpScreenState extends State<OtpScreen> {
     _verify();
   }
 
-  String _mapResendError(String? detail) => switch (detail) {
+  /// Resend error text; `too_many_requests` with `retry_after` (the server's
+  /// growing pause) becomes «Попробуйте через 58 мин».
+  static String resendErrorText(DioException e) {
+    final data = e.response?.data;
+    final retry = data is Map ? (data['retry_after'] as num?)?.toInt() : null;
+    if (_detail(e) == 'too_many_requests' && retry != null && retry > 0) {
+      final m = (retry / 60).ceil();
+      final when = m >= 60 ? '${(m / 60).ceil()} ч' : '$m мин';
+      return 'Слишком много попыток. Попробуйте через $when.';
+    }
+    return _mapResendError(_detail(e));
+  }
+
+  static String _mapResendError(String? detail) => switch (detail) {
     'too_many_requests' => 'Слишком много запросов. Подождите минуту.',
-    'whatsapp_not_available' => 'На этом номере нет WhatsApp. Получите код по SMS.',
+    'whatsapp_not_available' =>
+      'На этом номере нет WhatsApp. Получите код по SMS.',
     'otp_send_failed' => 'Не удалось отправить код. Попробуйте через минуту.',
     'sms_not_configured' => 'SMS-сервис временно недоступен.',
-    'sms_send_failed' => 'Не удалось отправить SMS. Попробуйте снова через минуту.',
+    'sms_send_failed' =>
+      'Не удалось отправить SMS. Попробуйте снова через минуту.',
     'invalid_phone' => 'Неверный номер телефона.',
     _ => 'Ошибка соединения. Проверьте сеть.',
   };
@@ -241,19 +291,22 @@ class _OtpScreenState extends State<OtpScreen> {
     final theme = Theme.of(context);
     final codeExpired = _ttlSeconds == 0;
     final canResend = _resendSeconds == 0 && !_resending && !_loading;
-    final canVerify = !_loading && !_tooManyAttempts && !codeExpired && _code.length == 6;
+    final canVerify =
+        !_loading && !_tooManyAttempts && !codeExpired && _code.length == 6;
 
     final viaWhatsApp = _channel == OtpChannel.whatsapp;
     final headline = _hasError
         ? 'Попробуйте ещё раз'
         : viaWhatsApp
-            ? 'Проверьте WhatsApp'
-            : 'Проверьте сообщения';
+        ? 'Проверьте WhatsApp'
+        : 'Проверьте сообщения';
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          _hasError ? 'Неверный код' : (viaWhatsApp ? 'Код из WhatsApp' : 'Код из SMS'),
+          _hasError
+              ? 'Неверный код'
+              : (viaWhatsApp ? 'Код из WhatsApp' : 'Код из SMS'),
         ),
       ),
       body: SingleChildScrollView(
@@ -274,9 +327,12 @@ class _OtpScreenState extends State<OtpScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              viaWhatsApp
-                  ? 'Отправили код в WhatsApp на ${_maskPhone(widget.phone)}'
-                  : 'Отправили SMS с кодом на ${_maskPhone(widget.phone)}',
+              (viaWhatsApp
+                      ? 'Отправили код в WhatsApp на ${_maskPhone(widget.phone)}'
+                      : 'Отправили SMS с кодом на ${_maskPhone(widget.phone)}') +
+                  (widget.purposeLabel != null
+                      ? ' ${widget.purposeLabel}'
+                      : ''),
               key: const Key('otp-sent-to'),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppColors.navyMuted,
@@ -293,7 +349,11 @@ class _OtpScreenState extends State<OtpScreen> {
                 ),
                 child: const Text(
                   'На этом номере нет WhatsApp — отправили код по SMS.',
-                  style: TextStyle(color: AppColors.warn, fontSize: 13, height: 1.4),
+                  style: TextStyle(
+                    color: AppColors.warn,
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
                 ),
               ),
             if (viaWhatsApp) ...[
@@ -337,12 +397,20 @@ class _OtpScreenState extends State<OtpScreen> {
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.shopping_bag_outlined, color: AppColors.brandRed, size: 20),
+                    Icon(
+                      Icons.shopping_bag_outlined,
+                      color: AppColors.brandRed,
+                      size: 20,
+                    ),
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         'Ваши данные сохранятся — после входа вернём вас к оформлению.',
-                        style: TextStyle(color: AppColors.brandRed, fontSize: 13, height: 1.4),
+                        style: TextStyle(
+                          color: AppColors.brandRed,
+                          fontSize: 13,
+                          height: 1.4,
+                        ),
                       ),
                     ),
                   ],
@@ -356,11 +424,18 @@ class _OtpScreenState extends State<OtpScreen> {
                   // Visual cells (non-interactive)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: List.generate(6, (i) => _OtpCell(
-                      char: i < _code.length ? _code[i] : '',
-                      active: !_hasError && !_tooManyAttempts && i == _code.length,
-                      error: _hasError || (_error != null && i < _code.length),
-                    )),
+                    children: List.generate(
+                      6,
+                      (i) => _OtpCell(
+                        char: i < _code.length ? _code[i] : '',
+                        active:
+                            !_hasError &&
+                            !_tooManyAttempts &&
+                            i == _code.length,
+                        error:
+                            _hasError || (_error != null && i < _code.length),
+                      ),
+                    ),
                   ),
                   // Transparent input field that captures keyboard
                   Positioned.fill(
@@ -378,7 +453,12 @@ class _OtpScreenState extends State<OtpScreen> {
                           LengthLimitingTextInputFormatter(6),
                         ],
                         onChanged: (v) {
-                          if (_hasError) setState(() { _hasError = false; _error = null; });
+                          if (_hasError) {
+                            setState(() {
+                              _hasError = false;
+                              _error = null;
+                            });
+                          }
                           setState(() {});
                           if (v.length == 6 && canVerify) _verify();
                         },
@@ -393,7 +473,11 @@ class _OtpScreenState extends State<OtpScreen> {
                 padding: const EdgeInsets.only(top: 10),
                 child: Text(
                   'Слишком много попыток. Запросите новый код через несколько минут.',
-                  style: const TextStyle(color: AppColors.error, fontSize: 13, height: 1.4),
+                  style: const TextStyle(
+                    color: AppColors.error,
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               )
@@ -402,7 +486,11 @@ class _OtpScreenState extends State<OtpScreen> {
                 padding: const EdgeInsets.only(top: 10),
                 child: Text(
                   _error!,
-                  style: const TextStyle(color: AppColors.error, fontSize: 13, height: 1.4),
+                  style: const TextStyle(
+                    color: AppColors.error,
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -410,37 +498,42 @@ class _OtpScreenState extends State<OtpScreen> {
             AppButton(
               label: 'Подтвердить',
               loading: _loading,
-              variant: canVerify ? AppButtonVariant.primary : AppButtonVariant.disabled,
+              variant: canVerify
+                  ? AppButtonVariant.primary
+                  : AppButtonVariant.disabled,
               onPressed: canVerify ? _verify : null,
             ),
             const SizedBox(height: 16),
             Center(
               child: canResend
                   ? (_resending
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : TextButton(
-                          key: const Key('otp-resend'),
-                          onPressed: () => _resend(),
-                          child: Text(
-                            viaWhatsApp
-                                ? 'Отправить код ещё раз в WhatsApp'
-                                : 'Отправить код повторно',
-                            style: const TextStyle(
-                              color: AppColors.brandRed,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : TextButton(
+                            key: const Key('otp-resend'),
+                            onPressed: () => _resend(),
+                            child: Text(
+                              viaWhatsApp
+                                  ? 'Отправить код ещё раз в WhatsApp'
+                                  : 'Отправить код повторно',
+                              style: const TextStyle(
+                                color: AppColors.brandRed,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
                             ),
-                          ),
-                        ))
+                          ))
                   : Text(
                       'Отправить повторно через ${_formatTimer(_resendSeconds)}',
                       key: const Key('otp-resend-timer'),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.navyMuted, fontSize: 13),
+                      style: const TextStyle(
+                        color: AppColors.navyMuted,
+                        fontSize: 13,
+                      ),
                     ),
             ),
             // SMS reserve: only after the same cooldown, so a slow WhatsApp
@@ -474,7 +567,11 @@ class _OtpScreenState extends State<OtpScreen> {
 }
 
 class _OtpCell extends StatelessWidget {
-  const _OtpCell({required this.char, required this.active, required this.error});
+  const _OtpCell({
+    required this.char,
+    required this.active,
+    required this.error,
+  });
   final String char;
   final bool active;
   final bool error;
@@ -484,15 +581,18 @@ class _OtpCell extends StatelessWidget {
     final borderColor = error
         ? AppColors.error
         : active
-            ? AppColors.brandRed
-            : AppColors.border;
+        ? AppColors.brandRed
+        : AppColors.border;
     return Container(
       width: 44,
       height: 56,
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppRadii.inputBorder,
-        border: Border.all(color: borderColor, width: error || active ? 2 : 1.5),
+        border: Border.all(
+          color: borderColor,
+          width: error || active ? 2 : 1.5,
+        ),
       ),
       alignment: Alignment.center,
       child: char.isNotEmpty
@@ -505,12 +605,8 @@ class _OtpCell extends StatelessWidget {
               ),
             )
           : (active
-              ? Container(
-                  width: 2,
-                  height: 24,
-                  color: AppColors.brandRed,
-                )
-              : null),
+                ? Container(width: 2, height: 24, color: AppColors.brandRed)
+                : null),
     );
   }
 }

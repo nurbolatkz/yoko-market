@@ -17,6 +17,18 @@ abstract final class AppConfig {
   /// the WhatsApp gateway: --dart-define=OTP_WHATSAPP=true
   static const otpWhatsapp = bool.fromEnvironment('OTP_WHATSAPP');
 
+  /// Phone + password sign-in (waiting-backend-endpoints/password-auth.md):
+  /// --dart-define=PASSWORD_AUTH=true. Off by default — the code-only flow
+  /// stays until the backend ships the endpoints. On in UI_PREVIEW builds.
+  static const passwordAuth = bool.fromEnvironment('PASSWORD_AUTH');
+  static bool get passwordAuthEnabled => passwordAuth || uiPreview;
+
+  /// Mock until the backend is ready: --dart-define=MOCK_PASSWORD_AUTH=false
+  static const mockPasswordAuth = bool.fromEnvironment(
+    'MOCK_PASSWORD_AUTH',
+    defaultValue: true,
+  );
+
   /// «Уведомления» feed (`/notifications`, waiting-backend-endpoints/
   /// notifications.md). Mock until the backend is ready:
   /// --dart-define=MOCK_NOTIFICATIONS=false
