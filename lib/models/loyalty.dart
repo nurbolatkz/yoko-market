@@ -34,7 +34,10 @@ class LoyaltyRules {
   /// (`tiers[].min` / `discount_pct`, `redemption.max_pct_of_order`).
   factory LoyaltyRules.fromJson(Map<String, dynamic> j) {
     final redemption = j['redemption'];
-    final tiers = (j['tiers'] as List<dynamic>? ?? const [])
+    // `monthly_tiers` — the new monthly cashback model (3 / 5 / 10 %);
+    // `tiers` — the legacy levels, still sent for older app versions.
+    final rawTiers = j['monthly_tiers'] is List ? j['monthly_tiers'] : j['tiers'];
+    final tiers = (rawTiers as List<dynamic>? ?? const [])
         .whereType<Map<String, dynamic>>()
         .map(CashbackTier.fromJson)
         .toList()

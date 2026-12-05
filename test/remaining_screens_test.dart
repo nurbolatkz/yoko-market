@@ -76,6 +76,7 @@ OrderSummary _order() => OrderSummary(
 Map<String, Widget Function()> _screens() => {
   'invite': () => InviteScreen(api: FakeReferralApi()),
   'yocoin': () => YoCoinScreen(api: FakeLegacyRulesApi()),
+  'yocoin-monthly': () => YoCoinScreen(api: FakeMonthlyRulesApi()),
   'personal': () => const PersonalDataScreen(),
   'delete': () => const DeleteAccountScreen(),
   'reorder': () =>
@@ -95,6 +96,22 @@ void main() {
     await _pump(tester, YoCoinScreen(api: FakeLegacyRulesApi()));
     expect(find.text('4 200'), findsOneWidget);
     expect(find.text('Как начисляются YoCoin'), findsOneWidget);
+  });
+
+  testWidgets('YoCoin: monthly cashback levels when the server sends them', (
+    tester,
+  ) async {
+    await _pump(tester, YoCoinScreen(api: FakeMonthlyRulesApi()));
+    await tester.scrollUntilVisible(
+      find.text('Кэшбэк за месяц'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    for (final p in ['Кэшбэк 3 %', 'Кэшбэк 5 %', 'Кэшбэк 10 %']) {
+      expect(find.text(p), findsOneWidget);
+    }
+    expect(find.text('Бронза'), findsNothing);
+    expect(find.text('покупки от 100 000 ₸ в месяц'), findsOneWidget);
   });
 
   for (final (w, scale, platform) in [

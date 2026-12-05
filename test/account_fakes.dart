@@ -200,3 +200,19 @@ class FakeLegacyRulesApi extends YoCoinLegacyApi {
     ],
   };
 }
+
+/// `/loyalty/rules` as served since 2026-12: the monthly model in
+/// `monthly_tiers` next to the legacy fields.
+class FakeMonthlyRulesApi extends FakeLegacyRulesApi {
+  @override
+  Future<Map<String, dynamic>> getRulesJson() async => {
+    ...await super.getRulesJson(),
+    'monthly_tiers': [
+      {'min_monthly_spend': 50000, 'percent': 3, 'label': 'от 50 000 ₸'},
+      {'min_monthly_spend': 100000, 'percent': 5, 'label': 'от 100 000 ₸'},
+      {'min_monthly_spend': 200000, 'percent': 10, 'label': 'от 200 000 ₸'},
+    ],
+    'max_pay_with_bonus_pct': 100,
+    'free_delivery_threshold': 10000,
+  };
+}

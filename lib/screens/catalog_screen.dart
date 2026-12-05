@@ -24,6 +24,9 @@ import 'home_section_screen.dart';
 import 'product_detail_screen.dart';
 import 'promotion_detail_screen.dart';
 import 'yocoin_screen.dart';
+import 'wallet_screen.dart';
+import '../widgets/ui/brand_chip.dart';
+import '../widgets/connected_product_card.dart';
 
 class CatalogScreen extends StatefulWidget {
   const CatalogScreen({
@@ -53,6 +56,9 @@ class CatalogScreen extends StatefulWidget {
 class _CatalogScreenState extends State<CatalogScreen> {
   /// Cards per Home row — a short shelf; «Все» opens the full list.
   static const _rowLimit = MarketProvider.homeRowLimit;
+
+  /// Selected chip of the «Товары» shelf.
+  HomeSection _productsTab = HomeSection.bestsellers;
 
   final TextEditingController _searchCtrl = TextEditingController();
   final ScrollController _scroll = ScrollController();
@@ -134,24 +140,38 @@ class _CatalogScreenState extends State<CatalogScreen> {
       ...l.where((p) => p.inStock),
       ...l.where((p) => !p.inStock),
     ];
-    final popular =
-        inStockFirst(provider.featuredProducts.take(_rowLimit).toList());
-    List<Product> distinct(List<Product> list) {
-      final l = list.take(_rowLimit).toList();
-      final same = l.length == popular.length &&
-          [for (var i = 0; i < l.length; i++) l[i].id == popular[i].id]
-              .every((x) => x);
-      return same ? const [] : l;
-    }
+    // One «Товары» shelf instead of «Популярные» + «Хиты продаж» (for a
+    // shopper both mean «what people buy»): «Хиты продаж» from real sales
+    // (`sort=sales`), the popular order as a fallback; «Новинки» only when
+    // products are flagged `is_new`.
+    final hits = provider.bestSellerProducts.isNotEmpty
+        ? provider.bestSellerProducts
+        : provider.featuredProducts;
+    final productTabs = <HomeSection, List<Product>>{
+      if (hits.isNotEmpty)
+        HomeSection.bestsellers: inStockFirst(hits.take(_rowLimit).toList()),
+      if (!provider.newArrivalsLoading)
+        HomeSection.newArrivals: inStockFirst(
+          provider.newArrivalProducts
+              .where((p) => p.isNew)
+              .take(_rowLimit)
+              .toList(),
+        ),
+    }..removeWhere((_, list) => list.isEmpty);
+    final tab = productTabs.containsKey(_productsTab)
+        ? _productsTab
+        : productTabs.keys.firstOrNull;
+    final productsLoading = provider.featuredLoading && productTabs.isEmpty;
 
-    final bestSellers = provider.bestSellersLoading
-        ? const <Product>[]
-        : inStockFirst(distinct(provider.bestSellerProducts));
-    final newArrivals = provider.newArrivalsLoading
-        ? const <Product>[]
-        : inStockFirst(
-            distinct(provider.newArrivalProducts.where((p) => p.isNew).toList()),
-          );
+    // «Розыгрыш» tile: an active giveaway banner, if the server has one.
+    final now = DateTime.now();
+    final giveaway = provider.banners
+        .where(
+          (b) =>
+              b.promoType == 'giveaway' &&
+              (b.validUntil == null || b.validUntil!.isAfter(now)),
+        )
+        .firstOrNull;
 
     return Scaffold(
       // Below the decorative image the page continues in its bottom colour.
@@ -234,7 +254,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           onSeeAll: widget.onAllCategories ??
                               () => widget.onCategorySelected('All'),
                         ),
-                        const SizedBox(height: AppSpacing.related),
+                        const SizedBox(height: AppSpacing.section),
+                        const _SectionHeader(title: 'Полезное'),
+                        const SizedBox(height: 10),
                         HomeInfoTiles(
                           maxCashbackPercent: provider.maxCashbackPercent,
                           freeDeliveryFrom: provider.freeDeliveryFrom,
@@ -250,6 +272,23 @@ class _CatalogScreenState extends State<CatalogScreen> {
                               builder: (_) => const DeliveryInfoScreen(),
                             ),
                           ),
+                          // Gift cards live in the wallet; hidden where the
+                          // wallet is not available yet (release, no API).
+                          onGiftTap: AppConfig.walletVisible
+                              ? () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const WalletScreen(),
+                                    ),
+                                  )
+                              : null,
+                          raffle: giveaway == null
+                              ? null
+                              : HomeRaffleTile(
+                                  until: giveaway.validUntil,
+                                  prize: giveaway.subtitle,
+                                  onTap: () => _openBanner(giveaway),
+                                ),
                         ),
                         if (specialOffers.isNotEmpty) ...[
                           const SizedBox(height: AppSpacing.section),
@@ -263,50 +302,23 @@ class _CatalogScreenState extends State<CatalogScreen> {
                                 b.hasAction ? _openBannerAction(b) : _openBanner(b),
                           ),
                         ],
-                        if (provider.featuredLoading) ...[
+                        if (productsLoading) ...[
                           const SizedBox(height: AppSpacing.section),
                           const _SkeletonBox(height: 18, width: 160, radius: 6),
                           const SizedBox(height: 10),
                           const _SkeletonHorizontalRow(),
-                        ] else if (popular.isNotEmpty) ...[
+                        ] else if (tab != null) ...[
                           const SizedBox(height: AppSpacing.section),
-                          _SectionHeader(
-                            title: 'Популярные товары',
-                            seeAllKey: const Key('home-all-popular'),
-                            onSeeAll: () => _openSection(HomeSection.popular),
+                          _ProductsHeader(
+                            tabs: productTabs.keys.toList(),
+                            selected: tab,
+                            onSelect: (t) => setState(() => _productsTab = t),
+                            onSeeAll: () => _openSection(tab),
                           ),
                           const SizedBox(height: 10),
                           _HorizontalProductRow(
-                            key: const Key('home-row-popular'),
-                            products: popular,
-                            provider: provider,
-                          ),
-                        ],
-                        if (bestSellers.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.section),
-                          _SectionHeader(
-                            title: 'Хиты продаж',
-                            seeAllKey: const Key('home-all-bestsellers'),
-                            onSeeAll: () => _openSection(HomeSection.bestsellers),
-                          ),
-                          const SizedBox(height: 10),
-                          _HorizontalProductRow(
-                            key: const Key('home-row-bestsellers'),
-                            products: bestSellers,
-                            provider: provider,
-                          ),
-                        ],
-                        if (newArrivals.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.section),
-                          _SectionHeader(
-                            title: 'Новинки',
-                            seeAllKey: const Key('home-all-newArrivals'),
-                            onSeeAll: () => _openSection(HomeSection.newArrivals),
-                          ),
-                          const SizedBox(height: 10),
-                          _HorizontalProductRow(
-                            key: const Key('home-row-new'),
-                            products: newArrivals,
+                            key: const Key('home-row-products'),
+                            products: productTabs[tab]!,
                             provider: provider,
                           ),
                         ],
@@ -314,10 +326,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           const SizedBox(height: AppSpacing.section),
                           const _SectionHeader(title: 'Недавно просмотренные'),
                           const SizedBox(height: 10),
-                          _HorizontalProductRow(
+                          _CompactProductRow(
                             key: const Key('home-row-recent'),
                             products: provider.lastSeenProducts,
-                            provider: provider,
                           ),
                         ],
                         const SizedBox(height: 24),
@@ -714,6 +725,91 @@ class _HorizontalProductRow extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+// ── «Товары» header with chips ────────────────────────────────────────────────
+
+class _ProductsHeader extends StatelessWidget {
+  const _ProductsHeader({
+    required this.tabs,
+    required this.selected,
+    required this.onSelect,
+    required this.onSeeAll,
+  });
+
+  final List<HomeSection> tabs;
+  final HomeSection selected;
+  final ValueChanged<HomeSection> onSelect;
+  final VoidCallback onSeeAll;
+
+  static String _label(HomeSection s) => switch (s) {
+    HomeSection.newArrivals => 'Новинки',
+    _ => 'Хиты продаж',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionHeader(
+          title: 'Товары',
+          seeAllKey: const Key('home-all-products-tab'),
+          onSeeAll: onSeeAll,
+        ),
+        if (tabs.length > 1) ...[
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: AppSpacing.sm,
+            children: [
+              for (final t in tabs)
+                BrandChip(
+                  key: Key('home-chip-${t.name}'),
+                  label: _label(t),
+                  selected: t == selected,
+                  onTap: () => onSelect(t),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ── Recently viewed: compact cards ────────────────────────────────────────────
+
+class _CompactProductRow extends StatelessWidget {
+  const _CompactProductRow({super.key, required this.products});
+
+  final List<Product> products;
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context).width;
+    // ~1.4 cards visible; wider at large text so the name still fits.
+    final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
+    final width = ((screen - 2 * AppSpacing.page) * (scale > 1.3 ? 0.9 : 0.72))
+        .clamp(230.0, 360.0);
+    return SizedBox(
+      height: AppProductCard.compactHeightFor(context),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        padding: EdgeInsets.zero,
+        itemCount: products.length,
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.md),
+        itemBuilder: (_, i) => SizedBox(
+          width: width,
+          child: ConnectedProductCard(
+            product: products[i],
+            imageKeyPrefix: 'home-recent',
+            compact: true,
+          ),
+        ),
       ),
     );
   }
