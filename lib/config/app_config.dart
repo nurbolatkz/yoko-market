@@ -42,17 +42,18 @@ abstract final class AppConfig {
   // Real device on LAN:               --dart-define=API_BASE=http://<LAN_IP>:8010/api/v1
   static const apiBaseUrl = String.fromEnvironment(
     'API_BASE',
-    defaultValue: 'https://dashboard.yoko-sun.kz/api/v1',
+    // Mobile API domain (since 2026-12 the backend is split:
+    // app.yoko-sun.kz — mobile app, dashboard.yoko-sun.kz — manager dashboard).
+    defaultValue: 'https://app.yoko-sun.kz/api/v1',
   );
 
   static String get apiOrigin =>
       apiBaseUrl.replaceFirst(RegExp(r'/api/v1/?$'), '');
 
   // The public-facing domain used in referral invite links and deep links.
-  // The same Django backend serves both dashboard.yoko-sun.kz (admin) and
-  // app.yoko-sun.kz (mobile API + invite links). Invite links use the
-  // mobile-facing domain so Android App Links / iOS Universal Links
-  // verification is against app.yoko-sun.kz, not the admin dashboard.
+  // app.yoko-sun.kz serves the mobile API and the invite / deep links
+  // (Android App Links, iOS Universal Links, AASA); dashboard.yoko-sun.kz is
+  // the manager dashboard only.
   static const inviteDomain = String.fromEnvironment(
     'INVITE_DOMAIN',
     defaultValue: 'https://app.yoko-sun.kz',

@@ -88,9 +88,7 @@ class _YoCoinScreenState extends State<YoCoinScreen> {
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 40),
               sliver: SliverList.list(
-                children: [
-                  _RulesSection(rules: _rules!),
-                ],
+                children: [_RulesSection(rules: _rules!)],
               ),
             ),
         ],
@@ -112,9 +110,7 @@ class _HeroHeader extends StatelessWidget {
     final label = (tierLabel ?? 'Новичок').toUpperCase();
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-      decoration: const BoxDecoration(
-        gradient: AppGradients.level,
-      ),
+      decoration: const BoxDecoration(gradient: AppGradients.level),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -180,20 +176,40 @@ class _RulesSection extends StatelessWidget {
           icon: Icons.trending_up_rounded,
           iconColor: AppColors.success,
           title: 'Как начисляются YoCoin',
-          children: [
-            _RuleRow(
-              text:
-                  'За каждый подтверждённый заказ начисляется ${accrual.defaultPct}% от суммы заказа.',
-            ),
-            _RuleRow(
-              text:
-                  'Начисление применяется при заказе от ${_fmtAmount(accrual.minOrderAmount)} ₸.',
-            ),
-            _RuleRow(
-              text:
-                  'Чем выше ваш уровень — тем больше процент начислений.',
-            ),
-          ],
+          children: rules.monthly
+              // Monthly cashback model (server `monthly_tiers`).
+              ? [
+                  const _RuleRow(
+                    text:
+                        'Кэшбэк зависит от суммы покупок за календарный месяц '
+                        '— уровни ниже.',
+                  ),
+                  const _RuleRow(
+                    text:
+                        'YoCoin начисляются после окончания месяца. '
+                        '1 YoCoin = 1 ₸.',
+                  ),
+                  if ((rules.freeDeliveryThreshold ?? 0) > 0)
+                    _RuleRow(
+                      text:
+                          'Бесплатная доставка от '
+                          '${_fmtAmount(rules.freeDeliveryThreshold!)} ₸.',
+                    ),
+                ]
+              : [
+                  _RuleRow(
+                    text:
+                        'За каждый подтверждённый заказ начисляется ${accrual.defaultPct}% от суммы заказа.',
+                  ),
+                  _RuleRow(
+                    text:
+                        'Начисление применяется при заказе от ${_fmtAmount(accrual.minOrderAmount)} ₸.',
+                  ),
+                  const _RuleRow(
+                    text:
+                        'Чем выше ваш уровень — тем больше процент начислений.',
+                  ),
+                ],
         ),
         const SizedBox(height: 12),
         _RuleCard(
@@ -202,8 +218,7 @@ class _RulesSection extends StatelessWidget {
           title: 'Когда можно использовать',
           children: [
             _RuleRow(
-              text:
-                  'YoCoin списываются при оформлении заказа в разделе «Корзина → Оформить».',
+              text: 'YoCoin списываются при оформлении заказа в разделе «Корзина → Оформить».',
             ),
             _RuleRow(
               text:
@@ -234,13 +249,12 @@ class _RulesSection extends StatelessWidget {
           title: 'При возврате заказа',
           children: [
             _RuleRow(
-              text:
-                  'При отмене заказа начисленные за него YoCoin списываются. Использованные YoCoin возвращаются на баланс.',
+              text: 'При отмене заказа начисленные за него YoCoin списываются. Использованные YoCoin возвращаются на баланс.',
             ),
           ],
         ),
         const SizedBox(height: 20),
-        _TierTable(tiers: rules.tiers),
+        _TierTable(tiers: rules.tiers, monthly: rules.monthly),
       ],
     );
   }
@@ -249,17 +263,18 @@ class _RulesSection extends StatelessWidget {
 // ── Tier table ────────────────────────────────────────────────────────────────
 
 class _TierTable extends StatelessWidget {
-  const _TierTable({required this.tiers});
+  const _TierTable({required this.tiers, this.monthly = false});
 
   final List<_Tier> tiers;
+  final bool monthly;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Уровни лояльности',
+        Text(
+          monthly ? 'Кэшбэк за месяц' : 'Уровни лояльности',
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
@@ -298,6 +313,13 @@ class _TierRow extends StatelessWidget {
     final Color color;
     final String threshold;
     switch (tier.key) {
+      case 'monthly':
+        color = tier.discountPct >= 10
+            ? AppColors.brandRed
+            : tier.discountPct >= 5
+            ? AppColors.brandOrange
+            : AppColors.brandAmber;
+        threshold = 'покупки от ${_fmtAmount(tier.min)} ₸ в месяц';
       case 'bronze':
         color = const Color(0xFFCD7F32);
         threshold = 'от ${_fmtAmount(tier.min)} ₸';
@@ -355,13 +377,12 @@ class _TierRow extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              if (tier.freeDeliveryThreshold == 0)
+              if (tier.freeDeliveryThreshold < 0)
+                const SizedBox.shrink()
+              else if (tier.freeDeliveryThreshold == 0)
                 const Text(
                   'бесплатная доставка',
-                  style: TextStyle(
-                    color: AppColors.success,
-                    fontSize: 11,
-                  ),
+                  style: TextStyle(color: AppColors.success, fontSize: 11),
                 )
               else
                 Text(
@@ -501,8 +522,10 @@ class _ErrorView extends StatelessWidget {
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text('Повторить'),
               style: FilledButton.styleFrom(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -523,6 +546,8 @@ class _LoyaltyRules {
     required this.redemption,
     required this.expiry,
     required this.tiers,
+    this.monthly = false,
+    this.freeDeliveryThreshold,
   });
 
   final _Accrual accrual;
@@ -530,16 +555,49 @@ class _LoyaltyRules {
   final _Expiry expiry;
   final List<_Tier> tiers;
 
-  factory _LoyaltyRules.fromJson(Map<String, dynamic> j) => _LoyaltyRules(
-        accrual: _Accrual.fromJson(j['accrual'] as Map<String, dynamic>),
-        redemption:
-            _Redemption.fromJson(j['redemption'] as Map<String, dynamic>),
-        expiry: _Expiry.fromJson(j['expiry'] as Map<String, dynamic>),
-        tiers: (j['tiers'] as List)
-            .whereType<Map<String, dynamic>>()
-            .map(_Tier.fromJson)
-            .toList(),
-      );
+  /// The server sent the monthly cashback model (`monthly_tiers`, 2026-12);
+  /// otherwise the legacy levels from `tiers`.
+  final bool monthly;
+  final int? freeDeliveryThreshold;
+
+  factory _LoyaltyRules.fromJson(Map<String, dynamic> j) {
+    final monthly = j['monthly_tiers'] is List;
+    final free = (j['free_delivery_threshold'] as num?)?.toInt();
+    final redemption = j['redemption'] is Map<String, dynamic>
+        ? _Redemption.fromJson(j['redemption'] as Map<String, dynamic>)
+        : _Redemption(
+            maxPctOfOrder:
+                (j['max_pay_with_bonus_pct'] as num?)?.toInt() ?? 100,
+          );
+    return _LoyaltyRules(
+      accrual: j['accrual'] is Map<String, dynamic>
+          ? _Accrual.fromJson(j['accrual'] as Map<String, dynamic>)
+          : const _Accrual(defaultPct: 0, minOrderAmount: 0),
+      redemption: redemption,
+      expiry: j['expiry'] is Map<String, dynamic>
+          ? _Expiry.fromJson(j['expiry'] as Map<String, dynamic>)
+          : const _Expiry(coinsExpire: false),
+      tiers: monthly
+          ? [
+              for (final t
+                  in (j['monthly_tiers'] as List)
+                      .whereType<Map<String, dynamic>>())
+                _Tier(
+                  key: 'monthly',
+                  label: 'Кэшбэк ${(t['percent'] as num).toInt()} %',
+                  min: (t['min_monthly_spend'] as num).toInt(),
+                  discountPct: (t['percent'] as num).toInt(),
+                  freeDeliveryThreshold: -1,
+                ),
+            ]
+          : (j['tiers'] as List)
+                .whereType<Map<String, dynamic>>()
+                .map(_Tier.fromJson)
+                .toList(),
+      monthly: monthly,
+      freeDeliveryThreshold: free,
+    );
+  }
 }
 
 class _Accrual {
@@ -547,17 +605,16 @@ class _Accrual {
   final int defaultPct;
   final int minOrderAmount;
   factory _Accrual.fromJson(Map<String, dynamic> j) => _Accrual(
-        defaultPct: (j['default_pct'] as num).toInt(),
-        minOrderAmount: (j['min_order_amount'] as num).toInt(),
-      );
+    defaultPct: (j['default_pct'] as num).toInt(),
+    minOrderAmount: (j['min_order_amount'] as num).toInt(),
+  );
 }
 
 class _Redemption {
   const _Redemption({required this.maxPctOfOrder});
   final int maxPctOfOrder;
-  factory _Redemption.fromJson(Map<String, dynamic> j) => _Redemption(
-        maxPctOfOrder: (j['max_pct_of_order'] as num).toInt(),
-      );
+  factory _Redemption.fromJson(Map<String, dynamic> j) =>
+      _Redemption(maxPctOfOrder: (j['max_pct_of_order'] as num).toInt());
 }
 
 class _Expiry {
@@ -584,14 +641,13 @@ class _Tier {
   final int freeDeliveryThreshold;
 
   factory _Tier.fromJson(Map<String, dynamic> j) => _Tier(
-        key: j['key'] as String,
-        label: j['label'] as String,
-        min: (j['min'] as num).toInt(),
-        max: j['max'] != null ? (j['max'] as num).toInt() : null,
-        discountPct: (j['discount_pct'] as num).toInt(),
-        freeDeliveryThreshold:
-            (j['free_delivery_threshold'] as num).toInt(),
-      );
+    key: j['key'] as String,
+    label: j['label'] as String,
+    min: (j['min'] as num).toInt(),
+    max: j['max'] != null ? (j['max'] as num).toInt() : null,
+    discountPct: (j['discount_pct'] as num).toInt(),
+    freeDeliveryThreshold: (j['free_delivery_threshold'] as num).toInt(),
+  );
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

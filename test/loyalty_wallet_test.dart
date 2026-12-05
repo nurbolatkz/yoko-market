@@ -21,6 +21,39 @@ void main() {
       expect(r.freeDeliveryThreshold, 10000);
     });
 
+    test('live 2026-12 response: monthly_tiers win over legacy tiers', () {
+      // app.yoko-sun.kz/api/v1/loyalty/rules on 05.12.2026 (trimmed): the
+      // backend sends the new model in `monthly_tiers` next to the legacy
+      // `tiers` kept for older app versions.
+      final r = LoyaltyRules.fromJson({
+        'monthly_tiers': [
+          {'min_monthly_spend': 50000, 'percent': 3, 'label': 'от 50 000 ₸'},
+          {'min_monthly_spend': 100000, 'percent': 5, 'label': 'от 100 000 ₸'},
+          {'min_monthly_spend': 200000, 'percent': 10, 'label': 'от 200 000 ₸'},
+        ],
+        'max_pay_with_bonus_pct': 100,
+        'registration_bonus': 1000,
+        'referral_bonus': 300,
+        'free_delivery_threshold': 10000,
+        'accrual': {'default_pct': 5, 'min_order_amount': 5000},
+        'redemption': {'max_pct_of_order': 100},
+        'tiers': [
+          {'key': 'none', 'min': 0, 'max': 19999, 'discount_pct': 5},
+          {'key': 'gold', 'min': 150000, 'max': null, 'discount_pct': 10},
+        ],
+      });
+      expect(r.tiers.map((t) => (t.minMonthlySpend, t.percent)), [
+        (50000, 3),
+        (100000, 5),
+        (200000, 10),
+      ]);
+      expect(r.maxPercent, 10);
+      expect(r.maxPayWithBonusPct, 100);
+      expect(r.registrationBonus, 1000);
+      expect(r.referralBonus, 300);
+      expect(r.freeDeliveryThreshold, 10000);
+    });
+
     test('legacy /loyalty/rules shape still parses', () {
       final r = LoyaltyRules.fromJson({
         'accrual': {'default_pct': 2, 'min_order_amount': 0},
