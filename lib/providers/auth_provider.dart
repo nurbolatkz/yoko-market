@@ -6,18 +6,23 @@ import '../models/otp_request.dart';
 import '../models/user_profile.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import '../services/password_auth_api.dart';
 
 enum AuthState { unknown, guest, authenticated, sessionError, sessionExpired }
 
 class AuthProvider with ChangeNotifier {
-  AuthProvider({AuthService? authService})
-    : _auth = authService ?? AuthService() {
+  AuthProvider({AuthService? authService, PasswordAuthApi? passwordApi})
+    : _auth = authService ?? AuthService(),
+      _passwordApiOverride = passwordApi {
     // Every Dio built by ApiClient refreshes through here on a 401, so a
     // failed refresh also moves the app into sessionExpired/sessionError.
     ApiClient.configure(refresher: ensureFreshToken, reader: getAccessToken);
   }
 
   final AuthService _auth;
+  final PasswordAuthApi? _passwordApiOverride;
+  late final PasswordAuthApi passwordApi =
+      _passwordApiOverride ?? PasswordAuthApi();
 
   AuthState _state = AuthState.unknown;
   AuthState get state => _state;
@@ -83,7 +88,10 @@ class AuthProvider with ChangeNotifier {
   }
 
   Future<UserProfile> patchUser({String? fullName, String? cityCode}) async {
-    final updated = await _auth.patchProfile(fullName: fullName, cityCode: cityCode);
+    final updated = await _auth.patchProfile(
+      fullName: fullName,
+      cityCode: cityCode,
+    );
     _user = updated;
     notifyListeners();
     return updated;
@@ -124,6 +132,73 @@ class AuthProvider with ChangeNotifier {
 
   Future<void> login(String phone, String code) async {
     _user = await _auth.verifyOtp(phone, code);
+    _state = AuthState.authenticated;
+    notifyListeners();
+  }
+
+  // ── Password sign-in (password-auth.md) ──────────────────────────────────
+
+  Future<PhoneStatus> checkPhone(String phone) => passwordApi.checkPhone(phone);
+
+  /// Register / reset code: WhatsApp first when [AppConfig.otpWhatsapp] is on;
+  /// a number without WhatsApp gets an SMS (server says `channel: "sms"`, or
+  /// 422 `whatsapp_not_available` → asked again by SMS here).
+  Future<OtpRequest> requestPurposeCode(
+    String phone,
+    CodePurpose purpose, {
+    OtpChannel? channel,
+  }) async {
+    final wanted =
+        channel ?? (AppConfig.otpWhatsapp ? OtpChannel.whatsapp : null);
+    try {
+      final r = await passwordApi.requestCode(
+        phone,
+        purpose: purpose,
+        channel: wanted,
+      );
+      return wanted == OtpChannel.whatsapp && r.channel == OtpChannel.sms
+          ? r.asWhatsappFallback()
+          : r;
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      final detail = data is Map ? data['detail'] : null;
+      if (wanted == OtpChannel.whatsapp && detail == 'whatsapp_not_available') {
+        final sms = await passwordApi.requestCode(
+          phone,
+          purpose: purpose,
+          channel: OtpChannel.sms,
+        );
+        return sms.asWhatsappFallback();
+      }
+      rethrow;
+    }
+  }
+
+  Future<String> verifyPurposeCode(
+    String phone,
+    String code,
+    CodePurpose purpose,
+  ) => passwordApi.verifyCode(phone, code, purpose);
+
+  Future<void> loginWithPassword(String phone, String password) async =>
+      _apply(await passwordApi.login(phone, password));
+
+  Future<void> register(String phone, String ticket, String password) async =>
+      _apply(await passwordApi.register(phone, ticket, password));
+
+  Future<void> resetPassword(
+    String phone,
+    String ticket,
+    String password,
+  ) async => _apply(await passwordApi.resetPassword(phone, ticket, password));
+
+  Future<void> _apply(AuthSession s) async {
+    try {
+      await _auth.saveSession(s.accessToken, s.refreshToken);
+    } catch (_) {
+      // Secure storage unavailable (tests) — the session still applies.
+    }
+    _user = s.user;
     _state = AuthState.authenticated;
     notifyListeners();
   }
