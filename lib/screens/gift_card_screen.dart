@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/gift_card_activation_sheet.dart';
 import '../widgets/ui/brand_button.dart';
+import '../widgets/ui/app_illustration.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/section_card.dart';
 import '../widgets/ui/skeleton.dart';
@@ -158,6 +159,7 @@ class _GiftCardScreenState extends State<GiftCardScreen> {
       return SingleChildScrollView(
         child: EmptyState(
           key: const Key('gift-error'),
+          illustration: Illustrations.stateOffline,
           icon: const Icon(
             Icons.cloud_off_rounded,
             size: 56,

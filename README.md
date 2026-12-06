@@ -95,6 +95,15 @@ The full backend task list, in priority order:
 The server must list these paths in `/.well-known/apple-app-site-association`
 (see `waiting-backend-endpoints/gift-cards.md`).
 
+### Designer's pictures
+
+Empty states, the Home «Полезное» tiles and gift occasion stickers have
+named slots. Put a PNG named as in the design doc (for example
+`empty_cart.png`, `tile_gift_card.png`, `occasion_baby.png`) into
+`assets/illustrations/` and it appears in the next build; until then the
+screen keeps its icon. Names and sizes: `Illustrations` in
+`lib/widgets/ui/app_illustration.dart`.
+
 ## Quality checks
 
 ```bash

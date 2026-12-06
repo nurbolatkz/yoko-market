@@ -15,6 +15,7 @@ import '../utils/format.dart';
 import '../widgets/checkout/promo_code_field.dart';
 import '../widgets/ui/brand_button.dart';
 import '../widgets/ui/brand_card.dart';
+import '../widgets/ui/app_illustration.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/skeleton.dart';
 import 'delivery_info_screen.dart';
@@ -1405,6 +1406,7 @@ class _ErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     return SingleChildScrollView(
       child: EmptyState(
+        illustration: Illustrations.stateOffline,
         icon: const Icon(
           Icons.cloud_off_rounded,
           size: 56,
@@ -1439,6 +1441,7 @@ class _StockErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     return SingleChildScrollView(
       child: EmptyState(
+        illustration: Illustrations.emptyCart,
         icon: const Icon(
           Icons.remove_shopping_cart_outlined,
           size: 56,

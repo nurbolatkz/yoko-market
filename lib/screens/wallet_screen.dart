@@ -11,6 +11,7 @@ import '../widgets/cashback_progress_card.dart';
 import '../widgets/gift_card_activation_sheet.dart';
 import '../widgets/ui/section_card.dart';
 import '../widgets/ui/brand_button.dart';
+import '../widgets/ui/app_illustration.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/skeleton.dart';
 import '../widgets/ui/subpage_header.dart';
@@ -142,6 +143,7 @@ class _WalletScreenState extends State<WalletScreen> {
     if (!auth.isAuthenticated) {
       return const SingleChildScrollView(
         child: EmptyState(
+          illustration: Illustrations.stateSignIn,
           icon: Icon(
             Icons.lock_outline_rounded,
             size: 56,
@@ -157,6 +159,7 @@ class _WalletScreenState extends State<WalletScreen> {
       return SingleChildScrollView(
         child: EmptyState(
           key: const Key('wallet-error'),
+          illustration: Illustrations.stateOffline,
           icon: const Icon(
             Icons.cloud_off_rounded,
             size: 56,
@@ -216,6 +219,7 @@ class _WalletScreenState extends State<WalletScreen> {
             const SizedBox(height: AppSpacing.section),
             if (_history.isEmpty)
               const EmptyState(
+                illustration: Illustrations.emptyOrders,
                 icon: Icon(
                   Icons.receipt_long_outlined,
                   size: 48,

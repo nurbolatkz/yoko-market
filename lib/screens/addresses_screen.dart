@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import '../widgets/address_form_sheet.dart';
 import '../widgets/profile/profile_extras.dart' show ProfileIconTile;
 import '../widgets/ui/brand_button.dart';
+import '../widgets/ui/app_illustration.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/skeleton.dart';
 import '../widgets/ui/subpage_header.dart';
@@ -262,6 +263,7 @@ class _Body extends StatelessWidget {
       return SingleChildScrollView(
         child: EmptyState(
           key: const Key('addresses-error'),
+          illustration: Illustrations.stateOffline,
           icon: const Icon(
             Icons.cloud_off_rounded,
             size: 56,
@@ -281,6 +283,7 @@ class _Body extends StatelessWidget {
     if (addresses.isEmpty) {
       return const SingleChildScrollView(
         child: EmptyState(
+          illustration: Illustrations.emptyAddresses,
           icon: Icon(
             Icons.location_on_outlined,
             size: 56,

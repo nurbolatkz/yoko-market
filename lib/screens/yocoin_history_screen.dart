@@ -7,6 +7,7 @@ import '../services/yocoin_legacy_api.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/ui/brand_button.dart';
+import '../widgets/ui/app_illustration.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/section_card.dart';
 import '../widgets/ui/skeleton.dart';
@@ -191,6 +192,7 @@ class _YoCoinHistoryScreenState extends State<YoCoinHistoryScreen> {
       return SingleChildScrollView(
         child: EmptyState(
           key: const Key('yocoin-error'),
+          illustration: Illustrations.stateOffline,
           icon: const Icon(
             Icons.cloud_off_rounded,
             size: 56,
@@ -228,6 +230,7 @@ class _YoCoinHistoryScreenState extends State<YoCoinHistoryScreen> {
           _BalanceHeader(balance: _balance),
           if (_items.isEmpty)
             const EmptyState(
+              illustration: Illustrations.emptyCoins,
               icon: Icon(
                 Icons.toll_rounded,
                 size: 56,
@@ -481,6 +484,7 @@ class _GuestPrompt extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const EmptyState(
+            illustration: Illustrations.stateSignIn,
             icon: Icon(
               Icons.toll_rounded,
               size: 56,

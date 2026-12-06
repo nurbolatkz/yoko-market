@@ -16,6 +16,7 @@ import '../widgets/profile/profile_extras.dart';
 import '../widgets/profile/profile_level_card.dart';
 import '../widgets/profile/profile_menu.dart';
 import '../widgets/ui/brand_button.dart';
+import '../widgets/ui/app_illustration.dart';
 import '../widgets/ui/empty_state.dart';
 import 'addresses_screen.dart';
 import 'auth/account_recovery_screen.dart';
@@ -52,6 +53,7 @@ class ProfileScreen extends StatelessWidget {
     if (auth.state == AuthState.sessionExpired) {
       return _Frame(
         child: EmptyState(
+          illustration: Illustrations.stateSignIn,
           icon: const Icon(
             Icons.lock_outline_rounded,
             size: 56,
@@ -68,6 +70,7 @@ class ProfileScreen extends StatelessWidget {
     if (auth.state == AuthState.sessionError) {
       return _Frame(
         child: EmptyState(
+          illustration: Illustrations.stateOffline,
           icon: const Icon(
             Icons.cloud_off_rounded,
             size: 56,

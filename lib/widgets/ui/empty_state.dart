@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
 import 'app_button.dart';
+import 'app_illustration.dart';
 import 'brand_button.dart';
 
 class EmptyState extends StatelessWidget {
@@ -13,6 +15,7 @@ class EmptyState extends StatelessWidget {
     this.onAction,
     this.bottom,
     this.icon,
+    this.illustration,
     this.brandAction = false,
   });
 
@@ -23,6 +26,10 @@ class EmptyState extends StatelessWidget {
   final VoidCallback? onAction;
   final Widget? bottom;
   final Widget? icon;
+
+  /// Designer's picture from [Illustrations] (160 pt). Shown instead of
+  /// [icon] once its file is in `assets/illustrations/`.
+  final String? illustration;
 
   /// YO market screens: gradient [BrandButton] instead of the purple one.
   final bool brandAction;
@@ -48,8 +55,17 @@ class EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.x3l),
           ],
-          if (icon != null) ...[
-            Center(child: icon!),
+          if (icon != null || illustration != null) ...[
+            Center(
+              child: illustration == null
+                  ? icon!
+                  : AppIllustration(
+                      illustration!,
+                      width: 160,
+                      height: 160,
+                      fallback: icon ?? const SizedBox.shrink(),
+                    ),
+            ),
             const SizedBox(height: AppSpacing.xl),
           ],
           Text(

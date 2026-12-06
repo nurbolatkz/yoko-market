@@ -78,6 +78,8 @@ flutter:
     # UI_PREVIEW fixtures only — never referenced by production code paths
     - assets/preview/
     - assets/images/welcome/welcome_hero.webp
+    # Designer's pictures: drop files named as in the design doc here.
+    - assets/illustrations/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

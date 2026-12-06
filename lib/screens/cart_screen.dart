@@ -10,6 +10,7 @@ import '../widgets/connected_product_card.dart';
 import '../widgets/product_image.dart';
 import '../widgets/ui/brand_button.dart';
 import '../widgets/ui/brand_stepper.dart';
+import '../widgets/ui/app_illustration.dart';
 import '../widgets/ui/empty_state.dart';
 import 'auth/phone_screen.dart';
 import 'category_products_screen.dart' show productCardExtent;
@@ -599,6 +600,7 @@ class _EmptyCart extends StatelessWidget {
 
     return SingleChildScrollView(
       child: EmptyState(
+        illustration: Illustrations.emptyCart,
         icon: const Icon(
           Icons.shopping_cart_outlined,
           size: 56,

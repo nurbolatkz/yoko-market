@@ -25,6 +25,7 @@ import 'services/pending_promo.dart';
 import 'services/pending_invite.dart';
 import 'services/preview_auth.dart';
 import 'theme/app_theme.dart';
+import 'widgets/ui/app_illustration.dart';
 
 /// Extracts a referral code from `/invite/{code}` paths.
 String? _codeFromUri(Uri uri) {
@@ -79,6 +80,8 @@ void main() async {
       introShown = true; // on failure, skip intro
     }
   }
+  // Which designer pictures this build carries (assets/illustrations/).
+  await Illustrations.load();
   runApp(YokoMarketApp(introShown: introShown));
 }
 

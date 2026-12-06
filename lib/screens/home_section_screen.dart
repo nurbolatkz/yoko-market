@@ -5,6 +5,7 @@ import '../models/product.dart';
 import '../providers/market_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/connected_product_card.dart';
+import '../widgets/ui/app_illustration.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/error_state.dart';
 import '../widgets/ui/subpage_header.dart';
@@ -79,6 +80,7 @@ class _HomeSectionScreenState extends State<HomeSectionScreen> {
     } else if (items.isEmpty) {
       body = const SingleChildScrollView(
         child: EmptyState(
+          illustration: Illustrations.emptySearch,
           icon: Icon(
             Icons.inventory_2_outlined,
             size: 48,

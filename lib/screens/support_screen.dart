@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/support_api.dart';
 import '../theme/app_theme.dart';
 import '../widgets/profile/profile_menu.dart';
+import '../widgets/ui/app_illustration.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/skeleton.dart';
 import '../widgets/ui/subpage_header.dart';
@@ -128,6 +129,7 @@ class _SupportScreenState extends State<SupportScreen> {
       return SingleChildScrollView(
         child: EmptyState(
           key: const Key('support-error'),
+          illustration: Illustrations.stateOffline,
           icon: const Icon(
             Icons.cloud_off_rounded,
             size: 56,

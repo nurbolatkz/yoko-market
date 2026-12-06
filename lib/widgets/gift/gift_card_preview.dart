@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../models/wallet.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
+import '../ui/app_illustration.dart';
 import '../ui/motion.dart';
 
 /// The certificate as the recipient will see it: chosen background, the
@@ -39,6 +40,11 @@ class GiftCardPreview extends StatelessWidget {
     final greeting = occasion?.greeting;
     final name = recipientName?.trim() ?? '';
     final image = occasion?.imageUrl;
+    // No sticker from the backend → the bundled one, when the designer's
+    // `occasion_<id>.png` is in the build.
+    final local = image == null && occasion != null
+        ? Illustrations.path(Illustrations.occasion(occasion!.id))
+        : null;
 
     final card = AnimatedContainer(
       duration: Motion.reduced(context)
@@ -59,11 +65,20 @@ class GiftCardPreview extends StatelessWidget {
       child: Stack(
         children: [
           // With large text the amount needs the whole width.
-          if (!large || image != null)
+          if (!large || image != null || local != null)
             Positioned(
               right: -8,
               bottom: -12,
-              child: image != null
+              child: local != null
+                  ? Image.asset(
+                      local,
+                      width: 130,
+                      height: 130,
+                      fit: BoxFit.contain,
+                      excludeFromSemantics: true,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    )
+                  : image != null
                   ? SizedBox(
                       width: 130,
                       height: 130,

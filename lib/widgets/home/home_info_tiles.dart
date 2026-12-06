@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
+import '../ui/app_illustration.dart';
 
 /// «Полезное» on Home: equal tiles in a 2-column grid — «Бонусы за покупку»,
 /// «Бесплатная доставка», and when available «Подарочный сертификат» and
@@ -68,7 +69,10 @@ class HomeInfoTiles extends StatelessWidget {
           key: const Key('home-info-gift'),
           title: 'Подарочный сертификат',
           value: 'Подарите близким',
-          art: const _IconArt(Icons.card_giftcard_rounded),
+          art: const _SlotArt(
+            Illustrations.tileGiftCard,
+            Icons.card_giftcard_rounded,
+          ),
           onTap: onGiftTap!,
         ),
       if (r != null)
@@ -78,7 +82,10 @@ class HomeInfoTiles extends StatelessWidget {
           value: r.until != null ? 'до ${_day(r.until!)}' : 'Участвуйте',
           detail: r.prize,
           highlighted: true,
-          art: const _IconArt(Icons.emoji_events_rounded),
+          art: const _SlotArt(
+            Illustrations.tileGiveaway,
+            Icons.emoji_events_rounded,
+          ),
           onTap: r.onTap,
         ),
     ];
@@ -289,8 +296,23 @@ class _AssetArt extends StatelessWidget {
   }
 }
 
-/// Icon in a brand-gradient circle — until the gift / trophy illustrations
-/// are delivered as assets (then swap for [_AssetArt]).
+/// The designer's tile picture once its file is in `assets/illustrations/`,
+/// until then [_IconArt].
+class _SlotArt extends StatelessWidget {
+  const _SlotArt(this.name, this.icon);
+  final String name;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => AppIllustration(
+    name,
+    width: _artSize,
+    height: _artSize,
+    fallback: _IconArt(icon),
+  );
+}
+
+/// Icon in a brand-gradient circle — the stand-in for a missing picture.
 class _IconArt extends StatelessWidget {
   const _IconArt(this.icon);
   final IconData icon;
