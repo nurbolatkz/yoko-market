@@ -4,6 +4,15 @@
         android:label="Yoko Market"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Push (Firebase): white-on-transparent status bar icon, tinted
+             brand red. ic_stat_yo.xml is a stand-in until the designer's
+             ic_stat_yo.png (96×96) replaces it. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_yo" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/push_accent" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

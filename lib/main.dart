@@ -20,10 +20,12 @@ import 'screens/auth/pin_setup_screen.dart';
 import 'screens/main_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'services/fast_login_service.dart';
+import 'services/firebase_push_messaging.dart';
 import 'services/pending_gift.dart';
 import 'services/pending_promo.dart';
 import 'services/pending_invite.dart';
 import 'services/preview_auth.dart';
+import 'services/push_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/ui/app_illustration.dart';
 
@@ -80,6 +82,18 @@ void main() async {
       introShown = true; // on failure, skip intro
     }
   }
+  // Push: only when the build has the Firebase keys (AppConfig).
+  if (AppConfig.pushConfigured && !_isRunningUnderTest() && !kIsWeb) {
+    final push = PushService(FirebasePushMessaging());
+    try {
+      await push.start().timeout(const Duration(seconds: 5));
+      PushService.instance = push;
+    } catch (_) {
+      // No Play Services, no network on first start… — the app runs
+      // without push.
+    }
+  }
+
   // Which designer pictures this build carries (assets/illustrations/).
   await Illustrations.load();
   runApp(YokoMarketApp(introShown: introShown));

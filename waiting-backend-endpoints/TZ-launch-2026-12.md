@@ -22,7 +22,7 @@
 | 5 | `GET /wallet`, `GET /wallet/history` | P1 | 404 |
 | 6 | Новинки (`is_new`) | P1 — данные | 1 товар из 129 |
 | 7 | Баннеры: контент | P2 — данные | эндпоинт работает ✓ |
-| 8 | Уведомления о статусе заказа | P2 | 404 |
+| 8 | Уведомления о статусе заказа и push | P2 | лента 404; push не отправляются |
 | 9 | Подарочные карты и «Подарить сертификат» | P2 | 404 (и `/gift-cards/designs` на 06.12) |
 | 10 | Порог бесплатной доставки | бизнес-решение | 15 000 ₸ на сервере, 10 000 ₸ в Figma |
 | 11 | Розыгрыши: билеты и итоги | P2 | 404 (06.12) |
@@ -252,12 +252,16 @@ curl -s -X POST .../auth/request-otp -H 'Content-Type: application/json' \
 
 ---
 
-## 8. Уведомления о статусе заказа — P2
+## 8. Уведомления о статусе заказа и push — P2
 
 `GET /notifications` → 404. Контракт, модель и когда отправлять push —
 [notifications.md](notifications.md). Минимум к запуску: запись уведомления при смене
 статуса заказа (`confirmed`, `shipped`, `delivered`, `cancelled`) и `GET /notifications`,
 `POST /notifications/read`.
+
+Push: приложение готово (Firebase Messaging, токен в `/mobile/push-token`, переходы по
+нажатию). Нужны Firebase-проект с APNs-ключом и отправка через FCM HTTP v1 —
+[push.md](push.md).
 
 ---
 

@@ -8,8 +8,10 @@ import '../providers/address_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/orders_provider.dart';
 import '../services/legal_settings_api.dart';
+import '../services/push_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/profile/profile_menu.dart';
+import '../widgets/push/push_prompt.dart';
 import '../widgets/ui/subpage_header.dart';
 import 'delete_account_screen.dart';
 import 'dev/ui_gallery_screen.dart';
@@ -27,12 +29,60 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   String _version = '';
   LegalUrls? _legal;
+  PushPermission? _push;
 
   @override
   void initState() {
     super.initState();
     _loadVersion();
     _loadLegal();
+    _loadPush();
+  }
+
+  Future<void> _loadPush() async {
+    final push = PushService.instance;
+    if (push == null) return;
+    try {
+      final p = await push.permission();
+      if (mounted) setState(() => _push = p);
+    } catch (_) {}
+  }
+
+  /// Not asked yet → our sheet, then the system prompt. Answered → the
+  /// switch lives in the phone's settings (iOS asks only once).
+  Future<void> _onPushTap() async {
+    final push = PushService.instance;
+    if (push == null) return;
+    if (_push == PushPermission.notAsked) {
+      final auth = context.read<AuthProvider>();
+      final yes = await showPushAskSheet(context);
+      if (yes != true || !mounted) return;
+      await push.markAsked();
+      final p = await push.enable(await auth.getAccessToken());
+      if (mounted) setState(() => _push = p);
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const Key('settings-push-help'),
+        title: Text(
+          _push == PushPermission.granted
+              ? 'Уведомления включены'
+              : 'Уведомления выключены',
+        ),
+        content: const Text(
+          'Включить или выключить их можно в настройках телефона: '
+          'Настройки › YO market › Уведомления.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Понятно'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _loadVersion() async {
@@ -136,6 +186,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             title: 'Условия использования',
                             onTap: () => _openUrl(legal.termsUrl),
                           ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.section),
+                  ],
+                  if (_push != null && isAuthenticated) ...[
+                    ProfileMenuGroup(
+                      title: 'Уведомления',
+                      children: [
+                        ProfileMenuRow(
+                          key: const Key('settings-push'),
+                          icon: Icons.notifications_active_outlined,
+                          title: 'Push-уведомления',
+                          value: _push == PushPermission.granted
+                              ? 'Включены'
+                              : 'Выключены',
+                          onTap: _onPushTap,
+                        ),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.section),

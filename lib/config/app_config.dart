@@ -51,6 +51,26 @@ abstract final class AppConfig {
   /// UI-preview builds and as soon as `MOCK_WALLET=false`.
   static bool get walletVisible => !mockWallet || kDebugMode || uiPreview;
 
+  /// Push notifications (Firebase Cloud Messaging). Off until the Firebase
+  /// project's keys are passed at build time — no google-services.json or
+  /// GoogleService-Info.plist in the repo:
+  ///   --dart-define=FIREBASE_API_KEY=… --dart-define=FIREBASE_PROJECT_ID=…
+  ///   --dart-define=FIREBASE_SENDER_ID=…
+  ///   --dart-define=FIREBASE_ANDROID_APP_ID=… --dart-define=FIREBASE_IOS_APP_ID=…
+  static const firebaseApiKey = String.fromEnvironment('FIREBASE_API_KEY');
+  static const firebaseProjectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
+  static const firebaseSenderId = String.fromEnvironment('FIREBASE_SENDER_ID');
+  static const firebaseAndroidAppId =
+      String.fromEnvironment('FIREBASE_ANDROID_APP_ID');
+  static const firebaseIosAppId = String.fromEnvironment('FIREBASE_IOS_APP_ID');
+
+  /// True when the Firebase keys for push are in the build.
+  static bool get pushConfigured =>
+      firebaseApiKey.isNotEmpty &&
+      firebaseProjectId.isNotEmpty &&
+      firebaseSenderId.isNotEmpty &&
+      (firebaseAndroidAppId.isNotEmpty || firebaseIosAppId.isNotEmpty);
+
   /// Enable fast login UI (PIN + biometrics).
   /// Enabled by default. To disable for a hotfix build, pass:
   ///   --dart-define=FAST_LOGIN_ENABLED=false

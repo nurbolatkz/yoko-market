@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -7,6 +9,7 @@ import '../models/user_profile.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import '../services/password_auth_api.dart';
+import '../services/push_service.dart';
 
 enum AuthState { unknown, guest, authenticated, sessionError, sessionExpired }
 
@@ -201,9 +204,23 @@ class AuthProvider with ChangeNotifier {
     _user = s.user;
     _state = AuthState.authenticated;
     notifyListeners();
+    // Push to this phone for the new account (no-op without permission).
+    unawaited(PushService.instance?.signedIn(s.accessToken));
+  }
+
+  /// Stop pushes to this phone while the session can still call the API.
+  Future<void> _stopPush() async {
+    final push = PushService.instance;
+    if (push == null) return;
+    String? token;
+    try {
+      token = await getAccessToken();
+    } catch (_) {}
+    await push.signedOut(token);
   }
 
   Future<void> logout() async {
+    await _stopPush();
     await _auth.logout();
     _user = null;
     _state = AuthState.guest;
@@ -211,6 +228,7 @@ class AuthProvider with ChangeNotifier {
   }
 
   Future<void> deleteAccount() async {
+    await _stopPush();
     await _auth.deleteAccount();
     _user = null;
     _state = AuthState.guest;

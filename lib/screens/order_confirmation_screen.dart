@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/checkout_estimate.dart';
 import '../theme/app_theme.dart';
+import '../widgets/push/push_prompt.dart';
 import '../widgets/ui/celebration.dart';
 import 'orders_screen.dart';
 
@@ -38,6 +39,8 @@ class OrderConfirmationScreen extends StatelessWidget {
               const Center(
                 child: SuccessCheck(key: Key('confirm-check')),
               ),
+              // After the first order: offer order-status pushes, once.
+              const PushAskOnce(),
               const SizedBox(height: 24),
               Text(
                 'Заказ оформлен',
