@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:yokomarket/screens/giveaway_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yokomarket/main.dart';
 import 'package:yokomarket/models/banner_item.dart';
@@ -210,6 +211,13 @@ void main() {
     expect(find.byKey(const Key('home-info-delivery')), findsOneWidget);
     expect(find.byKey(const Key('home-info-raffle')), findsOneWidget);
     expect(find.text('Приз: годовой запас подгузников'), findsOneWidget);
+
+    // The tile opens the giveaway screen (tickets, countdown).
+    await tester.tap(find.byKey(const Key('home-info-raffle')));
+    await tester.pumpAndSettle();
+    expect(find.byType(GiveawayScreen), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('giveaway-prize')), findsOneWidget);
   });
 
   testWidgets('no giveaway → no «Розыгрыш» tile', (tester) async {

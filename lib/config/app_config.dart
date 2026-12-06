@@ -35,6 +35,17 @@ abstract final class AppConfig {
   static const mockNotifications =
       bool.fromEnvironment('MOCK_NOTIFICATIONS', defaultValue: true);
 
+  /// «Розыгрыши» (`/giveaways`, waiting-backend-endpoints/giveaways.md).
+  /// Mock until the backend is ready: --dart-define=MOCK_GIVEAWAYS=false
+  static const mockGiveaways =
+      bool.fromEnvironment('MOCK_GIVEAWAYS', defaultValue: true);
+
+  /// Tickets, joining and the Profile «Розыгрыши» list. Hidden in release
+  /// builds while mocked — a giveaway banner then opens the plain promotion
+  /// page, as before.
+  static bool get giveawaysVisible =>
+      !mockGiveaways || kDebugMode || uiPreview;
+
   /// «Мой кошелёк» entry point. Hidden in release builds while the wallet is
   /// mocked, so real users never see demo balances; visible in debug /
   /// UI-preview builds and as soon as `MOCK_WALLET=false`.

@@ -62,11 +62,16 @@ class MoneyText extends StatelessWidget {
 
 /// «12 декабря, 09:00».
 String formatSendAt(DateTime d) {
+  final hh = d.hour.toString().padLeft(2, '0');
+  final mm = d.minute.toString().padLeft(2, '0');
+  return '${formatDayMonth(d)}, $hh:$mm';
+}
+
+/// «15 декабря».
+String formatDayMonth(DateTime d) {
   const months = [
     'января', 'февраля', 'марта', 'апреля', 'мая', 'июня', //
     'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
   ];
-  final hh = d.hour.toString().padLeft(2, '0');
-  final mm = d.minute.toString().padLeft(2, '0');
-  return '${d.day} ${months[d.month - 1]}, $hh:$mm';
+  return '${d.day} ${months[d.month - 1]}';
 }

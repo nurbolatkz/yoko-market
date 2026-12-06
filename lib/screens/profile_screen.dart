@@ -21,6 +21,7 @@ import 'addresses_screen.dart';
 import 'auth/account_recovery_screen.dart';
 import 'auth/phone_screen.dart';
 import 'delivery_info_screen.dart';
+import 'giveaways_screen.dart';
 import 'invite_screen.dart';
 import 'notifications_screen.dart';
 import 'orders_screen.dart';
@@ -416,6 +417,13 @@ class _AuthenticatedViewState extends State<_AuthenticatedView> {
                           ? formatMoney(wallet!.giftBalance)
                           : null,
                       onTap: () => _push(context, const WalletScreen()),
+                    ),
+                  if (AppConfig.giveawaysVisible)
+                    ProfileMenuRow(
+                      key: const Key('profile-giveaways'),
+                      icon: Icons.emoji_events_rounded,
+                      title: 'Розыгрыши',
+                      onTap: () => _push(context, const GiveawaysScreen()),
                     ),
                   ProfileMenuRow(
                     icon: Icons.toll_rounded,
