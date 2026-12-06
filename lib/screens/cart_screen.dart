@@ -15,6 +15,7 @@ import 'auth/phone_screen.dart';
 import 'category_products_screen.dart' show productCardExtent;
 import 'checkout_screen.dart';
 import 'product_detail_screen.dart';
+import '../widgets/ui/motion.dart';
 
 /// «Корзина» in the YO market style (client mockup 18.jpg, 5th screen).
 ///
@@ -383,9 +384,12 @@ class _CartLine extends StatelessWidget {
                               ),
                       ),
                     ),
-                    total: Text(
-                      formatMoney(item.totalPrice.round()),
-                      key: Key('cart-line-total-${p.id}'),
+                    total: CountUpText(
+                      value: item.totalPrice.round(),
+                      format: formatMoney,
+                      fromZero: false,
+                      duration: const Duration(milliseconds: 350),
+                      textKey: Key('cart-line-total-${p.id}'),
                       maxLines: 1,
                       style: const TextStyle(
                         color: AppColors.ink,
@@ -525,9 +529,12 @@ class _CheckoutBar extends StatelessWidget {
           'Итого',
           style: TextStyle(color: AppColors.navyMuted, fontSize: 13),
         ),
-        Text(
-          formatMoney(total),
-          key: const Key('cart-total'),
+        CountUpText(
+          value: total,
+          format: formatMoney,
+          fromZero: false,
+          duration: const Duration(milliseconds: 450),
+          textKey: const Key('cart-total'),
           maxLines: 1,
           style: const TextStyle(
             color: AppColors.ink,

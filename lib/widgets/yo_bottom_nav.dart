@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter, SemanticsRole;
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'ui/cart_flight.dart';
 
 class YoNavItem {
   const YoNavItem({
@@ -10,7 +11,15 @@ class YoNavItem {
     required this.selectedIcon,
     required this.label,
     this.badgeCount = 0,
+    this.anchorKey,
+    this.bounceBadge = false,
   });
+
+  /// Put on the icon (the cart-flight target).
+  final GlobalKey? anchorKey;
+
+  /// Badge bounces when the count grows or a cart flight lands.
+  final bool bounceBadge;
 
   final IconData icon;
   final IconData selectedIcon;
@@ -165,6 +174,9 @@ class _NavButton extends StatelessWidget {
       color: fg,
       size: 24,
     );
+    if (item.anchorKey != null) {
+      icon = KeyedSubtree(key: item.anchorKey, child: icon);
+    }
     if (item.badgeCount > 0) {
       icon = Badge(
         label: Text('${item.badgeCount}'),
@@ -172,6 +184,9 @@ class _NavButton extends StatelessWidget {
         textColor: AppColors.surface,
         child: icon,
       );
+    }
+    if (item.bounceBadge) {
+      icon = CartBadgeBounce(count: item.badgeCount, child: icon);
     }
     final badge = item.badgeCount > 0 ? ', ${item.badgeCount}' : '';
     Widget body = AnimatedContainer(

@@ -196,8 +196,14 @@ class CountUpText extends StatefulWidget {
     this.fromZero = true,
     this.duration = const Duration(milliseconds: 650),
     this.textAlign,
+    this.textKey,
+    this.maxLines,
   });
 
+  final int? maxLines;
+
+  /// Key on the inner [Text] (tests read the shown value through it).
+  final Key? textKey;
   final int value;
   final String Function(int) format;
   final TextStyle? style;
@@ -235,6 +241,8 @@ class _CountUpTextState extends State<CountUpText> {
         curve: Curves.easeOutCubic,
         builder: (context, v, _) => Text(
           widget.format(v.round()),
+          key: widget.textKey,
+          maxLines: widget.maxLines,
           style: widget.style,
           textAlign: widget.textAlign,
         ),
@@ -338,6 +346,102 @@ class _StaggeredEntranceState extends State<StaggeredEntrance>
           end: Offset.zero,
         ).animate(a),
         child: widget.child,
+      ),
+    );
+  }
+}
+
+/// A small number that rolls: up when it grows, down when it shrinks
+/// (cart quantities). Only the current value carries [textKey], so tests and
+/// screen readers always see one number.
+class RollingNumber extends StatefulWidget {
+  const RollingNumber({
+    super.key,
+    required this.value,
+    required this.style,
+    this.textKey,
+    this.semanticsLabel,
+    this.textAlign = TextAlign.center,
+  });
+
+  final int value;
+  final TextStyle style;
+  final Key? textKey;
+  final String? semanticsLabel;
+  final TextAlign textAlign;
+
+  @override
+  State<RollingNumber> createState() => _RollingNumberState();
+}
+
+class _RollingNumberState extends State<RollingNumber>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: 1,
+  );
+  int? _prev;
+  double _dir = 1;
+
+  @override
+  void didUpdateWidget(RollingNumber old) {
+    super.didUpdateWidget(old);
+    if (old.value != widget.value && !Motion.reduced(context)) {
+      _prev = old.value;
+      _dir = widget.value > old.value ? 1 : -1;
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = Text(
+      '${widget.value}',
+      key: widget.textKey,
+      textAlign: widget.textAlign,
+      semanticsLabel: widget.semanticsLabel,
+      style: widget.style,
+    );
+    return ClipRect(
+      child: AnimatedBuilder(
+        animation: _c,
+        child: current,
+        builder: (context, child) {
+          final prev = _prev;
+          if (!_c.isAnimating || prev == null) return child!;
+          final t = Curves.easeOutCubic.transform(_c.value);
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              FractionalTranslation(
+                // New value comes from below when growing, from above when
+                // shrinking.
+                translation: Offset(0, _dir * (1 - t)),
+                child: child,
+              ),
+              FractionalTranslation(
+                translation: Offset(0, -_dir * t),
+                child: ExcludeSemantics(
+                  child: Opacity(
+                    opacity: 1 - t,
+                    child: Text(
+                      '$prev',
+                      textAlign: widget.textAlign,
+                      style: widget.style,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

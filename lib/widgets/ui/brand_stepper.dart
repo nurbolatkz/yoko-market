@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import 'motion.dart';
 
 /// «− 2 +» quantity stepper in the YO market style (client mockup, cart).
 ///
@@ -41,10 +42,9 @@ class BrandStepper extends StatelessWidget {
         ),
         ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 24),
-          child: Text(
-            '$value',
-            key: keyPrefix == null ? null : Key('$keyPrefix-qty'),
-            textAlign: TextAlign.center,
+          child: RollingNumber(
+            value: value,
+            textKey: keyPrefix == null ? null : Key('$keyPrefix-qty'),
             semanticsLabel: 'Количество $value',
             style: const TextStyle(
               color: AppColors.ink,
