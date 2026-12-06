@@ -10,6 +10,7 @@ import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/skeleton.dart';
 import 'auth/phone_screen.dart';
 import 'category_products_screen.dart' show productCardExtent;
+import '../widgets/ui/motion.dart';
 
 /// «Избранное» tab (YO market): large title with the count, the same
 /// product cards as Home and the catalog (heart, price, stock, cart), and a
@@ -72,19 +73,24 @@ class FavoritesScreen extends StatelessWidget {
         ),
       );
     } else {
-      body = GridView.builder(
-        key: const Key('favorites-grid'),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisExtent: productCardExtent(context),
-          crossAxisSpacing: AppSpacing.md,
-          mainAxisSpacing: AppSpacing.md,
-        ),
-        itemCount: products.length,
-        itemBuilder: (context, index) => ConnectedProductCard(
-          product: products[index],
-          imageKeyPrefix: 'favorites',
+      body = StaggerScope(
+        child: GridView.builder(
+          key: const Key('favorites-grid'),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisExtent: productCardExtent(context),
+            crossAxisSpacing: AppSpacing.md,
+            mainAxisSpacing: AppSpacing.md,
+          ),
+          itemCount: products.length,
+          itemBuilder: (context, index) => StaggeredEntrance(
+            index: index,
+            child: ConnectedProductCard(
+              product: products[index],
+              imageKeyPrefix: 'favorites',
+            ),
+          ),
         ),
       );
     }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/product.dart';
@@ -10,7 +11,7 @@ import 'ui/app_product_card.dart';
 
 /// [AppProductCard] wired to cart, wishlist and product details — the same
 /// behaviour wherever a product card is shown.
-class ConnectedProductCard extends StatelessWidget {
+class ConnectedProductCard extends StatefulWidget {
   const ConnectedProductCard({
     super.key,
     required this.product,
@@ -25,7 +26,16 @@ class ConnectedProductCard extends StatelessWidget {
   final bool compact;
 
   @override
+  State<ConnectedProductCard> createState() => _ConnectedProductCardState();
+}
+
+class _ConnectedProductCardState extends State<ConnectedProductCard> {
+  /// One tag per card on screen: the same product may sit in two shelves.
+  final _heroTag = Object();
+
+  @override
   Widget build(BuildContext context) {
+    final product = widget.product;
     final market = context.watch<MarketProvider>();
     final wishlist = context.watch<WishlistProvider>();
     final cartQty = market.cartQuantityFor(product.id);
@@ -34,17 +44,20 @@ class ConnectedProductCard extends StatelessWidget {
       product: product,
       cartQty: cartQty,
       isFavorite: wishlist.isFavorite(product.id),
-      imageKeyPrefix: imageKeyPrefix,
-      compact: compact,
+      imageKeyPrefix: widget.imageKeyPrefix,
+      compact: widget.compact,
+      heroTag: _heroTag,
       onTap: () {
         market.recordView(product);
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => ProductDetailScreen(product: product),
+            builder: (_) =>
+                ProductDetailScreen(product: product, heroTag: _heroTag),
           ),
         );
       },
       onFavorite: () async {
+        if (!wishlist.isFavorite(product.id)) HapticFeedback.selectionClick();
         final token = await context.read<AuthProvider>().getAccessToken();
         wishlist.toggle(product, accessToken: token);
       },

@@ -20,6 +20,7 @@ import 'screens/auth/pin_setup_screen.dart';
 import 'screens/main_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'services/fast_login_service.dart';
+import 'services/pending_gift.dart';
 import 'services/pending_invite.dart';
 import 'services/preview_auth.dart';
 import 'theme/app_theme.dart';
@@ -57,6 +58,8 @@ void main() async {
       if (initial != null) {
         final code = _codeFromUri(initial);
         if (code != null) await PendingInvite.save(code);
+        final gift = PendingGift.codeFromUri(initial);
+        if (gift != null) await PendingGift.save(gift);
       }
     } catch (_) {}
   }
@@ -246,6 +249,11 @@ class _StartScreenState extends State<_StartScreen> {
       AppLinks().uriLinkStream.listen((uri) async {
         final code = _codeFromUri(uri);
         if (code != null) await PendingInvite.save(code);
+        final gift = PendingGift.codeFromUri(uri);
+        if (gift != null) {
+          await PendingGift.save(gift);
+          PendingGift.incoming.value = gift;
+        }
       });
     } catch (_) {}
   }

@@ -16,7 +16,7 @@
 | [password-auth.md](password-auth.md) | Регистрация и вход по паролю, сброс через WhatsApp / SMS с растущей паузой | Телефон, пароль, код | `PASSWORD_AUTH`, `MOCK_PASSWORD_AUTH` | 1 |
 | [notifications.md](notifications.md) | Лента уведомлений, прочитано, push при смене статуса заказа | Профиль, «Уведомления» | `MOCK_NOTIFICATIONS` | 2 |
 | [loyalty-level.md](loyalty-level.md) | Уровень кэшбэка за месяц, правила | Профиль, «Мой кошелёк» | `MOCK_LOYALTY`, `MOCK_WALLET` | 3 |
-| [gift-cards.md](gift-cards.md) | Подарочные карты: активация, баланс, оплата в заказе, возврат | «Мой кошелёк», оформление | `MOCK_WALLET` | 4 |
+| [gift-cards.md](gift-cards.md) | Подарочные карты: активация, баланс, оплата в заказе, возврат; «Подарить другу», ссылка `/gift/<код>` | «Подарочный сертификат», «Мой кошелёк», оформление | `MOCK_WALLET` | 4 |
 
 Открытые бизнес-вопросы (доставка, остатки, оплата и т. д.) — в
 [`docs/launch-readiness.md`](../docs/launch-readiness.md).

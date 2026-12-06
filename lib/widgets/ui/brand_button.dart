@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import 'motion.dart';
 
 /// Primary action in the YO market style: brand gradient, white label.
 /// Disabled = flat border colour with muted label (onPressed == null).
@@ -20,6 +21,10 @@ class BrandButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null || loading;
+    return PressFeedback(enabled: enabled && !loading, child: _button(enabled));
+  }
+
+  Widget _button(bool enabled) {
     return Semantics(
       button: true,
       enabled: enabled && !loading,

@@ -36,8 +36,9 @@
 | GET | `/wallet` | Bearer | WalletScreen, Profile, Checkout | awaiting-backend |
 | GET | `/wallet/history` | Bearer | WalletScreen | awaiting-backend |
 | POST | `/gift-cards/activate` | Bearer | WalletScreen (шит активации) | awaiting-backend |
-| POST | `/gift-cards/purchase` | Bearer | GiftCardPurchaseScreen | awaiting-backend (после интеграции оплаты) |
-| GET | `/gift-cards/sent` | Bearer | GiftCardsScreen | awaiting-backend |
+| POST | `/gift-cards/purchase` | Bearer | GiftPurchaseScreen | awaiting-backend (после интеграции оплаты) |
+| GET | `/gift-cards/{id}` | Bearer | GiftPurchaseScreen («Я оплатил — проверить») | awaiting-backend |
+| GET | `/gift-cards/sent` | Bearer | GiftCardScreen | awaiting-backend |
 
 > Добавляй строку в таблицу при каждом новом эндпоинте. Ниже размещай полное описание секцией.
 
@@ -714,7 +715,7 @@ Query: `?cursor=<id>&limit=20`
 
 **Статус:** awaiting-backend (зависит от интеграции Kaspi / Halyk)  
 **Авторизация:** Bearer token  
-**Используется в:** GiftCardPurchaseScreen («Подарить карту»)  
+**Используется в:** GiftPurchaseScreen («Подарить сертификат»)  
 **Mock-флаг:** `MOCK_WALLET=true`
 
 #### Запрос
@@ -725,9 +726,47 @@ Query: `?cursor=<id>&limit=20`
 
 #### Успешный ответ (201)
 ```json
-{"gift_card_id": 314, "payment_url": "https://…", "code": null}
+{"gift_card_id": 314, "status": "pending_payment", "payment_url": "https://…", "code": null, "share_url": null, "recipient_label": null}
 ```
-> `code` возвращается только после успешной оплаты и только если `recipient_phone` не указан. Получатель с номером телефона получает SMS/push, баланс зачисляется при входе.
+> Приложение открывает `payment_url` (Kaspi). После оплаты статус меняется на `sold` — приложение узнаёт это через `GET /gift-cards/{id}`.
+> `code` и `share_url` возвращаются только после оплаты и только если `recipient_phone` не указан. Получатель с номером телефона получает SMS/push, баланс зачисляется при входе.
+
+#### Коды ошибок
+| Код | Тело | Когда |
+|---|---|---|
+| 422 | `{"detail": "invalid_amount"}` | Сумма не из списка номиналов |
+| 422 | `{"detail": "invalid_phone"}` | `recipient_phone` не в формате `+7XXXXXXXXXX` |
+| 422 | `{"detail": "message_too_long"}` | `message` длиннее 120 символов |
+
+---
+
+### GET /gift-cards/{id}
+
+**Статус:** awaiting-backend  
+**Авторизация:** Bearer token (только покупатель карты)  
+**Используется в:** GiftPurchaseScreen — после возврата из Kaspi и по кнопке «Я оплатил — проверить»  
+**Mock-флаг:** `MOCK_WALLET=true`
+
+#### Успешный ответ (200)
+```json
+{
+  "gift_card_id": 314,
+  "amount": 20000,
+  "status": "sold",
+  "payment_url": null,
+  "code": "K7QM29XTH4PB",
+  "share_url": "https://app.yoko-sun.kz/gift/K7QM-29XT-H4PB",
+  "recipient_label": null
+}
+```
+`status`: `pending_payment` → `sold` → `activated` / `partially_used` / `used` / `expired`.
+`code` и `share_url` — только когда оплачено и получатель не указан (покупатель отправит сам).
+Если указан `recipient_phone`, `code` = `null`, `recipient_label` = `"+7 701 ••• 45 67"`.
+
+#### Коды ошибок
+| Код | Тело | Когда |
+|---|---|---|
+| 404 | `{"detail": "not_found"}` | Нет такой карты или она куплена другим пользователем |
 
 ---
 
@@ -735,7 +774,7 @@ Query: `?cursor=<id>&limit=20`
 
 **Статус:** awaiting-backend  
 **Авторизация:** Bearer token  
-**Используется в:** GiftCardsScreen («Подарочные карты» → «Отправленные»)  
+**Используется в:** GiftCardScreen («Подарочный сертификат» → «Вы подарили»)  
 **Mock-флаг:** `MOCK_WALLET=true`
 
 #### Успешный ответ (200)

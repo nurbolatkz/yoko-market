@@ -4,7 +4,11 @@ import '../../models/product.dart';
 import '../../models/product_attributes.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
+
+import 'package:flutter/services.dart';
+
 import '../product_image.dart';
+import 'motion.dart';
 
 /// Product card of the YO market design, refined after the 2026-12 review:
 ///
@@ -34,7 +38,12 @@ class AppProductCard extends StatelessWidget {
     this.onIncrement,
     required this.imageKeyPrefix,
     this.compact = false,
+    this.heroTag,
   });
+
+  /// Shared with [ProductDetailScreen] so the photo flies into the detail
+  /// page. Must be unique among the cards on screen.
+  final Object? heroTag;
 
   final Product product;
   final int cartQty;
@@ -102,206 +111,212 @@ class AppProductCard extends StatelessWidget {
     final sizeText = ProductAttributes.of(product).join(' · ');
     final meta = [sizeText, if (soldOut) 'Нет в наличии'].join('\n').trim();
 
-    return InkWell(
-      borderRadius: AppRadii.cardBorder,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(_padding),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: AppRadii.cardBorder,
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.brandOrange.withValues(alpha: 0.06),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Photo + badges ────────────────────────────────────────
-            AspectRatio(
-              aspectRatio: _photoAspect,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      // Photos have their own white background — no tinted
-                      // box, no border, no fading.
-                      child: ProductImage(
-                        key: Key('$imageKeyPrefix-product-image-${product.id}'),
-                        imageUrl: product.imageUrl,
-                        background: AppColors.surface,
-                        padding: EdgeInsets.zero,
-                      ),
-                    ),
-                  ),
-                  if (hasDiscount)
-                    Positioned(
-                      top: 4,
-                      left: 4,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: const BoxDecoration(
-                          gradient: AppGradients.brand,
-                          borderRadius: BorderRadius.all(Radius.circular(8)),
-                        ),
-                        child: Text(
-                          '−$discPct %',
-                          style: const TextStyle(
-                            color: AppColors.surface,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  Positioned(
-                    top: -4,
-                    right: -4,
-                    child: Semantics(
-                      button: true,
-                      label: isFavorite
-                          ? 'Убрать из избранного'
-                          : 'В избранное',
-                      excludeSemantics: true,
-                      child: GestureDetector(
-                        onTap: onFavorite,
-                        behavior: HitTestBehavior.opaque,
-                        child: SizedBox(
-                          width: AppSpacing.minTouch,
-                          height: AppSpacing.minTouch,
-                          child: Icon(
-                            isFavorite
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            size: 22,
-                            color: isFavorite
-                                ? AppColors.brandRed
-                                : AppColors.ink,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+    return PressFeedback(
+      scale: 0.98,
+      child: InkWell(
+        borderRadius: AppRadii.cardBorder,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(_padding),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: AppRadii.cardBorder,
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.brandOrange.withValues(alpha: 0.06),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
               ),
-            ),
-            const SizedBox(height: 8),
-            // ── Price + Add / Stepper (same height on every card) ─────
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 36),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: formatMoney(product.price.round()),
-                              style: TextStyle(
-                                color: hasDiscount
-                                    ? AppColors.brandRed
-                                    : AppColors.ink,
-                                fontSize: _priceSize,
-                                // Fixed line height: ₸ comes from the
-                                // fallback font, whose line box is taller.
-                                height: 1.2,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            if (hasDiscount)
-                              TextSpan(
-                                text:
-                                    '  ${formatMoney(product.originalPrice!.round())}',
-                                style: const TextStyle(
-                                  color: AppColors.navyMuted,
-                                  fontSize: 12,
-                                  height: 1.2,
-                                  decoration: TextDecoration.lineThrough,
-                                ),
-                              ),
-                          ],
-                        ),
-                        maxLines: 1,
-                      ),
-                    ),
-                  ),
-                  if (!soldOut) ...[
-                    const SizedBox(width: 6),
-                    cartQty > 0
-                        ? _CardStepper(
-                            qty: cartQty,
-                            canIncrement: onIncrement != null,
-                            onDecrement: onDecrement,
-                            onIncrement: onIncrement,
-                          )
-                        : _CardAddButton(
-                            key: Key('add-${product.id}'),
-                            canAdd: canAdd,
-                            onTap: onAdd,
-                          ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 4),
-            // ── Name ───────────────────────────────────────────────────
-            Text(
-              product.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppColors.ink,
-                fontSize: _nameSize,
-                fontWeight: FontWeight.w500,
-                height: 1.25,
-              ),
-            ),
-            // ── Size · stock (real data only) ──────────────────────────
-            if (meta.isNotEmpty) ...[
-              const SizedBox(height: 2),
-              // Stock status keeps its own line, so long attributes can
-              // never push «Нет в наличии» out of the card.
-              Semantics(
-                key: Key('$imageKeyPrefix-meta-${product.id}'),
-                label: meta.replaceAll('\n', ', '),
-                excludeSemantics: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ── Photo + badges ────────────────────────────────────────
+              AspectRatio(
+                aspectRatio: _photoAspect,
+                child: Stack(
                   children: [
-                    if (sizeText.isNotEmpty)
-                      Text(
-                        sizeText,
-                        maxLines: soldOut ? 1 : 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: _metaStyle,
+                    Positioned.fill(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        // Photos have their own white background — no tinted
+                        // box, no border, no fading.
+                        child: _hero(
+                          ProductImage(
+                            key: Key(
+                              '$imageKeyPrefix-product-image-${product.id}',
+                            ),
+                            imageUrl: product.imageUrl,
+                            background: AppColors.surface,
+                            padding: EdgeInsets.zero,
+                          ),
+                        ),
                       ),
-                    if (soldOut)
-                      Text(
-                        'Нет в наличии',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: _metaStyle.copyWith(color: AppColors.warn),
+                    ),
+                    if (hasDiscount)
+                      Positioned(
+                        top: 4,
+                        left: 4,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: const BoxDecoration(
+                            gradient: AppGradients.brand,
+                            borderRadius: BorderRadius.all(Radius.circular(8)),
+                          ),
+                          child: Text(
+                            '−$discPct %',
+                            style: const TextStyle(
+                              color: AppColors.surface,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                       ),
+                    Positioned(
+                      top: -4,
+                      right: -4,
+                      child: Semantics(
+                        button: true,
+                        label: isFavorite
+                            ? 'Убрать из избранного'
+                            : 'В избранное',
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          onTap: onFavorite,
+                          behavior: HitTestBehavior.opaque,
+                          child: SizedBox(
+                            width: AppSpacing.minTouch,
+                            height: AppSpacing.minTouch,
+                            child: Center(
+                              child: FavoriteHeart(isFavorite: isFavorite),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
+              const SizedBox(height: 8),
+              // ── Price + Add / Stepper (same height on every card) ─────
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 36),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: formatMoney(product.price.round()),
+                                style: TextStyle(
+                                  color: hasDiscount
+                                      ? AppColors.brandRed
+                                      : AppColors.ink,
+                                  fontSize: _priceSize,
+                                  // Fixed line height: ₸ comes from the
+                                  // fallback font, whose line box is taller.
+                                  height: 1.2,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              if (hasDiscount)
+                                TextSpan(
+                                  text:
+                                      '  ${formatMoney(product.originalPrice!.round())}',
+                                  style: const TextStyle(
+                                    color: AppColors.navyMuted,
+                                    fontSize: 12,
+                                    height: 1.2,
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          maxLines: 1,
+                        ),
+                      ),
+                    ),
+                    if (!soldOut) ...[
+                      const SizedBox(width: 6),
+                      cartQty > 0
+                          ? _CardStepper(
+                              qty: cartQty,
+                              canIncrement: onIncrement != null,
+                              onDecrement: onDecrement,
+                              onIncrement: onIncrement,
+                            )
+                          : _CardAddButton(
+                              key: Key('add-${product.id}'),
+                              canAdd: canAdd,
+                              onTap: onAdd,
+                            ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 4),
+              // ── Name ───────────────────────────────────────────────────
+              Text(
+                product.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.ink,
+                  fontSize: _nameSize,
+                  fontWeight: FontWeight.w500,
+                  height: 1.25,
+                ),
+              ),
+              // ── Size · stock (real data only) ──────────────────────────
+              if (meta.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                // Stock status keeps its own line, so long attributes can
+                // never push «Нет в наличии» out of the card.
+                Semantics(
+                  key: Key('$imageKeyPrefix-meta-${product.id}'),
+                  label: meta.replaceAll('\n', ', '),
+                  excludeSemantics: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (sizeText.isNotEmpty)
+                        Text(
+                          sizeText,
+                          maxLines: soldOut ? 1 : 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: _metaStyle,
+                        ),
+                      if (soldOut)
+                        Text(
+                          'Нет в наличии',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _metaStyle.copyWith(color: AppColors.warn),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
+  }
+
+  Widget _hero(Widget photo) {
+    final tag = heroTag;
+    return tag == null ? photo : Hero(tag: tag, child: photo);
   }
 
   Widget _compact(BuildContext context) {
@@ -311,132 +326,134 @@ class AppProductCard extends StatelessWidget {
         product.originalPrice != null && product.originalPrice! > product.price;
     return Semantics(
       container: true,
-      child: InkWell(
-        borderRadius: AppRadii.cardBorder,
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(_padding),
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: AppRadii.cardBorder,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: SizedBox(
-                  width: _compactPhoto,
-                  height: _compactPhoto,
-                  child: ProductImage(
-                    key: Key('$imageKeyPrefix-product-image-${product.id}'),
-                    imageUrl: product.imageUrl,
-                    background: AppColors.surface,
-                    padding: EdgeInsets.zero,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            product.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.ink,
-                              fontSize: _nameSize,
-                              fontWeight: FontWeight.w500,
-                              height: 1.25,
-                            ),
-                          ),
-                        ),
-                        Semantics(
-                          button: true,
-                          label: isFavorite
-                              ? 'Убрать из избранного'
-                              : 'В избранное',
-                          excludeSemantics: true,
-                          child: GestureDetector(
-                            onTap: onFavorite,
-                            behavior: HitTestBehavior.opaque,
-                            // 44 pt target; the icon sits in its corner.
-                            child: SizedBox(
-                              width: AppSpacing.minTouch,
-                              height: 34,
-                              child: Align(
-                                alignment: Alignment.topRight,
-                                child: Icon(
-                                  isFavorite
-                                      ? Icons.favorite_rounded
-                                      : Icons.favorite_border_rounded,
-                                  size: 20,
-                                  color: isFavorite
-                                      ? AppColors.brandRed
-                                      : AppColors.ink,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 36),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                formatMoney(product.price.round()),
-                                maxLines: 1,
-                                style: TextStyle(
-                                  color: hasDiscount
-                                      ? AppColors.brandRed
-                                      : AppColors.ink,
-                                  fontSize: 16,
-                                  height: 1.2,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          if (soldOut)
-                            Text(
-                              'Нет в наличии',
-                              style: _metaStyle.copyWith(color: AppColors.warn),
-                            )
-                          else if (cartQty > 0)
-                            _CardStepper(
-                              qty: cartQty,
-                              canIncrement: onIncrement != null,
-                              onDecrement: onDecrement,
-                              onIncrement: onIncrement,
-                            )
-                          else
-                            _CardAddButton(
-                              key: Key('add-compact-${product.id}'),
-                              canAdd: canAdd,
-                              onTap: onAdd,
-                            ),
-                        ],
+      child: PressFeedback(
+        scale: 0.98,
+        child: InkWell(
+          borderRadius: AppRadii.cardBorder,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(_padding),
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: AppRadii.cardBorder,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: SizedBox(
+                    width: _compactPhoto,
+                    height: _compactPhoto,
+                    child: _hero(
+                      ProductImage(
+                        key: Key('$imageKeyPrefix-product-image-${product.id}'),
+                        imageUrl: product.imageUrl,
+                        background: AppColors.surface,
+                        padding: EdgeInsets.zero,
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              product.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppColors.ink,
+                                fontSize: _nameSize,
+                                fontWeight: FontWeight.w500,
+                                height: 1.25,
+                              ),
+                            ),
+                          ),
+                          Semantics(
+                            button: true,
+                            label: isFavorite
+                                ? 'Убрать из избранного'
+                                : 'В избранное',
+                            excludeSemantics: true,
+                            child: GestureDetector(
+                              onTap: onFavorite,
+                              behavior: HitTestBehavior.opaque,
+                              // 44 pt target; the icon sits in its corner.
+                              child: SizedBox(
+                                width: AppSpacing.minTouch,
+                                height: 34,
+                                child: Align(
+                                  alignment: Alignment.topRight,
+                                  child: FavoriteHeart(
+                                    isFavorite: isFavorite,
+                                    size: 20,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 36),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  formatMoney(product.price.round()),
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: hasDiscount
+                                        ? AppColors.brandRed
+                                        : AppColors.ink,
+                                    fontSize: 16,
+                                    height: 1.2,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            if (soldOut)
+                              Text(
+                                'Нет в наличии',
+                                style: _metaStyle.copyWith(
+                                  color: AppColors.warn,
+                                ),
+                              )
+                            else if (cartQty > 0)
+                              _CardStepper(
+                                qty: cartQty,
+                                canIncrement: onIncrement != null,
+                                onDecrement: onDecrement,
+                                onIncrement: onIncrement,
+                              )
+                            else
+                              _CardAddButton(
+                                key: Key('add-compact-${product.id}'),
+                                canAdd: canAdd,
+                                onTap: onAdd,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -543,13 +560,18 @@ class _CardAddButtonState extends State<_CardAddButton> {
       onTapDown: (_) => setState(() => _pressed = true),
       onTapUp: (_) {
         setState(() => _pressed = false);
-        widget.onTap?.call();
+        if (widget.onTap != null) {
+          HapticFeedback.lightImpact();
+          widget.onTap!();
+        }
       },
       onTapCancel: () => setState(() => _pressed = false),
       child: AnimatedScale(
-        scale: (_pressed && widget.canAdd) ? 0.86 : 1.0,
-        duration: const Duration(milliseconds: 90),
-        curve: Curves.easeInOut,
+        scale: (_pressed && widget.canAdd && !Motion.reduced(context))
+            ? 0.86
+            : 1.0,
+        duration: _pressed ? Motion.press : Motion.release,
+        curve: _pressed ? Curves.easeOut : Motion.spring,
         child: Semantics(
           button: true,
           enabled: widget.canAdd,

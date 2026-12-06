@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_config.dart';
 import '../providers/market_provider.dart';
+import '../services/pending_gift.dart';
 import '../theme/app_theme.dart';
 import '../providers/wishlist_provider.dart';
 import 'catalog_screen.dart';
 import 'cart_screen.dart';
 import 'favorites_screen.dart';
+import 'gift_card_screen.dart';
 import 'home_section_screen.dart';
 import 'categories_screen.dart';
 import 'category_products_screen.dart';
@@ -25,9 +28,46 @@ class _MainScreenState extends State<MainScreen> {
   static const _catalogTab = 1;
   int _currentIndex = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    PendingGift.incoming.addListener(_onGiftLink);
+    // Cold start from a /gift/<code> link.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final code = await PendingGift.consume();
+      if (code != null) _openGift(code);
+    });
+  }
+
+  @override
+  void dispose() {
+    PendingGift.incoming.removeListener(_onGiftLink);
+    _catalogHeroes.dispose();
+    super.dispose();
+  }
+
+  void _onGiftLink() {
+    final code = PendingGift.incoming.value;
+    if (code == null) return;
+    PendingGift.incoming.value = null;
+    PendingGift.consume();
+    _openGift(code);
+  }
+
+  /// `/gift/<code>`: the certificate screen with the activation sheet open.
+  void _openGift(String code) {
+    if (!mounted || !AppConfig.walletVisible) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => GiftCardScreen(initialCode: code)),
+    );
+  }
+
   /// The Catalog tab has its own Navigator, so a category or search opened
   /// in it keeps the bottom bar visible and supports swipe/back to the grid.
   final _catalogNav = GlobalKey<NavigatorState>();
+
+  /// Nested navigators need their own controller for photo Hero flights.
+  final _catalogHeroes = HeroController();
 
   /// Switch to the Catalog tab at its root, then optionally push [page].
   void _openInCatalog([Widget? page]) {
@@ -87,6 +127,7 @@ class _MainScreenState extends State<MainScreen> {
         onPopWithResult: (_) => _catalogNav.currentState?.maybePop(),
         child: Navigator(
           key: _catalogNav,
+          observers: [_catalogHeroes],
           onGenerateRoute: (settings) => MaterialPageRoute(
             settings: settings,
             builder: (_) => const CategoriesScreen(),

@@ -163,3 +163,48 @@ class GiftCardException implements Exception {
   @override
   String toString() => 'GiftCardException(${error.code})';
 }
+
+/// A gift certificate bought by this customer (`POST /gift-cards/purchase`,
+/// `GET /gift-cards/{id}`).
+class GiftCardPurchase {
+  const GiftCardPurchase({
+    required this.id,
+    required this.amount,
+    required this.status,
+    this.paymentUrl,
+    this.code,
+    this.shareUrl,
+    this.recipientLabel,
+  });
+
+  final int id;
+  final int amount;
+
+  /// `pending_payment` | `sold` | `activated` | `used` | `expired`.
+  final String status;
+
+  /// Kaspi page to pay on; null when already paid.
+  final String? paymentUrl;
+
+  /// Only after payment and only when the buyer sends it themselves.
+  final String? code;
+
+  /// `https://app.yoko-sun.kz/gift/<code>` — opens the app on the
+  /// activation sheet with the code filled in.
+  final String? shareUrl;
+
+  /// «+7 701 ••• 45 67» when sent to a number by the server.
+  final String? recipientLabel;
+
+  bool get paid => status != 'pending_payment';
+
+  factory GiftCardPurchase.fromJson(Map<String, dynamic> j) => GiftCardPurchase(
+        id: (j['gift_card_id'] as num? ?? j['id'] as num).toInt(),
+        amount: (j['amount'] as num?)?.toInt() ?? 0,
+        status: j['status'] as String? ?? 'pending_payment',
+        paymentUrl: j['payment_url'] as String?,
+        code: j['code'] as String?,
+        shareUrl: j['share_url'] as String?,
+        recipientLabel: j['recipient_label'] as String?,
+      );
+}

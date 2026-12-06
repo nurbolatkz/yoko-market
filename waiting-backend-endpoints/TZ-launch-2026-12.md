@@ -262,6 +262,8 @@ curl -s -X POST .../auth/request-otp -H 'Content-Type: application/json' \
 ## 9. Подарочные карты — P2
 
 `/gift-cards/*` → 404. Контракт и вопросы бизнесу — [gift-cards.md](gift-cards.md).
+Плюс для ссылки `https://app.yoko-sun.kz/gift/<код>`: путь `/gift/*` в
+`apple-app-site-association` и страница-заглушка для тех, у кого нет приложения.
 Можно выпустить после запуска: в приложении кнопка «Активировать карту» работает на
 демо-данных только в тестовых сборках.
 

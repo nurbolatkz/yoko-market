@@ -254,10 +254,29 @@ void main() {
     await _pump(tester);
     final row = find.byKey(_row);
     await _scrollTo(tester, row);
-    await tester.tap(
-      find.descendant(of: row, matching: find.byType(AppProductCard)).first,
+    final opened = find
+        .descendant(of: row, matching: find.byType(AppProductCard))
+        .first;
+    final tag = tester.widget<AppProductCard>(opened).heroTag;
+    expect(tag, isNotNull);
+    await tester.tap(opened);
+    // The photo flies: mid-transition the same Hero tag is in flight.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      tester
+          .widget<ProductDetailScreen>(find.byType(ProductDetailScreen))
+          .heroTag,
+      tag,
     );
     await tester.pumpAndSettle();
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Hero && w.tag == tag,
+        skipOffstage: false,
+      ),
+      findsNWidgets(2),
+    );
     Navigator.of(tester.element(find.byType(ProductDetailScreen))).pop();
     await tester.pumpAndSettle();
     final recent = find.byKey(const Key('home-row-recent'));

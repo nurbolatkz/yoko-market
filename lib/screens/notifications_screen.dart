@@ -13,6 +13,7 @@ import '../widgets/ui/skeleton.dart';
 import 'order_detail_screen.dart';
 import 'orders_screen.dart';
 import 'wallet_screen.dart';
+import '../widgets/ui/motion.dart';
 
 /// «Уведомления» — order statuses first of all, plus cashback, gift cards
 /// and promos. Layout after the Sandyq list the client liked (white cards:
@@ -150,35 +151,41 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       groups.putIfAbsent(_dayLabel(n.createdAt, now), () => []).add(n);
     }
 
+    var card = 0;
     return RefreshIndicator(
       color: AppColors.brandOrange,
       onRefresh: _load,
-      child: ListView(
-        key: const Key('notifications-list'),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        children: [
-          for (final e in groups.entries) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
-              child: Text(
-                e.key,
-                style: const TextStyle(
-                  color: AppColors.navyMuted,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
+      child: StaggerScope(
+        child: ListView(
+          key: const Key('notifications-list'),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            for (final e in groups.entries) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
+                child: Text(
+                  e.key,
+                  style: const TextStyle(
+                    color: AppColors.navyMuted,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-            for (final n in e.value) ...[
-              _NotificationCard(
-                notification: n,
-                now: now,
-                onTap: () => _open(n),
-              ),
-              const SizedBox(height: AppSpacing.sm),
+              for (final n in e.value) ...[
+                StaggeredEntrance(
+                  index: card++,
+                  child: _NotificationCard(
+                    notification: n,
+                    now: now,
+                    onTap: () => _open(n),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
             ],
           ],
-        ],
+        ),
       ),
     );
   }

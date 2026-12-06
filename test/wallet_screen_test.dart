@@ -50,6 +50,8 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
+    // Balances count up to their value.
+    await tester.pump(const Duration(milliseconds: 700));
   }
 
   testWidgets('shows balances, cashback progress and history', (tester) async {
@@ -89,6 +91,8 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
+    // Balances count up to their value.
+    await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('20 000 ₸'), findsOneWidget);
     expect(find.text('Действует до 23.11.2027'), findsOneWidget);
   });

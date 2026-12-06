@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
+import 'motion.dart';
+
 /// Press feedback for tappable cards and tiles: shrinks to [scale] the moment
 /// a finger lands (not on release) and springs back on lift/cancel.
 ///
-/// 100 ms ease-out — instant-feeling feedback for an element tapped tens of
-/// times a day. With "reduce motion" on, it does not scale at all.
+/// Down in 90 ms, back with a short spring — instant-feeling feedback for an
+/// element tapped tens of times a day. With "reduce motion" on, it does not
+/// scale at all.
 class PressableScale extends StatefulWidget {
   const PressableScale({
     super.key,
@@ -48,8 +51,8 @@ class _PressableScaleState extends State<PressableScale> {
         onTap: widget.onTap,
         child: AnimatedScale(
           scale: _down && !reduce ? widget.scale : 1,
-          duration: const Duration(milliseconds: 100),
-          curve: Curves.easeOut,
+          duration: _down ? Motion.press : Motion.release,
+          curve: _down ? Curves.easeOut : Motion.spring,
           child: widget.child,
         ),
       ),
