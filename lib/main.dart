@@ -21,6 +21,7 @@ import 'screens/main_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'services/fast_login_service.dart';
 import 'services/pending_gift.dart';
+import 'services/pending_promo.dart';
 import 'services/pending_invite.dart';
 import 'services/preview_auth.dart';
 import 'theme/app_theme.dart';
@@ -60,6 +61,8 @@ void main() async {
         if (code != null) await PendingInvite.save(code);
         final gift = PendingGift.codeFromUri(initial);
         if (gift != null) await PendingGift.save(gift);
+        final promo = PendingPromo.idFromUri(initial);
+        if (promo != null) await PendingPromo.save(promo);
       }
     } catch (_) {}
   }
@@ -253,6 +256,11 @@ class _StartScreenState extends State<_StartScreen> {
         if (gift != null) {
           await PendingGift.save(gift);
           PendingGift.incoming.value = gift;
+        }
+        final promo = PendingPromo.idFromUri(uri);
+        if (promo != null) {
+          await PendingPromo.save(promo);
+          PendingPromo.incoming.value = promo;
         }
       });
     } catch (_) {}

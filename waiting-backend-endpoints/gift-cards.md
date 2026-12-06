@@ -83,11 +83,11 @@ POST /gift-cards/activate, GET /gift-cards/designs, POST /gift-cards/purchase, G
 активации и уже вставленным кодом. Гостя сначала просит войти, код не теряется.
 
 Что нужно на сервере `app.yoko-sun.kz` (nginx):
-- **`/.well-known/apple-app-site-association`** — добавить путь `/gift/*` рядом с
-  `/invite/*`:
+- **`/.well-known/apple-app-site-association`** — добавить пути `/gift/*` и `/promo/*`
+  (розыгрыши, `giveaways.md`) рядом с `/invite/*`:
   ```json
   {"applinks": {"details": [{"appIDs": ["<TEAM_ID>.kz.yokosun.yokomarket"],
-    "components": [{"/": "/invite/*"}, {"/": "/gift/*"}]}]}}
+    "components": [{"/": "/invite/*"}, {"/": "/gift/*"}, {"/": "/promo/*"}]}]}}
   ```
   (`Content-Type: application/json`, без редиректа, по HTTPS.)
 - **`/.well-known/assetlinks.json`** — уже нужен для `/invite/`; путь в нём не

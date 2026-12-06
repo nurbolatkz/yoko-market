@@ -25,6 +25,7 @@ import 'product_detail_screen.dart';
 import 'promotion_detail_screen.dart';
 import 'yocoin_screen.dart';
 import 'gift_card_screen.dart';
+import 'giveaway_screen.dart';
 import '../widgets/ui/brand_chip.dart';
 import '../widgets/connected_product_card.dart';
 
@@ -101,10 +102,15 @@ class _CatalogScreenState extends State<CatalogScreen> {
     }
   }
 
+  /// A giveaway opens its own screen (tickets, countdown, results) once
+  /// giveaways are live; other promotions — the promotion page.
   void _openBanner(BannerItem banner) => Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => PromotionDetailScreen(bannerId: banner.id),
+          builder: (_) =>
+              banner.promoType == 'giveaway' && AppConfig.giveawaysVisible
+                  ? GiveawayScreen(id: banner.id)
+                  : PromotionDetailScreen(bannerId: banner.id),
         ),
       );
 

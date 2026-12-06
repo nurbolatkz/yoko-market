@@ -40,6 +40,9 @@
 | POST | `/gift-cards/purchase` | Bearer | GiftPurchaseScreen | awaiting-backend (после интеграции оплаты) |
 | GET | `/gift-cards/{id}` | Bearer | GiftPurchaseScreen («Я оплатил — проверить») | awaiting-backend |
 | GET | `/gift-cards/sent` | Bearer | GiftCardScreen | awaiting-backend |
+| GET | `/giveaways` | Bearer (необязателен) | GiveawaysScreen (Профиль › «Розыгрыши») | awaiting-backend |
+| GET | `/giveaways/{id}` | Bearer (необязателен) | GiveawayScreen | awaiting-backend |
+| POST | `/giveaways/{id}/join` | Bearer | GiveawayScreen («Участвовать») | awaiting-backend |
 
 > Добавляй строку в таблицу при каждом новом эндпоинте. Ниже размещай полное описание секцией.
 
@@ -267,7 +270,7 @@
 
 # Релиз 1.2–1.3: новый дизайн, доставка, промокод друга, подарочные карты
 
-**Принцип:** UI сначала работает на существующих эндпоинтах. Все новые поля в существующих ответах — **необязательные**: если поля нет, приложение скрывает соответствующий блок (ничего не ломается). Для новых эндпоинтов (`/wallet`, `/gift-cards/*`) приложение использует Mock-реализацию, пока статус — `awaiting-backend`.
+**Принцип:** UI сначала работает на существующих эндпоинтах. Все новые поля в существующих ответах — **необязательные**: если поля нет, приложение скрывает соответствующий блок (ничего не ломается). Для новых эндпоинтов (`/wallet`, `/gift-cards/*`, `/giveaways/*`) приложение использует Mock-реализацию, пока статус — `awaiting-backend`.
 
 **Деньги:** все суммы — целые тенге (`int`). Клиент никогда не считает итог сам — только из `POST /checkout/estimate`.
 
@@ -838,6 +841,72 @@ Query: `?cursor=<id>&limit=20`
 ]
 ```
 `recipient_label` — имя получателя (если указано) и маска номера или «Ссылкой». Для `scheduled` приложение пишет «Отправим 31 декабря, 09:00».
+
+---
+
+### GET /giveaways/{id}
+
+**Статус:** awaiting-backend  
+**Авторизация:** Bearer token — необязателен (гость получает розыгрыш без билетов)  
+**Используется в:** GiveawayScreen (плитка «Розыгрыш» на Главной, баннер-розыгрыш, ссылка `/promo/<id>`)  
+**Mock-флаг:** `MOCK_GIVEAWAYS=true`
+
+`id` — id баннера с `promo_type: giveaway`. Подробно — `waiting-backend-endpoints/giveaways.md`.
+
+#### Успешный ответ (200)
+```json
+{
+  "id": "41",
+  "title": "Новогодний розыгрыш",
+  "prize": "Годовой запас подгузников",
+  "image_url": "https://…/giveaway.webp",
+  "description": "Участвуют заказы с 1 по 15 декабря…",
+  "status": "active",
+  "ends_at": "2026-12-15T18:59:59Z",
+  "draw_at": "2026-12-16T07:00:00Z",
+  "join_required": true,
+  "joined": true,
+  "my_tickets": ["004217", "004380"],
+  "rules": ["Нажмите «Участвовать» — получите первый билет", "+1 билет за каждые 10 000 ₸ в заказе"],
+  "winners": [],
+  "is_winner": false
+}
+```
+- `status`: `active` → `drawing` (приём билетов закрыт) → `finished`.
+- `my_tickets`, `joined`, `is_winner` — только для авторизованного; гостю `[]` / `false`.
+- `winners` — после `finished`: `[{"name": "Динара С., +7 707 ••• 12 90", "ticket": "003512", "prize": "Коляска Joie Versatrax"}]` (телефон замаскирован).
+
+#### Коды ошибок
+| Код | Тело | Когда |
+|---|---|---|
+| 404 | `{"detail": "not_found"}` | Нет такого розыгрыша (или баннер не розыгрыш) — экран «Розыгрыш не найден» |
+
+---
+
+### POST /giveaways/{id}/join
+
+**Статус:** awaiting-backend  
+**Авторизация:** Bearer token  
+**Используется в:** GiveawayScreen — кнопка «Участвовать» (только при `join_required` и `joined: false`)
+
+Тело пустое. Ответ (200) — тот же объект, что `GET /giveaways/{id}`, с новым билетом в `my_tickets`. Повторный вызов идемпотентен: билет не добавляется, ответ тот же.
+
+#### Коды ошибок
+| Код | Тело | Когда |
+|---|---|---|
+| 409 | `{"detail": "giveaway_closed"}` | `status` не `active` |
+| 404 | `{"detail": "not_found"}` | Нет такого розыгрыша |
+
+---
+
+### GET /giveaways
+
+**Статус:** awaiting-backend  
+**Авторизация:** Bearer token — необязателен  
+**Используется в:** GiveawaysScreen (Профиль › «Розыгрыши»)
+
+#### Успешный ответ (200)
+Массив объектов как в `GET /giveaways/{id}` (без `description` и `rules` можно). Сначала `active` и `drawing` по `ends_at`, затем `finished` от новых к старым; завершённые — за последние 6 месяцев.
 
 ---
 

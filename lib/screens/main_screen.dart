@@ -4,12 +4,15 @@ import 'package:provider/provider.dart';
 import '../config/app_config.dart';
 import '../providers/market_provider.dart';
 import '../services/pending_gift.dart';
+import '../services/pending_promo.dart';
 import '../theme/app_theme.dart';
 import '../providers/wishlist_provider.dart';
 import 'catalog_screen.dart';
 import 'cart_screen.dart';
 import 'favorites_screen.dart';
 import 'gift_card_screen.dart';
+import 'giveaway_screen.dart';
+import 'promotion_detail_screen.dart';
 import 'home_section_screen.dart';
 import 'categories_screen.dart';
 import 'category_products_screen.dart';
@@ -33,16 +36,20 @@ class _MainScreenState extends State<MainScreen> {
   void initState() {
     super.initState();
     PendingGift.incoming.addListener(_onGiftLink);
-    // Cold start from a /gift/<code> link.
+    PendingPromo.incoming.addListener(_onPromoLink);
+    // Cold start from a /gift/<code> or /promo/<id> link.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final code = await PendingGift.consume();
       if (code != null) _openGift(code);
+      final promo = await PendingPromo.consume();
+      if (promo != null) _openPromo(promo);
     });
   }
 
   @override
   void dispose() {
     PendingGift.incoming.removeListener(_onGiftLink);
+    PendingPromo.incoming.removeListener(_onPromoLink);
     _catalogHeroes.dispose();
     super.dispose();
   }
@@ -53,6 +60,35 @@ class _MainScreenState extends State<MainScreen> {
     PendingGift.incoming.value = null;
     PendingGift.consume();
     _openGift(code);
+  }
+
+  void _onPromoLink() {
+    final id = PendingPromo.incoming.value;
+    if (id == null) return;
+    PendingPromo.incoming.value = null;
+    PendingPromo.consume();
+    _openPromo(id);
+  }
+
+  /// `/promo/<id>`: a giveaway opens the giveaway screen (tickets,
+  /// countdown), anything else the promotion page — which also shows
+  /// «не найдено» / retry when the banner can't be loaded.
+  Future<void> _openPromo(String id) async {
+    var giveaway = false;
+    if (AppConfig.giveawaysVisible) {
+      try {
+        final banner = await context.read<MarketProvider>().getBannerById(id);
+        giveaway = banner['promo_type'] == 'giveaway';
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => giveaway
+            ? GiveawayScreen(id: id)
+            : PromotionDetailScreen(bannerId: id),
+      ),
+    );
   }
 
   /// `/gift/<code>`: the certificate screen with the activation sheet open.

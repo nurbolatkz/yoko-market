@@ -17,6 +17,7 @@
 | [notifications.md](notifications.md) | Лента уведомлений, прочитано, push при смене статуса заказа | Профиль, «Уведомления» | `MOCK_NOTIFICATIONS` | 2 |
 | [loyalty-level.md](loyalty-level.md) | Уровень кэшбэка за месяц, правила | Профиль, «Мой кошелёк» | `MOCK_LOYALTY`, `MOCK_WALLET` | 3 |
 | [gift-cards.md](gift-cards.md) | Подарочные карты: активация, баланс, оплата в заказе, возврат; «Подарить другу», ссылка `/gift/<код>` | «Подарочный сертификат», «Мой кошелёк», оформление | `MOCK_WALLET` | 4 |
+| [giveaways.md](giveaways.md) | Розыгрыши: билеты, «Участвовать», итоги и победители, ссылка `/promo/<id>` | «Розыгрыш», Профиль › «Розыгрыши» | `MOCK_GIVEAWAYS` | 5 |
 
 Открытые бизнес-вопросы (доставка, остатки, оплата и т. д.) — в
 [`docs/launch-readiness.md`](../docs/launch-readiness.md).
