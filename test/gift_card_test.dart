@@ -126,6 +126,7 @@ void main() {
     expect(find.text('Карта на 20 000 ₸ активирована'), findsOneWidget);
     await tester.tap(find.text('Готово'));
     await settle(tester);
+    await tester.pump(const Duration(milliseconds: 700)); // count-up
     expect(find.text('20 000 ₸'), findsOneWidget);
   });
 

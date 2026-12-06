@@ -15,6 +15,7 @@ import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/skeleton.dart';
 import '../widgets/ui/subpage_header.dart';
 import 'gift_card_screen.dart';
+import '../widgets/ui/motion.dart';
 
 /// «Мой кошелёк»: gift balance, YoCoin with this month's cashback progress,
 /// gift-card activation and the combined history.
@@ -175,90 +176,103 @@ class _WalletScreenState extends State<WalletScreen> {
     return RefreshIndicator(
       color: AppColors.brandOrange,
       onRefresh: _load,
-      child: ListView(
-        key: const Key('wallet-list'),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-        children: [
-          if (AppConfig.mockWallet) ...[
-            const _DemoNotice(),
-            const SizedBox(height: AppSpacing.md),
-          ],
-          _GiftBalanceCard(
-            balance: wallet.giftBalance,
-            expiresAt: wallet.giftExpiresAt,
-            onActivate: _activate,
-            onGift: () async {
-              await Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => GiftCardScreen(api: _api)),
-              );
-              _load();
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
-          _YoCoinBalance(balance: wallet.yocoinBalance),
-          if (cashback != null) ...[
-            const SizedBox(height: AppSpacing.md),
-            CashbackProgressCard(cashback: cashback),
-          ],
-          const SizedBox(height: AppSpacing.section),
-          if (_history.isEmpty)
-            const EmptyState(
-              icon: Icon(
-                Icons.receipt_long_outlined,
-                size: 48,
-                color: AppColors.brandOrange,
+      child: StaggerScope(
+        child: ListView(
+          key: const Key('wallet-list'),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+          children: [
+            if (AppConfig.mockWallet) ...[
+              const _DemoNotice(),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            StaggeredEntrance(
+              index: 0,
+              child: _GiftBalanceCard(
+                balance: wallet.giftBalance,
+                expiresAt: wallet.giftExpiresAt,
+                onActivate: _activate,
+                onGift: () async {
+                  await Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => GiftCardScreen(api: _api),
+                    ),
+                  );
+                  _load();
+                },
               ),
-              headline: 'Пока пусто',
-              body: 'Здесь появятся начисления YoCoin, подарки и оплаты.',
-            )
-          else
-            SectionCard(
-              title: 'История',
-              padding: EdgeInsets.zero,
-              children: [
-                for (var i = 0; i < _history.length; i++) ...[
-                  if (i > 0)
-                    const Divider(
-                      height: 1,
-                      indent: 60,
-                      color: AppColors.border,
-                    ),
-                  _TxRow(tx: _history[i]),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            StaggeredEntrance(
+              index: 1,
+              child: _YoCoinBalance(balance: wallet.yocoinBalance),
+            ),
+            if (cashback != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              StaggeredEntrance(
+                index: 2,
+                child: CashbackProgressCard(cashback: cashback),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.section),
+            if (_history.isEmpty)
+              const EmptyState(
+                icon: Icon(
+                  Icons.receipt_long_outlined,
+                  size: 48,
+                  color: AppColors.brandOrange,
+                ),
+                headline: 'Пока пусто',
+                body: 'Здесь появятся начисления YoCoin, подарки и оплаты.',
+              )
+            else
+              SectionCard(
+                title: 'История',
+                padding: EdgeInsets.zero,
+                children: [
+                  for (var i = 0; i < _history.length; i++) ...[
+                    if (i > 0)
+                      const Divider(
+                        height: 1,
+                        indent: 60,
+                        color: AppColors.border,
+                      ),
+                    _TxRow(tx: _history[i]),
+                  ],
                 ],
-              ],
-            ),
-          if (_nextCursor != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Center(
-              child: _loadingMore
-                  ? const Padding(
-                      padding: EdgeInsets.all(AppSpacing.md),
-                      child: SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.brandOrange,
+              ),
+            if (_nextCursor != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Center(
+                child: _loadingMore
+                    ? const Padding(
+                        padding: EdgeInsets.all(AppSpacing.md),
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.brandOrange,
+                          ),
+                        ),
+                      )
+                    : TextButton(
+                        onPressed: _loadMore,
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.brandRed,
+                          minimumSize: const Size(44, 44),
+                        ),
+                        child: Text(
+                          'Показать ещё',
+                          style: AppType.subhead.copyWith(
+                            color: AppColors.brandRed,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    )
-                  : TextButton(
-                      onPressed: _loadMore,
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.brandRed,
-                        minimumSize: const Size(44, 44),
-                      ),
-                      child: Text(
-                        'Показать ещё',
-                        style: AppType.subhead.copyWith(
-                          color: AppColors.brandRed,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-            ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -329,8 +343,9 @@ class _GiftBalanceCard extends StatelessWidget {
             style: AppType.footnote.copyWith(color: AppColors.navyMuted),
           ),
           const SizedBox(height: 2),
-          Text(
-            formatMoney(balance),
+          CountUpText(
+            value: balance,
+            format: formatMoney,
             style: const TextStyle(
               color: AppColors.ink,
               fontSize: 34,
@@ -371,8 +386,9 @@ class _YoCoinBalance extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final large = MediaQuery.textScalerOf(context).scale(10) / 10 > 1.3;
-    final value = Text(
-      formatNumber(balance),
+    final value = CountUpText(
+      value: balance,
+      format: formatNumber,
       key: const Key('wallet-yocoin'),
       style: AppType.title2.copyWith(fontSize: 22),
     );

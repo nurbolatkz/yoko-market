@@ -17,6 +17,7 @@ import '../widgets/product_image.dart';
 import '../widgets/ui/brand_button.dart';
 import '../widgets/ui/brand_segmented.dart';
 import '../widgets/ui/brand_stepper.dart';
+import '../widgets/ui/motion.dart';
 
 /// Product page in the YO market style.
 ///
@@ -30,9 +31,12 @@ import '../widgets/ui/brand_stepper.dart';
 /// in the background. A failed load leaves the page usable and offers
 /// «Повторить» instead of replacing it with an error screen.
 class ProductDetailScreen extends StatefulWidget {
-  const ProductDetailScreen({super.key, required this.product});
+  const ProductDetailScreen({super.key, required this.product, this.heroTag});
 
   final Product product;
+
+  /// From the card that opened this page — its photo flies in.
+  final Object? heroTag;
 
   @override
   State<ProductDetailScreen> createState() => _ProductDetailScreenState();
@@ -167,6 +171,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _Gallery(
+                  heroTag: widget.heroTag,
                   product: p,
                   pageCtrl: _pageCtrl,
                   currentPage: _galleryPage,
@@ -322,6 +327,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
 class _Gallery extends StatelessWidget {
   const _Gallery({
+    this.heroTag,
     required this.product,
     required this.pageCtrl,
     required this.currentPage,
@@ -330,6 +336,7 @@ class _Gallery extends StatelessWidget {
     required this.onFavorite,
   });
 
+  final Object? heroTag;
   final Product product;
   final PageController pageCtrl;
   final int currentPage;
@@ -349,13 +356,17 @@ class _Gallery extends StatelessWidget {
     final decode = (width * MediaQuery.devicePixelRatioOf(context))
         .clamp(800, 1600)
         .round();
-    Widget photo(String url, {Key? key}) => ProductImage(
-      key: key,
-      imageUrl: url,
-      background: AppColors.surface,
-      cacheWidth: decode,
-      padding: EdgeInsets.zero,
-    );
+    Widget photo(String url, {Key? key, bool hero = false}) {
+      final image = ProductImage(
+        key: key,
+        imageUrl: url,
+        background: AppColors.surface,
+        cacheWidth: decode,
+        padding: EdgeInsets.zero,
+      );
+      final tag = heroTag;
+      return hero && tag != null ? Hero(tag: tag, child: image) : image;
+    }
 
     return Container(
       color: AppColors.surface,
@@ -370,13 +381,14 @@ class _Gallery extends StatelessWidget {
                   ? photo(
                       urls.isEmpty ? '' : urls.first,
                       key: const Key('detail-image'),
+                      hero: true,
                     )
                   : PageView.builder(
                       key: const Key('detail-gallery'),
                       controller: pageCtrl,
                       onPageChanged: onPageChanged,
                       itemCount: urls.length,
-                      itemBuilder: (_, i) => photo(urls[i]),
+                      itemBuilder: (_, i) => photo(urls[i], hero: i == 0),
                     ),
             ),
           ),
@@ -427,6 +439,7 @@ class _Gallery extends StatelessWidget {
                   ? Icons.favorite_rounded
                   : Icons.favorite_border_rounded,
               color: isFavorite ? AppColors.brandRed : AppColors.ink,
+              iconWidget: FavoriteHeart(isFavorite: isFavorite),
               onTap: onFavorite,
             ),
           ),
@@ -444,8 +457,11 @@ class _RoundButton extends StatelessWidget {
     required this.tooltip,
     required this.onTap,
     this.color = AppColors.ink,
+    this.iconWidget,
   });
 
+  /// Replaces the plain icon (the favourite heart animates itself).
+  final Widget? iconWidget;
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
@@ -471,17 +487,24 @@ class _RoundButton extends StatelessWidget {
             child: SizedBox(
               width: 48,
               height: 48,
-              child: AnimatedSwitcher(
-                duration: reduce
-                    ? Duration.zero
-                    : const Duration(milliseconds: 150),
-                transitionBuilder: (child, a) => ScaleTransition(
-                  // From 0.6, never from 0 (Emil: nothing appears from nothing).
-                  scale: Tween(begin: 0.6, end: 1.0).animate(a),
-                  child: FadeTransition(opacity: a, child: child),
-                ),
-                child: Icon(icon, key: ValueKey(icon), size: 22, color: color),
-              ),
+              child: iconWidget != null
+                  ? Center(child: iconWidget)
+                  : AnimatedSwitcher(
+                      duration: reduce
+                          ? Duration.zero
+                          : const Duration(milliseconds: 150),
+                      transitionBuilder: (child, a) => ScaleTransition(
+                        // From 0.6, never from 0 (Emil: nothing appears from nothing).
+                        scale: Tween(begin: 0.6, end: 1.0).animate(a),
+                        child: FadeTransition(opacity: a, child: child),
+                      ),
+                      child: Icon(
+                        icon,
+                        key: ValueKey(icon),
+                        size: 22,
+                        color: color,
+                      ),
+                    ),
             ),
           ),
         ),

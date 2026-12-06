@@ -699,12 +699,16 @@ class _HorizontalProductRow extends StatelessWidget {
               cartQty: cartQty,
               isFavorite: wishlist.isFavorite(product.id),
               imageKeyPrefix: 'home-row',
+              heroTag: 'home-row-${product.id}',
               onTap: () {
                 provider.recordView(product);
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => ProductDetailScreen(product: product),
+                    builder: (_) => ProductDetailScreen(
+                      product: product,
+                      heroTag: 'home-row-${product.id}',
+                    ),
                   ),
                 );
               },

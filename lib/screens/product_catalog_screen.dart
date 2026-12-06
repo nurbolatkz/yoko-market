@@ -291,10 +291,14 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
                       cartQty: cartQty,
                       isFavorite: wishlist.isFavorite(p.id),
                       imageKeyPrefix: 'catalog',
+                      heroTag: 'catalog-${p.id}',
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => ProductDetailScreen(product: p),
+                          builder: (_) => ProductDetailScreen(
+                            product: p,
+                            heroTag: 'catalog-${p.id}',
+                          ),
                         ),
                       ),
                       onFavorite: () async {
@@ -499,10 +503,14 @@ class _SearchSuggestions extends StatelessWidget {
                 cartQty: cartQty,
                 isFavorite: wishlist.isFavorite(p.id),
                 imageKeyPrefix: 'catalog-suggest',
+                heroTag: 'catalog-suggest-${p.id}',
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => ProductDetailScreen(product: p),
+                    builder: (_) => ProductDetailScreen(
+                      product: p,
+                      heroTag: 'catalog-suggest-${p.id}',
+                    ),
                   ),
                 ),
                 onFavorite: () async {

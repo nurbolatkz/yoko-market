@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
 import '../services/yocoin_legacy_api.dart';
+import '../widgets/ui/motion.dart';
 
 // ── Entry point ────────────────────────────────────────────────────────────────
 
@@ -125,8 +126,9 @@ class _HeroHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            _fmtBalance(balance),
+          CountUpText(
+            value: balance,
+            format: _fmtBalance,
             style: const TextStyle(
               color: Colors.white,
               fontSize: 42,

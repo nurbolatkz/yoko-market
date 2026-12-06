@@ -42,6 +42,7 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void dispose() {
     PendingGift.incoming.removeListener(_onGiftLink);
+    _catalogHeroes.dispose();
     super.dispose();
   }
 
@@ -64,6 +65,9 @@ class _MainScreenState extends State<MainScreen> {
   /// The Catalog tab has its own Navigator, so a category or search opened
   /// in it keeps the bottom bar visible and supports swipe/back to the grid.
   final _catalogNav = GlobalKey<NavigatorState>();
+
+  /// Nested navigators need their own controller for photo Hero flights.
+  final _catalogHeroes = HeroController();
 
   /// Switch to the Catalog tab at its root, then optionally push [page].
   void _openInCatalog([Widget? page]) {
@@ -123,6 +127,7 @@ class _MainScreenState extends State<MainScreen> {
         onPopWithResult: (_) => _catalogNav.currentState?.maybePop(),
         child: Navigator(
           key: _catalogNav,
+          observers: [_catalogHeroes],
           onGenerateRoute: (settings) => MaterialPageRoute(
             settings: settings,
             builder: (_) => const CategoriesScreen(),

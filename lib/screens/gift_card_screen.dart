@@ -14,6 +14,7 @@ import '../widgets/ui/skeleton.dart';
 import '../widgets/ui/subpage_header.dart';
 import 'auth/phone_screen.dart';
 import 'gift_purchase_screen.dart';
+import '../widgets/ui/motion.dart';
 
 /// «Подарочный сертификат» — from the Home tile, the wallet and the
 /// `/gift/<code>` link: gift balance, «Активировать код», «Подарить
@@ -271,8 +272,9 @@ class _Hero extends StatelessWidget {
                         color: AppColors.navyMuted,
                       ),
                     ),
-                    Text(
-                      b == null ? '—' : formatMoney(b),
+                    CountUpText(
+                      value: b ?? 0,
+                      format: (v) => b == null ? '—' : formatMoney(v),
                       key: const Key('gift-balance'),
                       style: AppType.title2.copyWith(fontSize: 26),
                     ),

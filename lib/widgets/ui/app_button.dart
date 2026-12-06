@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
+import 'motion.dart';
 
 enum AppButtonVariant { primary, secondary, disabled }
 
@@ -106,6 +108,6 @@ class AppButton extends StatelessWidget {
         ),
       ),
     );
-    return button;
+    return PressFeedback(enabled: !disabled && !loading, child: button);
   }
 }

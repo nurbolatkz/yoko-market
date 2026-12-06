@@ -12,6 +12,7 @@ import '../widgets/ui/skeleton.dart';
 import '../widgets/ui/subpage_header.dart';
 import 'order_detail_screen.dart';
 import 'reorder_screen.dart';
+import '../widgets/ui/motion.dart';
 
 /// «Мои заказы» (YO market): white order cards on the warm page — number,
 /// status, date, what was bought, total, and «Повторить» for finished
@@ -119,34 +120,39 @@ class _OrdersScreenState extends State<OrdersScreen> {
       onRefresh: () => context.read<OrdersProvider>().fetchOrders(
         context.read<AuthProvider>(),
       ),
-      child: ListView.separated(
-        key: const Key('orders-list'),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-        itemCount: prov.orders.length,
-        separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-        itemBuilder: (context, i) {
-          final order = prov.orders[i];
-          final isCompleted =
-              order.status == 'delivered' || order.status == 'cancelled';
-          return OrderCard(
-            key: Key('order-${order.id}'),
-            order: order,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => OrderDetailScreen(order: order),
+      child: StaggerScope(
+        child: ListView.separated(
+          key: const Key('orders-list'),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+          itemCount: prov.orders.length,
+          separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+          itemBuilder: (context, i) {
+            final order = prov.orders[i];
+            final isCompleted =
+                order.status == 'delivered' || order.status == 'cancelled';
+            return StaggeredEntrance(
+              index: i,
+              child: OrderCard(
+                key: Key('order-${order.id}'),
+                order: order,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => OrderDetailScreen(order: order),
+                  ),
+                ),
+                onReorder: isCompleted
+                    ? () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ReorderScreen(order: order),
+                        ),
+                      )
+                    : null,
               ),
-            ),
-            onReorder: isCompleted
-                ? () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => ReorderScreen(order: order),
-                    ),
-                  )
-                : null,
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
