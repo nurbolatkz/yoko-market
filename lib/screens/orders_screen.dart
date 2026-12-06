@@ -7,6 +7,7 @@ import '../providers/orders_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/orders/order_widgets.dart';
+import '../widgets/ui/app_illustration.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/skeleton.dart';
 import '../widgets/ui/subpage_header.dart';
@@ -61,6 +62,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     if (!auth.isAuthenticated) {
       return const SingleChildScrollView(
         child: EmptyState(
+          illustration: Illustrations.stateSignIn,
           icon: Icon(
             Icons.lock_outline_rounded,
             size: 56,
@@ -78,6 +80,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       return SingleChildScrollView(
         child: EmptyState(
           key: const Key('orders-error'),
+          illustration: Illustrations.stateOffline,
           icon: const Icon(
             Icons.cloud_off_rounded,
             size: 56,
@@ -99,6 +102,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     if (prov.orders.isEmpty) {
       return SingleChildScrollView(
         child: EmptyState(
+          illustration: Illustrations.emptyOrders,
           icon: const Icon(
             Icons.receipt_long_outlined,
             size: 56,

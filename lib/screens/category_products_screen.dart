@@ -13,6 +13,7 @@ import '../widgets/catalog/catalog_sort_button.dart';
 import '../widgets/connected_product_card.dart';
 import '../widgets/ui/app_product_card.dart';
 import '../widgets/ui/brand_chip.dart';
+import '../widgets/ui/app_illustration.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/error_state.dart';
 import '../widgets/ui/pill_search_field.dart';
@@ -227,6 +228,7 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
     if (all == null || all.isEmpty) {
       return const SingleChildScrollView(
         child: EmptyState(
+          illustration: Illustrations.emptySearch,
           icon: Icon(
             Icons.inventory_2_outlined,
             size: 48,
@@ -240,6 +242,7 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
     if (visible.isEmpty) {
       return SingleChildScrollView(
         child: EmptyState(
+          illustration: Illustrations.emptySearch,
           icon: const Icon(
             Icons.search_off_rounded,
             size: 48,

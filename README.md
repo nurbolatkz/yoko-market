@@ -14,7 +14,8 @@ the client's logo (`YoMarketLogo`). Design rules live in
 - **Cart and checkout** — delivery address, cities, YoCoin and gift balance,
   order confirmation; orders with a status timeline, reorder.
 - **Account** — sign-in by phone code (password sign-in behind
-  `PASSWORD_AUTH`), PIN / Face ID, profile, addresses, notifications,
+  `PASSWORD_AUTH`), PIN / Face ID, profile, addresses, notifications and
+  push,
   invite friends (`/invite/<code>`).
 - **Wallet** — «Мой кошелёк»: gift balance, YoCoin, monthly cashback level,
   history.
@@ -81,6 +82,21 @@ The full backend task list, in priority order:
 `waiting-backend-endpoints/TZ-launch-2026-12.md`. Endpoint contracts:
 `API_CONTRACT.md`.
 
+### Push notifications
+
+Firebase Cloud Messaging, off unless the build has the Firebase keys:
+
+```bash
+flutter run --dart-define=FIREBASE_API_KEY=… --dart-define=FIREBASE_PROJECT_ID=… \
+  --dart-define=FIREBASE_SENDER_ID=… --dart-define=FIREBASE_ANDROID_APP_ID=… \
+  --dart-define=FIREBASE_IOS_APP_ID=…
+```
+
+The app asks for permission after the first order (and in Settings), sends
+the token to `POST /mobile/push-token`, and opens the order, certificate,
+giveaway or wallet when a push is tapped. Server side:
+`waiting-backend-endpoints/push.md`.
+
 ### Deep links
 
 `https://app.yoko-sun.kz/…` opens the app (Android App Links in
@@ -94,6 +110,15 @@ The full backend task list, in priority order:
 
 The server must list these paths in `/.well-known/apple-app-site-association`
 (see `waiting-backend-endpoints/gift-cards.md`).
+
+### Designer's pictures
+
+Empty states, the Home «Полезное» tiles and gift occasion stickers have
+named slots. Put a PNG named as in the design doc (for example
+`empty_cart.png`, `tile_gift_card.png`, `occasion_baby.png`) into
+`assets/illustrations/` and it appears in the next build; until then the
+screen keeps its icon. Names and sizes: `Illustrations` in
+`lib/widgets/ui/app_illustration.dart`.
 
 ## Quality checks
 

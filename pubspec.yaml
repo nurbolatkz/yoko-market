@@ -44,6 +44,8 @@ dependencies:
   package_info_plus: ^10.0.0
   share_plus: ^13.0.0
   app_links: ^6.3.0
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 
 dev_dependencies:
   flutter_test:
@@ -78,6 +80,8 @@ flutter:
     # UI_PREVIEW fixtures only — never referenced by production code paths
     - assets/preview/
     - assets/images/welcome/welcome_hero.webp
+    # Designer's pictures: drop files named as in the design doc here.
+    - assets/illustrations/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

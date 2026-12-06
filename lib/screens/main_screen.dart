@@ -1,8 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_config.dart';
+import '../models/order.dart';
+import '../providers/auth_provider.dart';
 import '../providers/market_provider.dart';
+import '../providers/notifications_provider.dart';
+import '../providers/orders_provider.dart';
+import '../services/push_service.dart';
+import '../widgets/push/push_prompt.dart';
 import '../services/pending_gift.dart';
 import '../services/pending_promo.dart';
 import '../theme/app_theme.dart';
@@ -12,6 +20,10 @@ import 'cart_screen.dart';
 import 'favorites_screen.dart';
 import 'gift_card_screen.dart';
 import 'giveaway_screen.dart';
+import 'notifications_screen.dart';
+import 'order_detail_screen.dart';
+import 'orders_screen.dart';
+import 'wallet_screen.dart';
 import 'promotion_detail_screen.dart';
 import 'home_section_screen.dart';
 import 'categories_screen.dart';
@@ -37,12 +49,17 @@ class _MainScreenState extends State<MainScreen> {
     super.initState();
     PendingGift.incoming.addListener(_onGiftLink);
     PendingPromo.incoming.addListener(_onPromoLink);
+    PushService.incoming.addListener(_onPushTap);
+    _pushSub = PushService.instance?.foreground.listen(_onForegroundPush);
     // Cold start from a /gift/<code> or /promo/<id> link.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final code = await PendingGift.consume();
       if (code != null) _openGift(code);
       final promo = await PendingPromo.consume();
       if (promo != null) _openPromo(promo);
+      final push = PushService.instance?.takeInitial();
+      if (push != null) _openPushTarget(push);
+      _syncPushToken();
     });
   }
 
@@ -50,6 +67,8 @@ class _MainScreenState extends State<MainScreen> {
   void dispose() {
     PendingGift.incoming.removeListener(_onGiftLink);
     PendingPromo.incoming.removeListener(_onPromoLink);
+    PushService.incoming.removeListener(_onPushTap);
+    _pushSub?.cancel();
     _catalogHeroes.dispose();
     super.dispose();
   }
@@ -68,6 +87,76 @@ class _MainScreenState extends State<MainScreen> {
     PendingPromo.incoming.value = null;
     PendingPromo.consume();
     _openPromo(id);
+  }
+
+  StreamSubscription<PushMessage>? _pushSub;
+
+  /// Signed in from an earlier launch: make sure the server has this
+  /// phone's push token (it rotates, and the server keeps it 90 days).
+  Future<void> _syncPushToken() async {
+    final push = PushService.instance;
+    if (push == null || !mounted) return;
+    final auth = context.read<AuthProvider>();
+    if (!auth.isAuthenticated) return;
+    final token = await auth.getAccessToken();
+    if (token != null) await push.signedIn(token);
+  }
+
+  void _onPushTap() {
+    final target = PushService.incoming.value;
+    if (target == null) return;
+    PushService.incoming.value = null;
+    _openPushTarget(target);
+  }
+
+  /// A push while the app is open: banner + fresh notification feed.
+  Future<void> _onForegroundPush(PushMessage m) async {
+    if (!mounted) return;
+    showPushBanner(context, m, onOpen: () => _openPushTarget(m.target));
+    final auth = context.read<AuthProvider>();
+    final feed = context.read<NotificationsProvider>();
+    final token = await auth.getAccessToken();
+    if (token != null) await feed.load(token);
+  }
+
+  /// A tapped push: the order, certificate, giveaway / promotion, wallet,
+  /// or else the notifications feed.
+  void _openPushTarget(PushTarget target) {
+    if (!mounted) return;
+    switch (target) {
+      case GiftTarget(:final code):
+        _openGift(code);
+      case PromoTarget(:final id):
+        _openPromo(id);
+      case OrderTarget():
+        _openOrder(target);
+      case WalletTarget() when AppConfig.walletVisible:
+        _push(const WalletScreen());
+      case WalletTarget():
+      case FeedTarget():
+        _push(const NotificationsScreen());
+    }
+  }
+
+  void _push(Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+
+  Future<void> _openOrder(OrderTarget t) async {
+    final auth = context.read<AuthProvider>();
+    final orders = context.read<OrdersProvider>();
+    if (auth.isAuthenticated && orders.orders.isEmpty && !orders.loading) {
+      await orders.fetchOrders(auth);
+      if (!mounted) return;
+    }
+    OrderSummary? found;
+    for (final o in orders.orders) {
+      if ((t.id != null && o.id == t.id) ||
+          (t.number != null && o.orderNumber == t.number)) {
+        found = o;
+      }
+    }
+    final order = found;
+    _push(order != null ? OrderDetailScreen(order: order) : const OrdersScreen());
   }
 
   /// `/promo/<id>`: a giveaway opens the giveaway screen (tickets,

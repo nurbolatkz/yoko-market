@@ -6,6 +6,7 @@ import '../providers/market_provider.dart';
 import '../providers/wishlist_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/connected_product_card.dart';
+import '../widgets/ui/app_illustration.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/skeleton.dart';
 import 'auth/phone_screen.dart';
@@ -53,6 +54,7 @@ class FavoritesScreen extends StatelessWidget {
       final isGuest = !auth.isAuthenticated;
       body = SingleChildScrollView(
         child: EmptyState(
+          illustration: Illustrations.emptyFavorites,
           icon: const Icon(
             Icons.favorite_border_rounded,
             size: 56,

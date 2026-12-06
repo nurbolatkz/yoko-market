@@ -13,6 +13,7 @@ import '../utils/format.dart';
 import '../widgets/ui/app_button.dart';
 import '../widgets/ui/brand_button.dart';
 import '../widgets/ui/celebration.dart';
+import '../widgets/ui/app_illustration.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/flip_countdown.dart';
 import '../widgets/ui/motion.dart';
@@ -174,6 +175,7 @@ class _GiveawayScreenState extends State<GiveawayScreen> {
       return const SingleChildScrollView(
         child: EmptyState(
           key: Key('giveaway-not-found'),
+          illustration: Illustrations.emptyGiveaways,
           icon: Icon(
             Icons.emoji_events_outlined,
             size: 56,
@@ -189,6 +191,7 @@ class _GiveawayScreenState extends State<GiveawayScreen> {
       return SingleChildScrollView(
         child: EmptyState(
           key: const Key('giveaway-error'),
+          illustration: Illustrations.stateOffline,
           icon: const Icon(
             Icons.cloud_off_rounded,
             size: 56,

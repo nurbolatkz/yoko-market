@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="splash_background">#FAF9F6</color>
+    <!-- Brand red (AppColors.brandRed): tint of the push icon. -->
+    <color name="push_accent">#E3222F</color>
 </resources>

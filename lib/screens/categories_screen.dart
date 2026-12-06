@@ -5,6 +5,7 @@ import '../models/product_category.dart';
 import '../providers/market_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/category_tile.dart';
+import '../widgets/ui/app_illustration.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/error_state.dart';
 import '../widgets/ui/pill_search_field.dart';
@@ -119,6 +120,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 const SliverFillRemaining(
                   hasScrollBody: false,
                   child: EmptyState(
+                    illustration: Illustrations.emptySearch,
                     icon: Icon(
                       Icons.category_outlined,
                       size: 48,

@@ -6,6 +6,7 @@ import '../providers/auth_provider.dart';
 import '../services/giveaway_api.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
+import '../widgets/ui/app_illustration.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/motion.dart';
 import '../widgets/ui/pressable_scale.dart';
@@ -79,6 +80,7 @@ class _GiveawaysScreenState extends State<GiveawaysScreen> {
       return SingleChildScrollView(
         child: EmptyState(
           key: const Key('giveaways-error'),
+          illustration: Illustrations.stateOffline,
           icon: const Icon(
             Icons.cloud_off_rounded,
             size: 56,
@@ -107,6 +109,7 @@ class _GiveawaysScreenState extends State<GiveawaysScreen> {
       return const SingleChildScrollView(
         child: EmptyState(
           key: Key('giveaways-empty'),
+          illustration: Illustrations.emptyGiveaways,
           icon: Icon(
             Icons.emoji_events_outlined,
             size: 56,

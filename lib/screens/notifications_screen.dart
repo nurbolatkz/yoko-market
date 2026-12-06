@@ -8,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../providers/notifications_provider.dart';
 import '../providers/orders_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ui/app_illustration.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/skeleton.dart';
 import 'order_detail_screen.dart';
@@ -116,6 +117,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (np.error != null && np.items.isEmpty) {
       return SingleChildScrollView(
         child: EmptyState(
+          illustration: Illustrations.stateOffline,
           icon: const Icon(
             Icons.cloud_off_rounded,
             size: 56,
@@ -132,6 +134,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (np.items.isEmpty) {
       return const SingleChildScrollView(
         child: EmptyState(
+          illustration: Illustrations.emptyNotifications,
           icon: Icon(
             Icons.notifications_none_rounded,
             size: 56,

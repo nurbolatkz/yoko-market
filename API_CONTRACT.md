@@ -910,6 +910,24 @@ Query: `?cursor=<id>&limit=20`
 
 ---
 
+### POST /mobile/push-token
+**Статус:** есть в Django · **Файл приложения:** `lib/services/push_service.dart`
+
+Токен Firebase этого телефона. Приложение шлёт его после входа (если push разрешены),
+после разрешения и при смене токена Firebase.
+
+```json
+{ "token": "<FCM registration token>", "platform": "fcm" }
+```
+Ответ: `{ "ok": true }`. `422` — нет `token` или неверный `platform`.
+
+### DELETE /mobile/push-token
+При выходе и удалении аккаунта, до сброса сессии. Ответ: `{ "ok": true }`.
+
+Формат push (`data`) и отправка — `waiting-backend-endpoints/push.md`.
+
+---
+
 ## Шаблон описания эндпоинта
 
 ```

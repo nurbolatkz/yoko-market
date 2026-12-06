@@ -67,10 +67,9 @@ Query: `?limit=30&cursor=<id>`
 не уведомлять о несохранённом изменении. Ошибка push не должна ломать смену статуса.
 
 ## Push
-- FCM HTTP v1 (старый `FCM_SERVER_KEY` / legacy API Google закрыл — нужен service account).
-- `data`: `{"type": "order_status", "order_id": "…", "notification_id": "…"}` — приложение откроет заказ.
-- **Сторона приложения (ещё не сделано):** подключить Firebase Messaging, iOS APNs-ключ,
-  запрос разрешения после первого заказа, отправка токена в `/mobile/push-token`.
+Отправка, формат `data` и настройка Firebase — [push.md](push.md). Приложение уже
+подключило Firebase Messaging, спрашивает разрешение после первого заказа и шлёт токен
+в `/mobile/push-token`.
 
 ## Как проверить
 1. Сменить статус заказа в дашборде → запись в `GET /notifications`, `unread_count` +1.
