@@ -366,7 +366,11 @@ class _SentRow extends StatelessWidget {
   const _SentRow({required this.card});
   final SentGiftCard card;
 
-  static (String, Color) _status(String s) => switch (s) {
+  static (String, Color) _status(SentGiftCard c) => switch (c.status) {
+    'scheduled' => (
+      c.sendAt == null ? 'Запланирован' : 'Отправим ${formatSendAt(c.sendAt!)}',
+      AppColors.warn,
+    ),
     'activated' || 'partially_used' || 'used' => ('Получен', AppColors.success),
     'expired' => ('Истёк', AppColors.navyMuted),
     'pending_payment' => ('Ждёт оплаты', AppColors.warn),
@@ -375,7 +379,7 @@ class _SentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, color) = _status(card.status);
+    final (label, color) = _status(card);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Row(

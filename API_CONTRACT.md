@@ -36,6 +36,7 @@
 | GET | `/wallet` | Bearer | WalletScreen, Profile, Checkout | awaiting-backend |
 | GET | `/wallet/history` | Bearer | WalletScreen | awaiting-backend |
 | POST | `/gift-cards/activate` | Bearer | WalletScreen (шит активации) | awaiting-backend |
+| GET | `/gift-cards/designs` | нет | GiftPurchaseScreen (шаг «Дизайн и сумма») | awaiting-backend |
 | POST | `/gift-cards/purchase` | Bearer | GiftPurchaseScreen | awaiting-backend (после интеграции оплаты) |
 | GET | `/gift-cards/{id}` | Bearer | GiftPurchaseScreen («Я оплатил — проверить») | awaiting-backend |
 | GET | `/gift-cards/sent` | Bearer | GiftCardScreen | awaiting-backend |
@@ -711,6 +712,35 @@ Query: `?cursor=<id>&limit=20`
 
 ---
 
+### GET /gift-cards/designs
+
+**Статус:** awaiting-backend  
+**Авторизация:** нет  
+**Используется в:** GiftPurchaseScreen, шаг 1 «Дизайн и сумма» (чипы «Повод», кружки «Фон», живое превью карты)  
+**Mock-флаг:** `MOCK_WALLET=true`
+
+#### Успешный ответ (200)
+```json
+{
+  "backgrounds": [
+    {"id": "brand", "label": "YO market", "colors": ["#F25A1D", "#E3222F"], "text": "light"},
+    {"id": "sunny", "label": "Солнце", "colors": ["#FFD425", "#FCAF03"], "text": "dark"}
+  ],
+  "occasions": [
+    {"id": "birthday", "title": "День рождения", "greeting": "С днём рождения!", "image_url": "https://…/birthday.png"},
+    {"id": "nauryz", "title": "Наурыз", "greeting": "Наурыз құтты болсын!", "image_url": null},
+    {"id": "none", "title": "Без повода", "greeting": null, "image_url": null}
+  ]
+}
+```
+- Порядок в списках — порядок на экране; первый элемент выбран по умолчанию (сезонный повод можно поднять наверх).
+- `colors` — 2 цвета градиента `#RRGGBB`; `text` — `light` (белый текст) или `dark`.
+- `greeting` — надпись на карте; `null` — без надписи.
+- `image_url` — стикер-иллюстрация повода (PNG с прозрачностью, ~400×400), картинки даст заказчик; пока `null` — приложение рисует иконку подарка.
+- Неизвестный/битый цвет приложение заменяет на фирменный; при ошибке запроса мастер работает с фирменной картой без повода.
+
+---
+
 ### POST /gift-cards/purchase
 
 **Статус:** awaiting-backend (зависит от интеграции Kaspi / Halyk)  
@@ -720,9 +750,23 @@ Query: `?cursor=<id>&limit=20`
 
 #### Запрос
 ```json
-{"amount": 20000, "recipient_phone": "+77011234567", "message": "С днём рождения малыша!", "payment_method": "kaspi"}
+{
+  "amount": 20000,
+  "recipient_phone": "+77011234567",
+  "message": "С днём рождения малыша!",
+  "payment_method": "kaspi",
+  "background_id": "berry",
+  "occasion_id": "baby",
+  "recipient_name": "Асель",
+  "sender_name": "Айгерим",
+  "send_at": "2026-12-31T04:00:00Z"
+}
 ```
-`amount` — один из номиналов: `5000`, `10000`, `20000`, `50000`. `recipient_phone` необязателен: без него покупатель получает код, чтобы отправить сам.
+- `amount` — один из номиналов: `5000`, `10000`, `20000`, `50000`.
+- `recipient_phone` необязателен: без него покупатель получает код, чтобы отправить сам.
+- `background_id`, `occasion_id` — из `GET /gift-cards/designs`; необязательны (по умолчанию фирменный фон, без повода). Дизайн показывается получателю на странице подарка и в приложении при активации.
+- `recipient_name`, `sender_name` — до 30 символов, необязательны. Попадают в сообщение получателю («Асель, Айгерим дарит вам сертификат…») и в `from_name` при активации.
+- `send_at` — UTC, только вместе с `recipient_phone`; не раньше чем через 5 минут и не позже чем через 365 дней. Без него — отправка сразу после оплаты.
 
 #### Успешный ответ (201)
 ```json
@@ -737,6 +781,9 @@ Query: `?cursor=<id>&limit=20`
 | 422 | `{"detail": "invalid_amount"}` | Сумма не из списка номиналов |
 | 422 | `{"detail": "invalid_phone"}` | `recipient_phone` не в формате `+7XXXXXXXXXX` |
 | 422 | `{"detail": "message_too_long"}` | `message` длиннее 120 символов |
+| 422 | `{"detail": "invalid_design"}` | Неизвестный `background_id` / `occasion_id` |
+| 422 | `{"detail": "invalid_send_at"}` | `send_at` в прошлом, дальше 365 дней или без `recipient_phone` |
+| 422 | `{"detail": "name_too_long"}` | `recipient_name` / `sender_name` длиннее 30 символов |
 
 ---
 
@@ -759,7 +806,7 @@ Query: `?cursor=<id>&limit=20`
   "recipient_label": null
 }
 ```
-`status`: `pending_payment` → `sold` → `activated` / `partially_used` / `used` / `expired`.
+`status`: `pending_payment` → `sold` (или `scheduled`, пока ждёт `send_at`) → `activated` / `partially_used` / `used` / `expired`.
 `code` и `share_url` — только когда оплачено и получатель не указан (покупатель отправит сам).
 Если указан `recipient_phone`, `code` = `null`, `recipient_label` = `"+7 701 ••• 45 67"`.
 
@@ -780,9 +827,11 @@ Query: `?cursor=<id>&limit=20`
 #### Успешный ответ (200)
 ```json
 [
-  {"id": 314, "amount": 20000, "recipient_label": "+7 701 ••• 45 67", "status": "activated", "created_at": "2026-11-20T14:00:00+05:00"}
+  {"id": 314, "amount": 20000, "recipient_label": "Асель · +7 701 ••• 45 67", "status": "activated", "created_at": "2026-11-20T14:00:00+05:00", "send_at": null},
+  {"id": 315, "amount": 5000, "recipient_label": "Данияр · +7 702 ••• 11 22", "status": "scheduled", "created_at": "2026-12-05T12:00:00+05:00", "send_at": "2026-12-31T04:00:00Z"}
 ]
 ```
+`recipient_label` — имя получателя (если указано) и маска номера или «Ссылкой». Для `scheduled` приложение пишет «Отправим 31 декабря, 09:00».
 
 ---
 

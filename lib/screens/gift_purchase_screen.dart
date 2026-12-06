@@ -10,20 +10,34 @@ import '../providers/auth_provider.dart';
 import '../services/wallet_api.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
+import '../widgets/gift/gift_card_preview.dart';
+import '../widgets/profile/profile_menu.dart';
 import '../widgets/ui/brand_button.dart';
 import '../widgets/ui/brand_chip.dart';
 import '../widgets/ui/section_card.dart';
+import '../widgets/ui/motion.dart';
+import '../widgets/ui/pressable_scale.dart';
+import '../widgets/ui/step_header.dart';
 import '../widgets/ui/subpage_header.dart';
 
-/// «Подарить сертификат»: nominal, recipient (by phone — the server texts
-/// them — or a link the buyer sends), a wish, payment via Kaspi, then a
-/// shareable link `app.yoko-sun.kz/gift/<code>`.
+/// «Подарить сертификат» — a three-step wizard:
 ///
-/// Contract: API_CONTRACT.md › POST /gift-cards/purchase, GET /gift-cards/{id}.
+/// 1. **Дизайн и сумма** — occasion, background, nominal; the card preview
+///    updates live.
+/// 2. **Кому и когда** — a link the buyer sends, or a phone number the
+///    server texts (now or at a chosen time); names and a greeting.
+/// 3. **Проверка** — summary, then payment via Kaspi; afterwards a shareable
+///    link `app.yoko-sun.kz/gift/<code>`.
+///
+/// Contract: API_CONTRACT.md › GET /gift-cards/designs,
+/// POST /gift-cards/purchase, GET /gift-cards/{id}.
 class GiftPurchaseScreen extends StatefulWidget {
-  const GiftPurchaseScreen({super.key, required this.api});
+  const GiftPurchaseScreen({super.key, required this.api, this.now});
 
   final WalletApi api;
+
+  /// Clock for the «send later» checks (tests).
+  final DateTime Function()? now;
 
   @override
   State<GiftPurchaseScreen> createState() => _GiftPurchaseScreenState();
@@ -32,17 +46,64 @@ class GiftPurchaseScreen extends StatefulWidget {
 enum _To { phone, link }
 
 class _GiftPurchaseScreenState extends State<GiftPurchaseScreen> {
+  static const _steps = ['Дизайн и сумма', 'Кому и когда', 'Проверка'];
+
+  int _step = 0;
+  GiftDesigns? _designs;
+  bool _designsFailed = false;
+  GiftBackground? _background;
+  GiftOccasion? _occasion;
   int _amount = WalletApi.nominals[1];
+
   _To _to = _To.link;
   final _phone = TextEditingController();
+  final _recipientName = TextEditingController();
+  final _senderName = TextEditingController();
   final _message = TextEditingController();
+  bool _withMessage = false;
+  DateTime? _sendAt;
+
   bool _loading = false;
   String? _error;
   GiftCardPurchase? _purchase;
 
+  DateTime get _now => (widget.now ?? DateTime.now)();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDesigns();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final user = context.read<AuthProvider>().user;
+      final name = user?.fullName?.trim() ?? '';
+      if (name.isNotEmpty && _senderName.text.isEmpty) {
+        _senderName.text = name.split(' ').first;
+      }
+    });
+  }
+
+  Future<void> _loadDesigns() async {
+    setState(() => _designsFailed = false);
+    try {
+      final d = await widget.api.getGiftDesigns();
+      if (!mounted) return;
+      setState(() {
+        _designs = d;
+        _background ??= d.backgrounds.firstOrNull;
+        _occasion ??= d.occasions.firstOrNull;
+      });
+    } catch (_) {
+      // The wizard still works with the brand card and no greeting.
+      if (mounted) setState(() => _designsFailed = true);
+    }
+  }
+
   @override
   void dispose() {
     _phone.dispose();
+    _recipientName.dispose();
+    _senderName.dispose();
     _message.dispose();
     super.dispose();
   }
@@ -53,10 +114,43 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen> {
     return d.length == 10 ? '+7$d' : null;
   }
 
-  bool get _ready => _to == _To.link || _recipientPhone != null;
+  String? _trimmed(TextEditingController c) {
+    final t = c.text.trim();
+    return t.isEmpty ? null : t;
+  }
+
+  /// A scheduled time must still be ahead (at least 5 minutes).
+  bool get _sendAtValid =>
+      _sendAt == null || _sendAt!.isAfter(_now.add(const Duration(minutes: 5)));
+
+  bool get _stepReady => switch (_step) {
+    1 => (_to == _To.link || _recipientPhone != null) && _sendAtValid,
+    _ => true,
+  };
+
+  void _next() {
+    if (!_stepReady) return;
+    FocusScope.of(context).unfocus();
+    if (_step < _steps.length - 1) {
+      setState(() {
+        _step++;
+        _error = null;
+      });
+    } else {
+      _pay();
+    }
+  }
+
+  void _back() {
+    if (_step == 0) {
+      Navigator.of(context).maybePop();
+    } else {
+      setState(() => _step--);
+    }
+  }
 
   Future<void> _pay() async {
-    if (!_ready || _loading) return;
+    if (_loading) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -67,7 +161,12 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen> {
         token,
         amount: _amount,
         recipientPhone: _recipientPhone,
-        message: _message.text.trim().isEmpty ? null : _message.text.trim(),
+        message: _withMessage ? _trimmed(_message) : null,
+        backgroundId: _background?.id,
+        occasionId: _occasion?.id,
+        recipientName: _trimmed(_recipientName),
+        senderName: _trimmed(_senderName),
+        sendAt: _to == _To.phone ? _sendAt : null,
       );
       if (!mounted) return;
       setState(() => _purchase = p);
@@ -99,51 +198,140 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen> {
     }
   }
 
+  Future<void> _pickTime() async {
+    final now = _now;
+    final initial = _sendAt ?? now.add(const Duration(days: 1));
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: 365)),
+      helpText: 'Когда отправить',
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(
+        _sendAt ?? DateTime(now.year, now.month, now.day, 9),
+      ),
+      helpText: 'Время отправки',
+    );
+    if (time == null || !mounted) return;
+    setState(
+      () => _sendAt = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      ),
+    );
+  }
+
+  GiftCardPreview get _preview => GiftCardPreview(
+    amount: _amount,
+    background: _background,
+    occasion: _occasion,
+    recipientName: _recipientName.text,
+  );
+
   @override
   Widget build(BuildContext context) {
     final p = _purchase;
-    return Scaffold(
-      backgroundColor: AppColors.peachBottom,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SubpageHeader(
-              title: p != null && p.paid
-                  ? 'Сертификат готов'
-                  : 'Подарить сертификат',
-            ),
-            Expanded(
-              child: p == null
-                  ? _form()
-                  : p.paid
-                  ? _Done(purchase: p, message: _message.text.trim())
-                  : _waiting(p),
-            ),
-          ],
+    return PopScope(
+      // System back walks back through the steps.
+      canPop: p != null || _step == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.peachBottom,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SubpageHeader(
+                title: p != null && p.paid
+                    ? 'Сертификат готов'
+                    : 'Подарить сертификат',
+                onBack: p == null ? _back : null,
+              ),
+              if (p == null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: StepHeader(
+                    key: const Key('gift-steps'),
+                    current: _step + 1,
+                    total: _steps.length,
+                    label:
+                        '${_step + 1} из ${_steps.length} · '
+                        '${_steps[_step]}',
+                  ),
+                ),
+              Expanded(
+                child: p == null
+                    ? KeyedSubtree(
+                        key: const ValueKey('gift-wizard'),
+                        child: _wizard(),
+                      )
+                    : p.paid
+                    ? _Done(
+                        purchase: p,
+                        message: _withMessage ? _message.text.trim() : '',
+                        preview: GiftCardPreview(
+                          amount: p.amount,
+                          background: _background,
+                          occasion: _occasion,
+                          recipientName: _recipientName.text,
+                        ),
+                      )
+                    : _waiting(p),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget get _payButton => BrandButton(
-    key: const Key('gift-pay'),
-    label: 'Оплатить ${formatMoney(_amount)} через Kaspi',
+  Widget get _nextButton => BrandButton(
+    key: Key(_step == _steps.length - 1 ? 'gift-pay' : 'gift-next'),
+    label: _step == _steps.length - 1
+        ? 'Оплатить ${formatMoney(_amount)} через Kaspi'
+        : 'Далее',
     loading: _loading,
-    onPressed: _ready ? _pay : null,
+    onPressed: _stepReady ? _next : null,
   );
 
-  /// The form scrolls; the pay button stays pinned above the home indicator
+  /// The step scrolls; the button stays pinned above the home indicator
   /// (and the keyboard). With large text a pinned bar would eat the screen,
   /// so the button ends the list instead.
-  Widget _form() {
+  Widget _wizard() {
     final pinned = MediaQuery.textScalerOf(context).scale(10) / 10 <= 1.3;
-    if (!pinned) return _fields(withButton: true);
+    final reduce = Motion.reduced(context);
+    final body = AnimatedSwitcher(
+      duration: reduce ? Duration.zero : const Duration(milliseconds: 220),
+      transitionBuilder: (child, a) => FadeTransition(
+        opacity: a,
+        child: SlideTransition(
+          position: Tween(
+            begin: const Offset(0.04, 0),
+            end: Offset.zero,
+          ).animate(a),
+          child: child,
+        ),
+      ),
+      child: KeyedSubtree(
+        key: ValueKey(_step),
+        child: _stepList(withButton: !pinned),
+      ),
+    );
+    if (!pinned) return body;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(child: _fields()),
+        Expanded(child: body),
         DecoratedBox(
           decoration: const BoxDecoration(
             color: AppColors.surface,
@@ -153,7 +341,7 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: _payButton,
+              child: _nextButton,
             ),
           ),
         ),
@@ -161,104 +349,19 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen> {
     );
   }
 
-  Widget _fields({bool withButton = false}) {
+  Widget _stepList({required bool withButton}) {
+    final children = switch (_step) {
+      0 => _designStep(),
+      1 => _recipientStep(),
+      _ => _reviewStep(),
+    };
     return ListView(
-      key: const Key('gift-form'),
+      key: Key('gift-step-$_step'),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
-        _CardPreview(amount: _amount),
+        _preview,
         const SizedBox(height: AppSpacing.section),
-        SectionCard(
-          title: 'Сумма',
-          children: [
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: [
-                for (final n in WalletApi.nominals)
-                  BrandChip(
-                    key: Key('gift-amount-$n'),
-                    label: formatMoney(n),
-                    selected: n == _amount,
-                    onTap: () => setState(() => _amount = n),
-                  ),
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.section),
-        SectionCard(
-          title: 'Кому',
-          children: [
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: [
-                BrandChip(
-                  key: const Key('gift-to-link'),
-                  label: 'Отправлю ссылку сам',
-                  selected: _to == _To.link,
-                  onTap: () => setState(() => _to = _To.link),
-                ),
-                BrandChip(
-                  key: const Key('gift-to-phone'),
-                  label: 'По номеру телефона',
-                  selected: _to == _To.phone,
-                  onTap: () => setState(() => _to = _To.phone),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            if (_to == _To.phone)
-              TextField(
-                key: const Key('gift-phone'),
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(10),
-                ],
-                onChanged: (_) => setState(() {}),
-                style: AppType.body,
-                decoration: InputDecoration(
-                  prefixText: '+7 ',
-                  hintText: '701 234 56 78',
-                  labelText: 'Номер получателя',
-                  helperText: 'Пришлём получателю сообщение с подарком',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              )
-            else
-              Text(
-                'После оплаты получите ссылку и код — отправьте их в '
-                'WhatsApp, Telegram или как удобно.',
-                style: AppType.subhead.copyWith(color: AppColors.navyMuted),
-              ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.section),
-        SectionCard(
-          title: 'Пожелание',
-          children: [
-            TextField(
-              key: const Key('gift-message'),
-              controller: _message,
-              maxLength: 120,
-              maxLines: 3,
-              minLines: 2,
-              style: AppType.body,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                hintText: 'С днём рождения малыша!',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-          ],
-        ),
+        ...children,
         if (_error != null) ...[
           const SizedBox(height: AppSpacing.md),
           Text(
@@ -268,27 +371,299 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen> {
         ],
         if (withButton) ...[
           const SizedBox(height: AppSpacing.section),
-          _payButton,
+          _nextButton,
         ],
-        const SizedBox(height: AppSpacing.md),
-        Text(
-          'Сертификат действует 12 месяцев. Его можно потратить на любые '
-          'товары YO market.',
-          textAlign: TextAlign.center,
-          style: AppType.footnote.copyWith(
-            color: AppColors.navyMuted,
-            fontWeight: FontWeight.w400,
-          ),
-        ),
       ],
     );
+  }
+
+  // ── Step 1 ────────────────────────────────────────────────────────────
+
+  List<Widget> _designStep() {
+    final d = _designs;
+    return [
+      if (d != null && d.occasions.isNotEmpty) ...[
+        SectionCard(
+          title: 'Повод',
+          children: [
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                for (final o in d.occasions)
+                  BrandChip(
+                    key: Key('gift-occasion-${o.id}'),
+                    label: o.title,
+                    selected: o.id == _occasion?.id,
+                    onTap: () => setState(() => _occasion = o),
+                  ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.section),
+      ],
+      if (d != null && d.backgrounds.isNotEmpty) ...[
+        SectionCard(
+          title: 'Фон',
+          children: [
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                for (final b in d.backgrounds)
+                  _Swatch(
+                    key: Key('gift-bg-${b.id}'),
+                    background: b,
+                    selected: b.id == _background?.id,
+                    onTap: () => setState(() => _background = b),
+                  ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.section),
+      ],
+      if (_designsFailed) ...[
+        TextButton.icon(
+          onPressed: _loadDesigns,
+          icon: const Icon(Icons.refresh_rounded, size: 18),
+          label: const Text('Не загрузились дизайны — повторить'),
+        ),
+        const SizedBox(height: AppSpacing.md),
+      ],
+      SectionCard(
+        title: 'Сумма',
+        children: [
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              for (final n in WalletApi.nominals)
+                BrandChip(
+                  key: Key('gift-amount-$n'),
+                  label: formatMoney(n),
+                  selected: n == _amount,
+                  onTap: () => setState(() => _amount = n),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Действует 12 месяцев, тратится на любые товары YO market.',
+            style: AppType.footnote.copyWith(
+              color: AppColors.navyMuted,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  // ── Step 2 ────────────────────────────────────────────────────────────
+
+  InputDecoration _field(String label, {String? hint, String? helper}) =>
+      InputDecoration(
+        labelText: label,
+        hintText: hint,
+        helperText: helper,
+        helperMaxLines: 4,
+        counterText: '',
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      );
+
+  List<Widget> _recipientStep() {
+    final byPhone = _to == _To.phone;
+    return [
+      SectionCard(
+        title: 'Кому',
+        children: [
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              BrandChip(
+                key: const Key('gift-to-link'),
+                label: 'Отправлю ссылку сам',
+                selected: !byPhone,
+                onTap: () => setState(() => _to = _To.link),
+              ),
+              BrandChip(
+                key: const Key('gift-to-phone'),
+                label: 'По номеру телефона',
+                selected: byPhone,
+                onTap: () => setState(() => _to = _To.phone),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          if (byPhone)
+            TextField(
+              key: const Key('gift-phone'),
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(10),
+              ],
+              onChanged: (_) => setState(() {}),
+              style: AppType.body,
+              decoration: _field(
+                'Номер получателя',
+                hint: '701 234 56 78',
+                helper:
+                    'Ссылка на подарок придёт в WhatsApp, если его нет — '
+                    'по SMS',
+              ).copyWith(prefixText: '+7 '),
+            )
+          else
+            Text(
+              'После оплаты получите ссылку и код — отправьте их в '
+              'WhatsApp, Telegram или как удобно.',
+              style: AppType.subhead.copyWith(color: AppColors.navyMuted),
+            ),
+          const SizedBox(height: AppSpacing.section),
+          TextField(
+            key: const Key('gift-recipient-name'),
+            controller: _recipientName,
+            textCapitalization: TextCapitalization.words,
+            maxLength: 30,
+            onChanged: (_) => setState(() {}),
+            style: AppType.body,
+            decoration: _field('Имя получателя', hint: 'Асель'),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TextField(
+            key: const Key('gift-sender-name'),
+            controller: _senderName,
+            textCapitalization: TextCapitalization.words,
+            maxLength: 30,
+            style: AppType.body,
+            decoration: _field('От кого', hint: 'Ваше имя'),
+          ),
+        ],
+      ),
+      const SizedBox(height: AppSpacing.section),
+      if (_withMessage)
+        SectionCard(
+          title: 'Поздравление',
+          children: [
+            TextField(
+              key: const Key('gift-message'),
+              controller: _message,
+              maxLength: 120,
+              maxLines: 3,
+              minLines: 2,
+              autofocus: true,
+              style: AppType.body,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: _field('Текст', hint: 'Пусть малыш растёт здоровым!'),
+            ),
+          ],
+        )
+      else
+        ProfileMenuGroup(
+          children: [
+            ProfileMenuRow(
+              key: const Key('gift-add-message'),
+              icon: Icons.edit_note_rounded,
+              title: 'Добавить поздравление',
+              onTap: () => setState(() => _withMessage = true),
+            ),
+          ],
+        ),
+      if (byPhone) ...[
+        const SizedBox(height: AppSpacing.section),
+        SectionCard(
+          title: 'Когда отправить',
+          children: [
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                BrandChip(
+                  key: const Key('gift-when-now'),
+                  label: 'Сразу после оплаты',
+                  selected: _sendAt == null,
+                  onTap: () => setState(() => _sendAt = null),
+                ),
+                BrandChip(
+                  key: const Key('gift-when-later'),
+                  label: _sendAt == null
+                      ? 'Выбрать время'
+                      : formatSendAt(_sendAt!),
+                  selected: _sendAt != null,
+                  onTap: _pickTime,
+                ),
+              ],
+            ),
+            if (!_sendAtValid) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Это время уже прошло — выберите другое.',
+                style: AppType.footnote.copyWith(color: AppColors.error),
+              ),
+            ],
+          ],
+        ),
+      ],
+    ];
+  }
+
+  // ── Step 3 ────────────────────────────────────────────────────────────
+
+  List<Widget> _reviewStep() {
+    final phone = _recipientPhone;
+    final name = _trimmed(_recipientName);
+    final from = _trimmed(_senderName);
+    final message = _withMessage ? _trimmed(_message) : null;
+    return [
+      SectionCard(
+        key: const Key('gift-review'),
+        title: 'Проверьте подарок',
+        children: [
+          _ReviewRow(label: 'Сумма', value: formatMoney(_amount)),
+          if (_occasion != null)
+            _ReviewRow(label: 'Повод', value: _occasion!.title),
+          _ReviewRow(
+            label: 'Кому',
+            value: [
+              ?name,
+              phone == null ? 'ссылкой, отправите сами' : _phoneLabel(phone),
+            ].join(', '),
+          ),
+          if (phone != null)
+            _ReviewRow(
+              label: 'Когда',
+              value: _sendAt == null
+                  ? 'Сразу после оплаты'
+                  : formatSendAt(_sendAt!),
+            ),
+          if (from != null) _ReviewRow(label: 'От кого', value: from),
+          if (message != null)
+            _ReviewRow(label: 'Поздравление', value: '«$message»'),
+        ],
+      ),
+      const SizedBox(height: AppSpacing.md),
+      Text(
+        phone == null
+            ? 'После оплаты появятся ссылка и код для отправки.'
+            : 'Получатель получит ссылку в WhatsApp или по SMS. Код вам не '
+                  'покажем — подарок увидит только он.',
+        style: AppType.footnote.copyWith(
+          color: AppColors.navyMuted,
+          fontWeight: FontWeight.w400,
+        ),
+      ),
+    ];
   }
 
   Widget _waiting(GiftCardPurchase p) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
-        _CardPreview(amount: p.amount),
+        _preview,
         const SizedBox(height: AppSpacing.section),
         Text(
           'Ждём оплату в Kaspi',
@@ -329,83 +704,17 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen> {
   }
 }
 
-/// The certificate as the recipient will see it.
-class _CardPreview extends StatelessWidget {
-  const _CardPreview({required this.amount});
-  final int amount;
-
-  @override
-  Widget build(BuildContext context) {
-    // Card proportions at normal text; with large text the card grows to
-    // fit instead of clipping.
-    final large = MediaQuery.textScalerOf(context).scale(10) / 10 > 1.3;
-    final card = Container(
-      padding: const EdgeInsets.all(20),
-      decoration: const BoxDecoration(
-        gradient: AppGradients.brand,
-        borderRadius: AppRadii.cardBorder,
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -8,
-            bottom: -12,
-            child: Icon(
-              Icons.card_giftcard_rounded,
-              size: 110,
-              color: AppColors.surface.withValues(alpha: 0.2),
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'YO market',
-                style: AppType.headline.copyWith(color: AppColors.surface),
-              ),
-              Text(
-                'Подарочный сертификат',
-                style: AppType.footnote.copyWith(
-                  color: AppColors.surface.withValues(alpha: 0.85),
-                ),
-              ),
-              if (large)
-                const SizedBox(height: AppSpacing.section)
-              else
-                const Spacer(),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  formatMoney(amount),
-                  key: const Key('gift-preview-amount'),
-                  style: const TextStyle(
-                    color: AppColors.surface,
-                    fontSize: 36,
-                    fontWeight: FontWeight.w700,
-                    height: 1.1,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-    return Semantics(
-      label: 'Подарочный сертификат YO market на ${formatMoney(amount)}',
-      excludeSemantics: true,
-      child: large ? card : AspectRatio(aspectRatio: 1.75, child: card),
-    );
-  }
-}
-
 /// Paid: share the link / code, or «sent to +7 …».
 class _Done extends StatelessWidget {
-  const _Done({required this.purchase, required this.message});
+  const _Done({
+    required this.purchase,
+    required this.message,
+    required this.preview,
+  });
 
   final GiftCardPurchase purchase;
   final String message;
+  final Widget preview;
 
   String get _shareText {
     final p = purchase;
@@ -425,10 +734,14 @@ class _Done extends StatelessWidget {
       key: const Key('gift-done'),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
-        _CardPreview(amount: p.amount),
+        preview,
         const SizedBox(height: AppSpacing.section),
         Text(
-          byLink ? 'Отправьте подарок' : 'Подарок отправлен',
+          byLink
+              ? 'Отправьте подарок'
+              : p.status == 'scheduled'
+              ? 'Подарок запланирован'
+              : 'Подарок отправлен',
           textAlign: TextAlign.center,
           style: AppType.title2,
         ),
@@ -437,6 +750,9 @@ class _Done extends StatelessWidget {
           byLink
               ? 'По ссылке получатель откроет приложение с уже введённым '
                     'кодом.'
+              : p.status == 'scheduled'
+              ? 'Отправим на ${p.recipientLabel ?? 'номер'} в выбранное '
+                    'время. Сумма появится у получателя после активации.'
               : 'Отправили сообщение на ${p.recipientLabel ?? 'номер'}. '
                     'Сумма появится на подарочном балансе после активации.',
           textAlign: TextAlign.center,
@@ -498,4 +814,99 @@ class _Done extends StatelessWidget {
       ],
     );
   }
+}
+
+class _ReviewRow extends StatelessWidget {
+  const _ReviewRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: AppType.footnote.copyWith(
+              color: AppColors.navyMuted,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+          Text(value, style: AppType.body),
+        ],
+      ),
+    );
+  }
+}
+
+/// Background choice: a 44 pt gradient circle, ringed when selected.
+class _Swatch extends StatelessWidget {
+  const _Swatch({
+    super.key,
+    required this.background,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final GiftBackground background;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Фон ${background.label}',
+      excludeSemantics: true,
+      child: PressableScale(
+        onTap: onTap,
+        scale: 0.9,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: AppSpacing.minTouch + 4,
+          height: AppSpacing.minTouch + 4,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected ? AppColors.brandRed : Colors.transparent,
+              width: 2,
+            ),
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [background.start, background.end],
+              ),
+            ),
+            child: selected
+                ? Icon(
+                    Icons.check_rounded,
+                    size: 20,
+                    color: background.lightText
+                        ? AppColors.surface
+                        : AppColors.ink,
+                  )
+                : null,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// «+7 701 234 56 78».
+String _phoneLabel(String p) {
+  final d = p.replaceAll(RegExp(r'\D'), '');
+  if (d.length != 11) return p;
+  return '+7 ${d.substring(1, 4)} ${d.substring(4, 7)} '
+      '${d.substring(7, 9)} ${d.substring(9)}';
 }

@@ -32,13 +32,22 @@ abstract class WalletApi {
   /// Gift nominals (API_CONTRACT.md › POST /gift-cards/purchase).
   static const nominals = [5000, 10000, 20000, 50000];
 
-  /// Buys a certificate: to [recipientPhone] (the server texts them), or —
-  /// without it — the buyer gets a code and a link to send themselves.
+  /// Card backgrounds and occasions for the gift wizard.
+  Future<GiftDesigns> getGiftDesigns();
+
+  /// Buys a certificate: to [recipientPhone] (the server texts them at
+  /// [sendAt], or right after payment), or — without it — the buyer gets a
+  /// code and a link to send themselves.
   Future<GiftCardPurchase> purchaseGiftCard(
     String token, {
     required int amount,
     String? recipientPhone,
     String? message,
+    String? backgroundId,
+    String? occasionId,
+    String? recipientName,
+    String? senderName,
+    DateTime? sendAt,
   });
 
   /// Status after paying on Kaspi (code and link once paid).
@@ -103,6 +112,11 @@ class HttpWalletApi implements WalletApi {
     required int amount,
     String? recipientPhone,
     String? message,
+    String? backgroundId,
+    String? occasionId,
+    String? recipientName,
+    String? senderName,
+    DateTime? sendAt,
   }) async {
     final resp = await _dio.post<dynamic>(
       '/gift-cards/purchase',
@@ -110,11 +124,22 @@ class HttpWalletApi implements WalletApi {
         'amount': amount,
         'recipient_phone': ?recipientPhone,
         'message': ?message,
+        'background_id': ?backgroundId,
+        'occasion_id': ?occasionId,
+        'recipient_name': ?recipientName,
+        'sender_name': ?senderName,
+        'send_at': ?sendAt?.toUtc().toIso8601String(),
         'payment_method': 'kaspi',
       },
       options: ApiClient.bearer(token),
     );
     return GiftCardPurchase.fromJson(resp.data as Map<String, dynamic>);
+  }
+
+  @override
+  Future<GiftDesigns> getGiftDesigns() async {
+    final resp = await _dio.get<dynamic>('/gift-cards/designs');
+    return GiftDesigns.fromJson(resp.data as Map<String, dynamic>);
   }
 
   @override
@@ -153,8 +178,8 @@ class MockWalletApi implements WalletApi {
     this.delay = const Duration(milliseconds: 500),
     DateTime Function()? clock,
     LoyaltyRules? rules,
-  })  : _clock = clock ?? DateTime.now,
-        _rules = rules ?? MockLoyaltyApi.rules {
+  }) : _clock = clock ?? DateTime.now,
+       _rules = rules ?? MockLoyaltyApi.rules {
     _seedHistory();
   }
 
@@ -325,6 +350,74 @@ class MockWalletApi implements WalletApi {
     ];
   }
 
+  /// Same list the backend will serve (gift-cards.md › Дизайн). Colours are
+  /// data here, as they will be in the API response; occasion stickers
+  /// arrive later as images from the client.
+  static final designs = GiftDesigns.fromJson(const {
+    'backgrounds': [
+      {
+        'id': 'brand',
+        'label': 'YO',
+        'colors': ['#F25A1D', '#E3222F'],
+      },
+      {
+        'id': 'sunny',
+        'label': 'Солнце',
+        'colors': ['#FFD425', '#FCAF03'],
+        'text': 'dark',
+      },
+      {
+        'id': 'peach',
+        'label': 'Персик',
+        'colors': ['#FCE9DF', '#F7B9A0'],
+        'text': 'dark',
+      },
+      {
+        'id': 'berry',
+        'label': 'Ягода',
+        'colors': ['#CC0966', '#E3222F'],
+      },
+      {
+        'id': 'mint',
+        'label': 'Мята',
+        'colors': ['#2BB673', '#1B7F86'],
+      },
+      {
+        'id': 'night',
+        'label': 'Ночь',
+        'colors': ['#2E3A8C', '#5B2E8C'],
+      },
+    ],
+    'occasions': [
+      {
+        'id': 'birthday',
+        'title': 'День рождения',
+        'greeting': 'С днём рождения!',
+      },
+      {
+        'id': 'birthday_kk',
+        'title': 'Туған күн',
+        'greeting': 'Туған күніңмен!',
+      },
+      {
+        'id': 'baby',
+        'title': 'Рождение малыша',
+        'greeting': 'С рождением малыша!',
+      },
+      {'id': 'new_year', 'title': 'Новый год', 'greeting': 'С Новым годом!'},
+      {'id': 'nauryz', 'title': 'Наурыз', 'greeting': 'Наурыз құтты болсын!'},
+      {'id': 'march8', 'title': '8 Марта', 'greeting': 'С 8 Марта!'},
+      {'id': 'thanks', 'title': 'Спасибо', 'greeting': 'Спасибо!'},
+      {'id': 'none', 'title': 'Без повода'},
+    ],
+  });
+
+  @override
+  Future<GiftDesigns> getGiftDesigns() async {
+    await Future<void>.delayed(delay);
+    return designs;
+  }
+
   /// Mock payment succeeds at once; the minted code can then be activated
   /// (try it from another account: the link fills it in).
   @override
@@ -333,6 +426,11 @@ class MockWalletApi implements WalletApi {
     required int amount,
     String? recipientPhone,
     String? message,
+    String? backgroundId,
+    String? occasionId,
+    String? recipientName,
+    String? senderName,
+    DateTime? sendAt,
   }) async {
     await Future<void>.delayed(delay);
     if (!WalletApi.nominals.contains(amount)) {
@@ -348,25 +446,33 @@ class MockWalletApi implements WalletApi {
     }
     const a = Codes.alphabet;
     final n = 1000003 * (++_codeSeq) + _clock().millisecondsSinceEpoch;
-    final code = List.generate(12, (i) => a[(n ~/ (i + 1) + i * 7) % a.length])
-        .join();
+    final code = List.generate(
+      12,
+      (i) => a[(n ~/ (i + 1) + i * 7) % a.length],
+    ).join();
     _cards[code] = (amount, 'Айгерим', message);
     final id = 400 + _codeSeq;
     final label = recipientPhone == null ? null : _mask(recipientPhone);
+    final scheduled =
+        recipientPhone != null && sendAt != null && sendAt.isAfter(_clock());
     _sent.add(
       SentGiftCard(
         id: id,
         amount: amount,
-        recipientLabel: label ?? 'Ссылкой',
-        status: 'sold',
+        recipientLabel: [
+          if (recipientName != null && recipientName.isNotEmpty) recipientName,
+          label ?? 'Ссылкой',
+        ].join(' · '),
+        status: scheduled ? 'scheduled' : 'sold',
         createdAt: _clock(),
+        sendAt: scheduled ? sendAt : null,
       ),
     );
     final formatted = Codes.formatGiftCard(code);
     final p = GiftCardPurchase(
       id: id,
       amount: amount,
-      status: 'sold',
+      status: scheduled ? 'scheduled' : 'sold',
       code: recipientPhone == null ? formatted : null,
       shareUrl: recipientPhone == null
           ? '${AppConfig.inviteDomain}/gift/$formatted'
@@ -392,7 +498,17 @@ class MockWalletApi implements WalletApi {
   }
 
   static const _months = [
-    'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
-    'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь',
+    'Январь',
+    'Февраль',
+    'Март',
+    'Апрель',
+    'Май',
+    'Июнь',
+    'Июль',
+    'Август',
+    'Сентябрь',
+    'Октябрь',
+    'Ноябрь',
+    'Декабрь',
   ];
 }

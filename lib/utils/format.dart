@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+
 import '../theme/app_theme.dart';
 
 /// Formats monetary amount as "5 990 ₸".
@@ -48,7 +49,8 @@ class MoneyText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = style ??
+    final base =
+        style ??
         TextStyle(
           fontWeight: weight,
           fontSize: size ?? 18,
@@ -56,4 +58,15 @@ class MoneyText extends StatelessWidget {
         );
     return Text(formatMoney(amount), style: base);
   }
+}
+
+/// «12 декабря, 09:00».
+String formatSendAt(DateTime d) {
+  const months = [
+    'января', 'февраля', 'марта', 'апреля', 'мая', 'июня', //
+    'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
+  ];
+  final hh = d.hour.toString().padLeft(2, '0');
+  final mm = d.minute.toString().padLeft(2, '0');
+  return '${d.day} ${months[d.month - 1]}, $hh:$mm';
 }
