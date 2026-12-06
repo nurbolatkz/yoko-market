@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../product_image.dart';
 import 'motion.dart';
+import 'cart_flight.dart';
 
 /// Product card of the YO market design, refined after the 2026-12 review:
 ///
@@ -257,6 +258,7 @@ class AppProductCard extends StatelessWidget {
                             )
                           : _CardAddButton(
                               key: Key('add-${product.id}'),
+                              imageUrl: product.imageUrl,
                               canAdd: canAdd,
                               onTap: onAdd,
                             ),
@@ -443,6 +445,7 @@ class AppProductCard extends StatelessWidget {
                             else
                               _CardAddButton(
                                 key: Key('add-compact-${product.id}'),
+                                imageUrl: product.imageUrl,
                                 canAdd: canAdd,
                                 onTap: onAdd,
                               ),
@@ -490,9 +493,8 @@ class _CardStepper extends StatelessWidget {
           _CardStepBtn(icon: Icons.remove, onTap: onDecrement, active: true),
           SizedBox(
             width: 26,
-            child: Text(
-              '$qty',
-              textAlign: TextAlign.center,
+            child: RollingNumber(
+              value: qty,
               style: const TextStyle(
                 color: AppColors.brandRed,
                 fontSize: 14,
@@ -542,9 +544,15 @@ class _CardStepBtn extends StatelessWidget {
 // ── Add button (with spring press animation) ───────────────────────────────────
 
 class _CardAddButton extends StatefulWidget {
-  const _CardAddButton({super.key, required this.canAdd, this.onTap});
+  const _CardAddButton({
+    super.key,
+    required this.canAdd,
+    required this.imageUrl,
+    this.onTap,
+  });
 
   final bool canAdd;
+  final String imageUrl;
   final VoidCallback? onTap;
 
   @override
@@ -562,6 +570,7 @@ class _CardAddButtonState extends State<_CardAddButton> {
         setState(() => _pressed = false);
         if (widget.onTap != null) {
           HapticFeedback.lightImpact();
+          CartFlight.launch(context, imageUrl: widget.imageUrl);
           widget.onTap!();
         }
       },

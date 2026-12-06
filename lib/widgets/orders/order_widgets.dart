@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../models/order.dart';
@@ -65,7 +67,7 @@ class OrderStatusBadge extends StatelessWidget {
 ///
 /// Built from the order's `status` only — no estimated dates or extra
 /// stages are invented. Not shown for cancelled orders.
-class OrderProgress extends StatelessWidget {
+class OrderProgress extends StatefulWidget {
   const OrderProgress({super.key, required this.status});
 
   final String status;
@@ -82,26 +84,82 @@ class OrderProgress extends StatelessWidget {
   };
 
   @override
+  State<OrderProgress> createState() => _OrderProgressState();
+}
+
+/// The red line draws from the first step down to the reached one (250 ms a
+/// step), then the current dot pulses twice. Reduce motion: drawn at once.
+class _OrderProgressState extends State<OrderProgress>
+    with SingleTickerProviderStateMixin {
+  static const _perStep = 250;
+  static const _pulse = 900;
+
+  late final int _reached = OrderProgress.reachedStep(widget.status) ?? 0;
+  late final int _draw = _perStep * _reached;
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: _draw + _pulse),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_c.status != AnimationStatus.dismissed) return;
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _c.value = 1;
+    } else {
+      _c.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final reached = reachedStep(status);
+    final reached = OrderProgress.reachedStep(widget.status);
     if (reached == null) return const SizedBox.shrink();
+    const steps = OrderProgress._steps;
+    final total = _draw + _pulse;
     return Semantics(
-      label: 'Этап: ${_steps[reached]}, ${reached + 1} из ${_steps.length}',
+      label: 'Этап: ${steps[reached]}, ${reached + 1} из ${steps.length}',
       excludeSemantics: true,
-      child: Column(
-        key: const Key('order-progress'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < _steps.length; i++)
-            _Step(
-              label: i == 0 && status == 'pending_payment'
-                  ? 'Оформлен · ожидает оплаты'
-                  : _steps[i],
-              done: i < reached,
-              current: i == reached,
-              last: i == _steps.length - 1,
-            ),
-        ],
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) {
+          final ms = _c.value * total;
+          // Progress in steps: 0 … reached.
+          final p = _draw == 0
+              ? reached.toDouble()
+              : Curves.easeInOut.transform((ms / _draw).clamp(0.0, 1.0)) *
+                    reached;
+          final pulse = ms <= _draw || _c.value >= 1
+              ? 0.0
+              : ((ms - _draw) / _pulse * 2) % 1;
+          return Column(
+            key: const Key('order-progress'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < steps.length; i++)
+                _Step(
+                  index: i,
+                  pop: (p - i).clamp(0.0, 1.0),
+                  label: i == 0 && widget.status == 'pending_payment'
+                      ? 'Оформлен · ожидает оплаты'
+                      : steps[i],
+                  done: i < reached,
+                  current: i == reached,
+                  last: i == steps.length - 1,
+                  lit: p >= i - 0.001 && i <= reached,
+                  lineFill: i < reached ? (p - i).clamp(0.0, 1.0) : 0,
+                  pulse: i == reached ? pulse : 0,
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -109,20 +167,39 @@ class OrderProgress extends StatelessWidget {
 
 class _Step extends StatelessWidget {
   const _Step({
+    required this.index,
+    required this.pop,
     required this.label,
     required this.done,
     required this.current,
     required this.last,
+    required this.lit,
+    required this.lineFill,
+    required this.pulse,
   });
 
+  final int index;
+
+  /// 0…1 since the line reached this dot — drives a small pop.
+  final double pop;
   final String label;
   final bool done;
   final bool current;
   final bool last;
 
+  /// The line has reached this dot.
+  final bool lit;
+
+  /// How much of the line below is red (0…1).
+  final double lineFill;
+
+  /// 0…1 ring around the current dot; 0 = none.
+  final double pulse;
+
   @override
   Widget build(BuildContext context) {
     final active = done || current;
+    final on = active && lit;
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -132,31 +209,63 @@ class _Step extends StatelessWidget {
             child: Column(
               children: [
                 const SizedBox(height: 2),
-                Container(
+                SizedBox(
                   width: 20,
                   height: 20,
-                  decoration: BoxDecoration(
-                    color: active ? AppColors.brandRed : AppColors.surface,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: active ? AppColors.brandRed : AppColors.border,
-                      width: 2,
-                    ),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.center,
+                    children: [
+                      if (pulse > 0)
+                        Transform.scale(
+                          scale: 1 + pulse,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppColors.brandRed.withValues(
+                                  alpha: (1 - pulse) * 0.6,
+                                ),
+                                width: 2,
+                              ),
+                            ),
+                          ),
+                        ),
+                      Transform.scale(
+                        // Pops 1 → 1.2 → 1 as the line arrives.
+                        scale: on && pop < 0.4
+                            ? 1 + 0.2 * math.sin(math.pi * pop / 0.4)
+                            : 1,
+                        child: Container(
+                          key: ValueKey('order-dot-$index'),
+                          decoration: BoxDecoration(
+                            color: on ? AppColors.brandRed : AppColors.surface,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: on ? AppColors.brandRed : AppColors.border,
+                              width: 2,
+                            ),
+                          ),
+                          child: done && on
+                              ? const Icon(
+                                  Icons.check_rounded,
+                                  size: 14,
+                                  color: AppColors.surface,
+                                )
+                              : null,
+                        ),
+                      ),
+                    ],
                   ),
-                  child: done
-                      ? const Icon(
-                          Icons.check_rounded,
-                          size: 14,
-                          color: AppColors.surface,
-                        )
-                      : null,
                 ),
                 if (!last)
                   Expanded(
-                    child: Container(
-                      width: 2,
-                      margin: const EdgeInsets.symmetric(vertical: 2),
-                      color: done ? AppColors.brandRed : AppColors.border,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: CustomPaint(
+                        painter: _LinePainter(lineFill),
+                        child: const SizedBox(width: 2),
+                      ),
                     ),
                   ),
               ],
@@ -179,6 +288,26 @@ class _Step extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Grey track with the red part drawn [fill] (0…1) from the top.
+class _LinePainter extends CustomPainter {
+  _LinePainter(this.fill);
+
+  final double fill;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = AppColors.border);
+    if (fill <= 0) return;
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.width, size.height * fill),
+      Paint()..color = AppColors.brandRed,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_LinePainter old) => old.fill != fill;
 }
 
 /// «20 ноября 2026 · 15:00» (local time).

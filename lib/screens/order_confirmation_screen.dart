@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/checkout_estimate.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ui/celebration.dart';
 import 'orders_screen.dart';
 
 class OrderConfirmationScreen extends StatelessWidget {
@@ -25,17 +26,17 @@ class OrderConfirmationScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.peachBottom,
-      body: SafeArea(
+      // Confetti in the brand colours over the whole page, once.
+      body: ConfettiBurst(
+        child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Spacer(),
-              const Icon(
-                Icons.check_circle_rounded,
-                color: AppColors.success,
-                size: 80,
+              const Center(
+                child: SuccessCheck(key: Key('confirm-check')),
               ),
               const SizedBox(height: 24),
               Text(
@@ -141,6 +142,7 @@ class OrderConfirmationScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

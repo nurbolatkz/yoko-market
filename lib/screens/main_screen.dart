@@ -16,6 +16,7 @@ import 'category_products_screen.dart';
 import 'product_catalog_screen.dart';
 import 'profile_screen.dart';
 import '../widgets/yo_bottom_nav.dart';
+import '../widgets/ui/cart_flight.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -175,6 +176,8 @@ class _MainScreenState extends State<MainScreen> {
             selectedIcon: Icons.shopping_cart_rounded,
             label: 'Корзина',
             badgeCount: cartCount,
+            anchorKey: CartFlight.target,
+            bounceBadge: true,
           ),
           const YoNavItem(
             icon: Icons.person_outline_rounded,
