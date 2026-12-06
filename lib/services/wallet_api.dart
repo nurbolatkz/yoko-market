@@ -192,9 +192,16 @@ class MockWalletApi implements WalletApi {
   static const maxFailedAttempts = 5;
   static const _monthSpent = 62500;
 
-  static final _cards = <String, (int, String?, String?)>{
-    'K7QM29XTH4PB': (20000, 'Асель', 'С днём рождения малыша!'),
-    'DEMA5555CARD': (5000, null, null),
+  /// code → (amount, from, message, background id, occasion id).
+  static final _cards = <String, (int, String?, String?, String?, String?)>{
+    'K7QM29XTH4PB': (
+      20000,
+      'Асель',
+      'С днём рождения малыша!',
+      'berry',
+      'baby',
+    ),
+    'DEMA5555CARD': (5000, null, null, null, null),
   };
 
   final List<SentGiftCard> _sent = [];
@@ -310,7 +317,7 @@ class MockWalletApi implements WalletApi {
       throw GiftCardException(error);
     }
 
-    final (amount, fromName, message) = _cards[c]!;
+    final (amount, fromName, message, bgId, occasionId) = _cards[c]!;
     final now = _clock();
     _activated.add(c);
     _giftBalance += amount;
@@ -332,6 +339,8 @@ class MockWalletApi implements WalletApi {
       expiresAt: _giftExpiresAt,
       fromName: fromName,
       message: message,
+      background: designs.backgrounds.where((b) => b.id == bgId).firstOrNull,
+      occasion: designs.occasions.where((o) => o.id == occasionId).firstOrNull,
     );
   }
 
@@ -450,7 +459,13 @@ class MockWalletApi implements WalletApi {
       12,
       (i) => a[(n ~/ (i + 1) + i * 7) % a.length],
     ).join();
-    _cards[code] = (amount, 'Айгерим', message);
+    _cards[code] = (
+      amount,
+      senderName ?? 'Айгерим',
+      message,
+      backgroundId,
+      occasionId,
+    );
     final id = 400 + _codeSeq;
     final label = recipientPhone == null ? null : _mask(recipientPhone);
     final scheduled =

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/market_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ui/flip_countdown.dart';
 import 'product_detail_screen.dart';
 import '../services/catalog_api.dart';
 
@@ -295,6 +296,20 @@ class _ContentBody extends StatelessWidget {
                   const SizedBox(height: 12),
                   _DateRow(validFrom: validFrom, validUntil: validUntil, isEnded: isEnded),
                 ],
+                if (_countdownTarget(validUntil, isEnded) case final end?) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    promoType == 'giveaway'
+                        ? 'До конца розыгрыша'
+                        : 'До конца акции',
+                    style: AppType.subhead.copyWith(
+                      color: AppColors.ink,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  FlipCountdown(key: const Key('promo-countdown'), until: end),
+                ],
 
                 // ── Rich sections ──────────────────────────────────────
                 for (final section in sections) ...[
@@ -347,6 +362,17 @@ class _ContentBody extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The countdown runs only in the last 99 days of a live promotion. A bare
+/// date («2026-12-31») means the end of that day.
+DateTime? _countdownTarget(DateTime? until, bool isEnded) {
+  if (until == null || isEnded) return null;
+  final midnight = until.hour == 0 && until.minute == 0 && until.second == 0;
+  final end = midnight ? until.add(const Duration(days: 1)) : until;
+  final left = end.difference(DateTime.now());
+  if (left.isNegative || left.inDays > 99) return null;
+  return end;
 }
 
 DateTime? _parseDate(dynamic value) {
