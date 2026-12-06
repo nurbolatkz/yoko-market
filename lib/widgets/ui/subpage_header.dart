@@ -6,10 +6,18 @@ import '../../theme/app_theme.dart';
 /// trailing action. 52 pt high, 44 pt targets; the title wraps at large
 /// text sizes instead of being cut.
 class SubpageHeader extends StatelessWidget {
-  const SubpageHeader({super.key, required this.title, this.trailing});
+  const SubpageHeader({
+    super.key,
+    required this.title,
+    this.trailing,
+    this.onBack,
+  });
 
   final String title;
   final Widget? trailing;
+
+  /// Overrides the back chevron (e.g. a wizard steps back first).
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +35,7 @@ class SubpageHeader extends StatelessWidget {
                 minWidth: AppSpacing.minTouch,
                 minHeight: AppSpacing.minTouch,
               ),
-              onPressed: () => Navigator.of(context).maybePop(),
+              onPressed: onBack ?? () => Navigator.of(context).maybePop(),
             ),
             Expanded(
               child: Semantics(

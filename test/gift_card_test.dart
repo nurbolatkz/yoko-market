@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yokomarket/models/wallet.dart';
 import 'package:yokomarket/providers/auth_provider.dart';
 import 'package:yokomarket/screens/gift_card_screen.dart';
 import 'package:yokomarket/screens/gift_purchase_screen.dart';
@@ -10,6 +11,7 @@ import 'package:yokomarket/services/pending_gift.dart';
 import 'package:yokomarket/services/preview_auth.dart';
 import 'package:yokomarket/services/wallet_api.dart';
 import 'package:yokomarket/theme/app_theme.dart';
+import 'package:yokomarket/utils/format.dart';
 
 class _Guest extends AuthService {
   @override
@@ -139,18 +141,112 @@ void main() {
     expect(find.text('K7QM-29XT-H4PB'), findsNothing);
   });
 
-  testWidgets('gift by link: pay → code + share; the code activates and the '
-      'gift is listed', (tester) async {
+  /// The current step's list (TextFields inside have their own
+  /// Scrollables; the step list comes first).
+  Finder wizardList() => find
+      .descendant(
+        of: find.byKey(const ValueKey('gift-wizard')),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+
+  /// Scrolls the wizard step to [key] and taps it — also the bottom
+  /// button, pinned or (with large text) ending the list.
+  Future<void> press(WidgetTester tester, String key) async {
+    final b = find.byKey(Key(key));
+    if (b.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(b, 150, scrollable: wizardList());
+    }
+    await tester.ensureVisible(b);
+    await tester.pumpAndSettle();
+    await tester.tap(b);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> toTop(WidgetTester tester) async {
+    await tester.drag(wizardList(), const Offset(0, 2000));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('wizard step 1: occasion, background and amount update the '
+      'preview', (tester) async {
+    await pump(tester, home: GiftPurchaseScreen(api: api));
+    expect(find.text('1 из 3 · Дизайн и сумма'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('gift-preview-greeting'))).data,
+      'С днём рождения!',
+    );
+
+    await press(tester, 'gift-occasion-nauryz');
+    await toTop(tester);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('gift-preview-greeting'))).data,
+      'Наурыз құтты болсын!',
+    );
+    await press(tester, 'gift-occasion-none');
+    await toTop(tester);
+    expect(find.byKey(const Key('gift-preview-greeting')), findsNothing);
+
+    await press(tester, 'gift-bg-night');
+    await press(tester, 'gift-amount-20000');
+    await toTop(tester);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('gift-preview-amount'))).data,
+      '20 000 ₸',
+    );
+    expect(
+      find.bySemanticsLabel('Фон Ночь'),
+      findsOneWidget,
+      reason: 'swatches are announced by name',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('gift by link: wizard → pay → code + share; the code activates '
+      'and the gift is listed', (tester) async {
     await pump(tester);
     await tester.tap(find.byKey(const Key('gift-give')));
     await tester.pumpAndSettle();
     expect(find.byType(GiftPurchaseScreen), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('gift-amount-10000')));
+    await press(tester, 'gift-amount-10000');
+    await press(tester, 'gift-next');
+
+    expect(find.text('2 из 3 · Кому и когда'), findsOneWidget);
+    expect(
+      find.byKey(const Key('gift-when-now')),
+      findsNothing,
+      reason: 'no schedule for a link the buyer sends',
+    );
+    await tester.enterText(
+      find.byKey(const Key('gift-recipient-name')),
+      'Асель',
+    );
+    await press(tester, 'gift-add-message');
+    await tester.enterText(find.byKey(const Key('gift-message')), 'Ура!');
     await tester.pumpAndSettle();
-    expect(find.textContaining('10 000 ₸'), findsWidgets);
-    await tester.tap(find.byKey(const Key('gift-pay')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('gift-preview-name')), findsOneWidget);
+    await press(tester, 'gift-next');
+
+    expect(find.text('3 из 3 · Проверка'), findsOneWidget);
+    final review = find.byKey(const Key('gift-review'));
+    expect(
+      find.descendant(of: review, matching: find.text('10 000 ₸')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: review,
+        matching: find.text('Асель, ссылкой, отправите сами'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: review, matching: find.text('«Ура!»')),
+      findsOneWidget,
+    );
+    expect(find.text('Оплатить 10 000 ₸ через Kaspi'), findsOneWidget);
+    await press(tester, 'gift-pay');
 
     expect(find.byKey(const Key('gift-done')), findsOneWidget);
     expect(find.byKey(const Key('gift-share')), findsOneWidget);
@@ -166,28 +262,105 @@ void main() {
     Navigator.of(tester.element(find.byType(GiftPurchaseScreen))).pop();
     await settle(tester);
     expect(find.text('Вы подарили'), findsOneWidget);
-    expect(find.textContaining('Ссылкой'), findsOneWidget);
+    expect(find.textContaining('Асель · Ссылкой'), findsOneWidget);
+  });
+
+  testWidgets('back walks the steps before leaving the wizard', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const Key('gift-give')));
+    await tester.pumpAndSettle();
+    await press(tester, 'gift-next');
+    await press(tester, 'gift-next');
+    expect(find.text('3 из 3 · Проверка'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Назад'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 из 3 · Кому и когда'), findsOneWidget);
+    // System back (Android) also steps back.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('1 из 3 · Дизайн и сумма'), findsOneWidget);
+    await tester.tap(find.byTooltip('Назад'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GiftPurchaseScreen), findsNothing);
   });
 
   testWidgets('gift by phone needs 10 digits and shows no code', (
     tester,
   ) async {
     await pump(tester, home: GiftPurchaseScreen(api: api));
-    await tester.tap(find.byKey(const Key('gift-to-phone')));
-    await tester.pumpAndSettle();
+    await press(tester, 'gift-next');
+    await press(tester, 'gift-to-phone');
     await tester.enterText(find.byKey(const Key('gift-phone')), '70123');
     await tester.pumpAndSettle();
-    final pay = find.byKey(const Key('gift-pay'));
-    await tester.tap(pay);
+    final next = find.byKey(const Key('gift-next'));
+    await tester.tap(next);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('gift-done')), findsNothing);
+    expect(find.text('2 из 3 · Кому и когда'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('gift-phone')), '7012345678');
     await tester.pumpAndSettle();
-    await tester.tap(pay);
-    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('gift-when-now')),
+      150,
+      scrollable: wizardList(),
+    );
+    await press(tester, 'gift-next');
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('gift-review')),
+        matching: find.text('Сразу после оплаты'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('+7 701 234 56 78'), findsOneWidget);
+    await press(tester, 'gift-pay');
     expect(find.byKey(const Key('gift-done')), findsOneWidget);
+    expect(find.text('Подарок отправлен'), findsOneWidget);
     expect(find.byKey(const Key('gift-code')), findsNothing);
+  });
+
+  testWidgets('a gift scheduled for later is listed as «Отправим …»', (
+    tester,
+  ) async {
+    final p = (await tester.runAsync(
+      () => api.purchaseGiftCard(
+        't',
+        amount: 5000,
+        recipientPhone: '+77012345678',
+        recipientName: 'Данияр',
+        sendAt: DateTime(2026, 12, 31, 9),
+      ),
+    ))!;
+    expect(p.status, 'scheduled');
+    expect(p.paid, isTrue);
+    await pump(tester);
+    expect(find.text('Отправим 31 декабря, 09:00'), findsOneWidget);
+    expect(find.textContaining('Данияр · +7 701'), findsOneWidget);
+  });
+
+  test('formatSendAt', () {
+    expect(formatSendAt(DateTime(2026, 3, 8, 7, 5)), '8 марта, 07:05');
+  });
+
+  test('designs: fallbacks for unknown colours; occasions without a '
+      'greeting', () {
+    final d = GiftDesigns.fromJson({
+      'backgrounds': [
+        {
+          'id': 'x',
+          'label': 'X',
+          'colors': ['nope'],
+          'text': 'dark',
+        },
+      ],
+      'occasions': [
+        {'id': 'none', 'title': 'Без повода'},
+      ],
+    });
+    expect(d.backgrounds.single.start, AppColors.brandOrange);
+    expect(d.backgrounds.single.lightText, isFalse);
+    expect(d.occasions.single.greeting, isNull);
   });
 
   for (final w in const [320.0, 375.0, 390.0, 402.0, 430.0]) {
@@ -206,14 +379,17 @@ void main() {
           home: GiftPurchaseScreen(api: api),
         );
         expect(tester.takeException(), isNull);
-        final pay = find.byKey(const Key('gift-pay'));
-        await tester.scrollUntilVisible(
-          pay,
-          200,
-          scrollable: find.byType(Scrollable).first,
+        await press(tester, 'gift-next');
+        await press(tester, 'gift-to-phone');
+        await tester.enterText(
+          find.byKey(const Key('gift-phone')),
+          '7012345678',
         );
-        await tester.tap(pay);
         await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await press(tester, 'gift-next');
+        expect(tester.takeException(), isNull);
+        await press(tester, 'gift-pay');
         expect(find.byKey(const Key('gift-done')), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
