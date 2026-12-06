@@ -198,7 +198,12 @@ class CountUpText extends StatefulWidget {
     this.textAlign,
     this.textKey,
     this.maxLines,
+    this.from,
   });
+
+  /// Start of the first count (e.g. the balance before a top-up);
+  /// overrides [fromZero].
+  final int? from;
 
   final int? maxLines;
 
@@ -216,7 +221,7 @@ class CountUpText extends StatefulWidget {
 }
 
 class _CountUpTextState extends State<CountUpText> {
-  late int _from = widget.fromZero ? 0 : widget.value;
+  late int _from = widget.from ?? (widget.fromZero ? 0 : widget.value);
 
   @override
   void didUpdateWidget(CountUpText old) {

@@ -6,7 +6,9 @@ import '../services/wallet_api.dart';
 import '../theme/app_theme.dart';
 import '../utils/codes.dart';
 import '../utils/format.dart';
+import 'gift/gift_card_flip.dart';
 import 'ui/brand_button.dart';
+import 'ui/motion.dart';
 import 'ui/app_text_field.dart';
 
 /// Opens the «Активировать подарочную карту» sheet. Resolves with the
@@ -169,21 +171,7 @@ class _ActivationSheetState extends State<_ActivationSheet> {
       ];
 
   List<Widget> _success(GiftCardActivation r) => [
-        Center(
-          child: Container(
-            width: 72,
-            height: 72,
-            decoration: const BoxDecoration(
-              color: AppColors.peachSoft,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.card_giftcard_rounded,
-              size: 38,
-              color: AppColors.brandRed,
-            ),
-          ),
-        ),
+        GiftCardFlip(activation: r, code: _controller.text),
         const SizedBox(height: AppSpacing.md),
         Text(
           'Карта на ${formatMoney(r.amount)} активирована',
@@ -210,15 +198,28 @@ class _ActivationSheetState extends State<_ActivationSheet> {
             ),
           ),
         ],
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.lg),
         Text(
-          [
-            'Подарочный баланс: ${formatMoney(r.giftBalance)}',
-            if (r.expiresAt != null) 'действует до ${formatDate(r.expiresAt!)}',
-          ].join(' · '),
+          'Подарочный баланс',
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 13, color: AppColors.navyMuted),
+          style: AppType.footnote.copyWith(color: AppColors.navyMuted),
         ),
+        // Counts up from the balance before this card as the card lands.
+        CountUpText(
+          value: r.giftBalance,
+          from: r.giftBalance - r.amount,
+          format: formatMoney,
+          duration: GiftCardFlip.duration,
+          textKey: const Key('activation-balance'),
+          textAlign: TextAlign.center,
+          style: AppType.title2.copyWith(color: AppColors.brandRed),
+        ),
+        if (r.expiresAt != null)
+          Text(
+            'действует до ${formatDate(r.expiresAt!)}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 13, color: AppColors.navyMuted),
+          ),
         const SizedBox(height: AppSpacing.x2l),
         BrandButton(
           label: 'Готово',

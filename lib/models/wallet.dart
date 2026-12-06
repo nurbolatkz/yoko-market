@@ -91,6 +91,8 @@ class GiftCardActivation {
     required this.expiresAt,
     this.fromName,
     this.message,
+    this.background,
+    this.occasion,
   });
 
   final int amount;
@@ -99,6 +101,10 @@ class GiftCardActivation {
   final String? fromName;
   final String? message;
 
+  /// The design the giver chose; null — the brand card.
+  final GiftBackground? background;
+  final GiftOccasion? occasion;
+
   factory GiftCardActivation.fromJson(Map<String, dynamic> j) =>
       GiftCardActivation(
         amount: (j['amount'] as num).toInt(),
@@ -106,6 +112,12 @@ class GiftCardActivation {
         expiresAt: DateTime.tryParse(j['expires_at'] as String? ?? ''),
         fromName: j['from_name'] as String?,
         message: j['message'] as String?,
+        background: j['background'] is Map<String, dynamic>
+            ? GiftBackground.fromJson(j['background'] as Map<String, dynamic>)
+            : null,
+        occasion: j['occasion'] is Map<String, dynamic>
+            ? GiftOccasion.fromJson(j['occasion'] as Map<String, dynamic>)
+            : null,
       );
 }
 

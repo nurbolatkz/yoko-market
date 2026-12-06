@@ -695,8 +695,14 @@ Query: `?cursor=<id>&limit=20`
 
 #### Успешный ответ (200)
 ```json
-{"amount": 20000, "gift_balance": 20000, "expires_at": "2027-11-23", "from_name": "Асель", "message": "С днём рождения малыша!"}
+{
+  "amount": 20000, "gift_balance": 20000, "expires_at": "2027-11-23",
+  "from_name": "Асель", "message": "С днём рождения малыша!",
+  "background": {"id": "berry", "label": "Ягода", "colors": ["#CC0966", "#E3222F"], "text": "light"},
+  "occasion": {"id": "baby", "title": "Рождение малыша", "greeting": "С рождением малыша!", "image_url": null}
+}
 ```
+`background` и `occasion` — дизайн, выбранный дарителем (тот же формат, что в `GET /gift-cards/designs`); `null` для физических карт и карт без дизайна. Приложение переворачивает карту на этот дизайн при активации.
 
 #### Коды ошибок
 | Код | Тело | Текст в UI |
