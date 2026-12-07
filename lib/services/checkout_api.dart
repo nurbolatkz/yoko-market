@@ -119,6 +119,34 @@ class CheckoutApi {
     }
   }
 
+  /// GET /my-orders/{orderId} — returns current order status string.
+  Future<String> getOrderStatus({
+    required String token,
+    required String orderId,
+  }) async {
+    final resp = await _dio.get<dynamic>(
+      '/my-orders/$orderId',
+      options: Options(headers: {'Authorization': 'Bearer $token'}),
+    );
+    final data = resp.data as Map<String, dynamic>;
+    return data['status'] as String? ?? '';
+  }
+
+  /// POST /payment/init — creates a FreedomPay hosted payment page.
+  /// Returns the redirect URL for the hosted payment page.
+  Future<String> paymentInit({
+    required String token,
+    required String orderId,
+  }) async {
+    final resp = await _dio.post<dynamic>(
+      '/payment/init',
+      data: {'order_id': orderId},
+      options: Options(headers: {'Authorization': 'Bearer $token'}),
+    );
+    final data = resp.data as Map<String, dynamic>;
+    return data['payment_url'] as String;
+  }
+
   Future<CheckoutEstimate> estimate({
     required String token,
     required List<CartItem> items,

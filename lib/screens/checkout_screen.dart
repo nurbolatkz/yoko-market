@@ -457,12 +457,47 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       marketProvider.clearOrderedItems(snapshot);
       _idempotencyKey = null;
 
+      // Auto-save the address if it isn't already in the saved address book.
+      if (_cityCode.isNotEmpty || _street.isNotEmpty) {
+        final addrProvider = context.read<AddressProvider>();
+        if (addrProvider.isLoaded) {
+          final alreadySaved = addrProvider.addresses.any(
+            (a) =>
+                a.cityCode == _cityCode &&
+                a.street == _street &&
+                a.house == _house,
+          );
+          if (!alreadySaved) {
+            final freshToken = await authProvider.getAccessToken();
+            if (!mounted) return;
+            if (freshToken != null) {
+              addrProvider
+                  .add(
+                    freshToken,
+                    UserAddress(
+                      id: '',
+                      cityCode: _cityCode,
+                      cityName: _cityName,
+                      street: _street,
+                      house: _house,
+                      aptOffice: _aptOffice,
+                      comment: _comment,
+                      isDefault: addrProvider.addresses.isEmpty,
+                    ),
+                  )
+                  .ignore();
+            }
+          }
+        }
+      }
+
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
           builder: (_) => OrderConfirmationScreen(
             result: result,
             expectedTotal: confirmedTotal,
+            paymentMethods: _paymentMethods,
           ),
         ),
       );

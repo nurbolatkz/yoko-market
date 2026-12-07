@@ -11,12 +11,37 @@ class BranchCity {
 
 /// A way to pay, from `/settings/delivery` → `payment_methods`.
 class PaymentMethod {
-  const PaymentMethod({required this.code, required this.name});
+  const PaymentMethod({required this.code, required this.name, this.testCard});
   final String code;
   final String name;
+  /// Non-null when backend is in testing mode — shows hint card details to QA.
+  final TestCard? testCard;
 
   factory PaymentMethod.fromJson(Map<String, dynamic> j) => PaymentMethod(
         code: j['code'] as String? ?? '',
+        name: j['name'] as String? ?? '',
+        testCard: j['test_card'] is Map<String, dynamic>
+            ? TestCard.fromJson(j['test_card'] as Map<String, dynamic>)
+            : null,
+      );
+}
+
+class TestCard {
+  const TestCard({
+    required this.number,
+    required this.expiry,
+    required this.cvv,
+    required this.name,
+  });
+  final String number;
+  final String expiry;
+  final String cvv;
+  final String name;
+
+  factory TestCard.fromJson(Map<String, dynamic> j) => TestCard(
+        number: j['number'] as String? ?? '',
+        expiry: j['expiry'] as String? ?? '',
+        cvv: j['cvv'] as String? ?? '',
         name: j['name'] as String? ?? '',
       );
 }
@@ -111,12 +136,14 @@ class PriceChangedException implements Exception {
 // Successful response from POST /checkout.
 class PlaceOrderResult {
   const PlaceOrderResult({
+    required this.id,
     required this.orderNumber,
     required this.total,
     required this.notified,
     this.botUsername,
   });
 
+  final String id;
   final String orderNumber;
   final int total;
   // Whether the Telegram bot successfully delivered the order notification.
@@ -124,6 +151,7 @@ class PlaceOrderResult {
   final String? botUsername;
 
   factory PlaceOrderResult.fromJson(Map<String, dynamic> j) => PlaceOrderResult(
+        id: j['id'] as String? ?? '',
         orderNumber: j['order_number'] as String,
         total: (j['total'] as num).toInt(),
         notified: j['notified'] as bool? ?? false,
