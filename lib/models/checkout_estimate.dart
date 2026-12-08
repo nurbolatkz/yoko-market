@@ -11,15 +11,39 @@ class BranchCity {
 
 /// A way to pay, from `/settings/delivery` → `payment_methods`.
 class PaymentMethod {
-  const PaymentMethod({required this.code, required this.name, this.testCard});
+  const PaymentMethod({
+    required this.code,
+    required this.name,
+    this.testCard,
+    this.enabled = true,
+    this.url,
+  });
   final String code;
   final String name;
   /// Non-null when backend is in testing mode — shows hint card details to QA.
   final TestCard? testCard;
 
+  /// `false` — listed but switched off on the server: shown greyed out,
+  /// cannot be chosen. Missing in older responses → enabled.
+  final bool enabled;
+
+  /// Kaspi: the shop's Kaspi Pay link. Null for card.
+  final String? url;
+
+  static const card = 'freedompay';
+  static const kaspi = 'kaspi';
+
+  /// Paid in the app right after the order (hosted card page).
+  bool get isCard => code == card;
+  bool get isKaspi => code == kaspi;
+
   factory PaymentMethod.fromJson(Map<String, dynamic> j) => PaymentMethod(
         code: j['code'] as String? ?? '',
         name: j['name'] as String? ?? '',
+        enabled: j['enabled'] as bool? ?? true,
+        url: (j['url'] as String?)?.trim().isEmpty ?? true
+            ? null
+            : (j['url'] as String).trim(),
         testCard: j['test_card'] is Map<String, dynamic>
             ? TestCard.fromJson(j['test_card'] as Map<String, dynamic>)
             : null,
@@ -141,9 +165,12 @@ class PlaceOrderResult {
     required this.total,
     required this.notified,
     this.botUsername,
+    this.status = '',
   });
 
   final String id;
+  /// `pending_payment` right after checkout.
+  final String status;
   final String orderNumber;
   final int total;
   // Whether the Telegram bot successfully delivered the order notification.
@@ -152,8 +179,10 @@ class PlaceOrderResult {
 
   factory PlaceOrderResult.fromJson(Map<String, dynamic> j) => PlaceOrderResult(
         id: j['id'] as String? ?? '',
-        orderNumber: j['order_number'] as String,
-        total: (j['total'] as num).toInt(),
+        orderNumber: '${j['order_number'] ?? ''}',
+        // Django sends `total_amount`; the contract says `total`.
+        total: ((j['total'] ?? j['total_amount']) as num?)?.toInt() ?? 0,
+        status: j['status'] as String? ?? '',
         notified: j['notified'] as bool? ?? false,
         botUsername: j['bot_username'] as String?,
       );

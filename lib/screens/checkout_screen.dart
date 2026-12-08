@@ -3,6 +3,7 @@ import 'dart:math' show Random, max;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/checkout_estimate.dart';
 import '../models/user_address.dart';
@@ -12,6 +13,7 @@ import '../providers/market_provider.dart';
 import '../services/checkout_api.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
+import '../widgets/checkout/order_payment_panel.dart';
 import '../widgets/checkout/promo_code_field.dart';
 import '../widgets/ui/brand_button.dart';
 import '../widgets/ui/brand_card.dart';
@@ -20,6 +22,7 @@ import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/skeleton.dart';
 import 'delivery_info_screen.dart';
 import 'order_confirmation_screen.dart';
+import 'orders_screen.dart';
 import 'support_screen.dart';
 import 'yocoin_screen.dart';
 
@@ -72,6 +75,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   bool _ordersBlocked = false;
   List<PaymentMethod> _paymentMethods = const [];
+
+  /// Chosen payment method code; null when nothing can be chosen (no
+  /// methods, or all switched off — the manager agrees payment then).
+  String? _payCode;
+
+  static const _payPref = 'checkout_payment_method';
+
+  PaymentMethod? get _payMethod =>
+      _paymentMethods.where((m) => m.code == _payCode).firstOrNull;
+
+  /// Last used method if it is still on, else the first enabled one.
+  static Future<String?> _defaultMethod(List<PaymentMethod> methods) async {
+    final enabled = methods.where((m) => m.enabled).toList();
+    if (enabled.isEmpty) return null;
+    String? last;
+    try {
+      last = (await SharedPreferences.getInstance()).getString(_payPref);
+    } catch (_) {}
+    return enabled.where((m) => m.code == last).firstOrNull?.code ??
+        enabled.first.code;
+  }
 
   // ── Estimate state ───────────────────────────────────────────────────────────
 
@@ -212,6 +236,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         return;
       }
       _paymentMethods = settings.paymentMethods;
+      _payCode = await _defaultMethod(settings.paymentMethods);
+      if (!mounted) return;
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -402,6 +428,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final confirmedTotal = _estimate!.orderTotal;
     final bonusToApply = _estimate!.bonusApplied;
     final promo = _promoCode;
+    final payCode = _payCode;
 
     try {
       String? token = await authProvider.getAccessToken();
@@ -422,6 +449,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           confirmedTotal: confirmedTotal,
           bonusUsed: bonusToApply,
           promoCode: promo,
+          paymentMethod: payCode,
         );
       } on DioException catch (e) {
         if (!mounted) return;
@@ -439,6 +467,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             confirmedTotal: confirmedTotal,
             bonusUsed: bonusToApply,
             promoCode: promo,
+            paymentMethod: payCode,
           );
         } else if (status == 503 &&
             (detail == 'b2c_orders_unavailable' ||
@@ -456,6 +485,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       marketProvider.clearOrderedItems(snapshot);
       _idempotencyKey = null;
+      if (payCode != null) {
+        SharedPreferences.getInstance()
+            .then((p) => p.setString(_payPref, payCode))
+            .ignore();
+      }
 
       // Auto-save the address if it isn't already in the saved address book.
       if (_cityCode.isNotEmpty || _street.isNotEmpty) {
@@ -498,6 +532,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             result: result,
             expectedTotal: confirmedTotal,
             paymentMethods: _paymentMethods,
+            paymentMethod: payCode,
           ),
         ),
       );
@@ -535,15 +570,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
     } on DioException catch (e) {
       if (!mounted) return;
-      final isNetwork = e.response == null;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isNetwork
-                ? 'Нет подключения. Корзина сохранена — повторите попытку.'
-                : 'Не удалось оформить заказ. Попробуйте позже.',
-          ),
-        ),
+        SnackBar(content: Text(_placeErrorMessage(e))),
       );
     } catch (_) {
       if (!mounted) return;
@@ -557,6 +585,26 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
   }
 
+  /// What went wrong, in the shopper's words. The cart is never lost.
+  static String _placeErrorMessage(DioException e) {
+    if (e.response == null) {
+      return 'Нет подключения. Корзина сохранена — повторите попытку.';
+    }
+    return switch (_detail(e)) {
+      'address_required' => 'Укажите адрес доставки.',
+      'request_in_progress' =>
+        'Заказ уже оформляется — подождите несколько секунд.',
+      'invalid_payment_method' || 'payment_method_disabled' =>
+        'Этот способ оплаты сейчас недоступен — выберите другой.',
+      'empty_cart' || 'items_required' => 'Корзина пуста.',
+      _ => (e.response?.statusCode ?? 0) >= 500
+          ? 'Сервер временно недоступен. Корзина сохранена — '
+                'попробуйте через минуту.'
+          : 'Не удалось оформить заказ. Проверьте корзину и попробуйте '
+                'ещё раз.',
+    };
+  }
+
   static String _stockMessage(String detail) => switch (detail) {
     'insufficient_stock' =>
       'Остатки изменились — уменьшите количество в корзине.',
@@ -564,6 +612,29 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     'product_not_found' => 'Один из товаров был снят с продажи.',
     _ => 'Состав заказа изменился — проверьте корзину.',
   };
+
+  Future<void> _cancelPendingAndRetry() async {
+    final auth = context.read<AuthProvider>();
+    setState(() => _placing = true);
+    try {
+      final token = await auth.getAccessToken();
+      if (token == null) return;
+      await _api.cancelPendingOrder(token: token);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Не удалось отменить заказ. Попробуйте ещё раз.'),
+        ),
+      );
+      return;
+    } finally {
+      if (mounted) setState(() => _placing = false);
+    }
+    if (!mounted) return;
+    _idempotencyKey = null;
+    await _onPlaceOrder();
+  }
 
   void _showPendingOrderDialog(String orderNumber, int total) {
     final which = orderNumber.isEmpty
@@ -574,13 +645,30 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Уже есть активный заказ'),
         content: Text(
-          '$which\n\nНовый заказ можно оформить после его завершения.',
+          '$which\n\nОплатите его в «Мои заказы» или отмените, чтобы '
+          'оформить этот.',
         ),
         actions: [
           TextButton(
+            key: const Key('pending-cancel'),
+            style: TextButton.styleFrom(foregroundColor: AppColors.navyMuted),
+            onPressed: () {
+              Navigator.pop(ctx);
+              _cancelPendingAndRetry();
+            },
+            child: const Text('Отменить его'),
+          ),
+          TextButton(
+            key: const Key('pending-open'),
             style: TextButton.styleFrom(foregroundColor: AppColors.brandRed),
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Понятно'),
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const OrdersScreen()),
+              );
+            },
+            child: const Text('К оплате'),
           ),
         ],
       ),
@@ -614,6 +702,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               canPlace: _canPlace,
               recalculating: _loading,
               hasAddress: _assembledAddress.isNotEmpty,
+              payByCard: _payMethod?.isCard ?? false,
             )
           : null,
     );
@@ -659,7 +748,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         const SizedBox(height: AppSpacing.md),
         _ItemsCard(items: est.items),
         const SizedBox(height: AppSpacing.md),
-        _PaymentCard(methods: _paymentMethods),
+        _PaymentCard(
+          methods: _paymentMethods,
+          selected: _payCode,
+          onSelect: _placing
+              ? null
+              : (code) => setState(() => _payCode = code),
+        ),
         const SizedBox(height: AppSpacing.md),
         BrandCard(
           title: 'Промокод',
@@ -995,47 +1090,119 @@ class _ItemRow extends StatelessWidget {
 
 // ── Payment card ───────────────────────────────────────────────────────────────
 
-/// What `/settings/delivery` lists. There is no payment in the app and no
-/// `payment_method` in the order, so nothing here is selectable.
+/// Methods from `/settings/delivery`. One is preselected (last used, else
+/// the first enabled); switched-off ones are shown greyed out. The choice
+/// goes to `POST /checkout` as `payment_method` and decides what happens
+/// after the order: card opens the bank page, Kaspi opens Kaspi Pay.
 class _PaymentCard extends StatelessWidget {
-  const _PaymentCard({required this.methods});
+  const _PaymentCard({
+    required this.methods,
+    required this.selected,
+    required this.onSelect,
+  });
   final List<PaymentMethod> methods;
+  final String? selected;
+  final ValueChanged<String>? onSelect;
 
   @override
   Widget build(BuildContext context) {
+    final current = methods.where((m) => m.code == selected).firstOrNull;
+    final String hint;
+    if (current == null) {
+      hint = 'Онлайн-оплата сейчас недоступна. Менеджер свяжется с вами и '
+          'подтвердит заказ и способ оплаты.';
+    } else if (current.isCard) {
+      hint = 'После оформления откроется защищённая страница банка. '
+          'Заказ уйдёт в сборку сразу после оплаты.';
+    } else if (current.isKaspi) {
+      hint = 'После оформления откроем Kaspi Pay — оплатите сумму заказа. '
+          'Менеджер проверит перевод и подтвердит заказ.';
+    } else {
+      hint = 'Менеджер свяжется с вами и подтвердит оплату.';
+    }
+
     return BrandCard(
       title: 'Оплата',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (methods.isEmpty)
-            const Text(
-              'Способ оплаты подтвердит менеджер.',
-              style: TextStyle(color: AppColors.ink, fontSize: 14.5),
-            )
-          else
-            for (final m in methods)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  key: Key('payment-${m.code}'),
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: const BoxDecoration(
-                        color: AppColors.peachSoft,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.account_balance_wallet_rounded,
-                        size: 20,
-                        color: AppColors.brandRed,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Text(
+          for (final m in methods)
+            _PaymentOption(
+              method: m,
+              selected: m.code == selected,
+              onTap: m.enabled && onSelect != null
+                  ? () => onSelect!(m.code)
+                  : null,
+            ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            hint,
+            key: const Key('payment-hint'),
+            style: const TextStyle(
+              color: AppColors.navyMuted,
+              fontSize: 13,
+              height: 1.3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PaymentOption extends StatelessWidget {
+  const _PaymentOption({
+    required this.method,
+    required this.selected,
+    required this.onTap,
+  });
+  final PaymentMethod method;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = method;
+    final on = m.enabled;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      enabled: on,
+      button: true,
+      child: InkWell(
+        key: Key('payment-${m.code}'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadii.field),
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 150),
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          constraints: const BoxConstraints(minHeight: AppSpacing.minTouch),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.peachSoft : AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadii.field),
+            border: Border.all(
+              color: selected ? AppColors.brandOrange : AppColors.border,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Opacity(
+            opacity: on ? 1 : 0.45,
+            child: Row(
+              children: [
+                Icon(
+                  paymentMethodIcon(m),
+                  size: 22,
+                  color: on ? AppColors.brandRed : AppColors.navyMuted,
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
                         m.name,
                         style: const TextStyle(
                           color: AppColors.ink,
@@ -1043,26 +1210,28 @@ class _PaymentCard extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                    ),
-                    if (methods.length == 1)
-                      const Icon(
-                        Icons.check_circle_rounded,
-                        color: AppColors.brandOrange,
+                      const SizedBox(height: 2),
+                      Text(
+                        paymentMethodSubtitle(m),
+                        style: const TextStyle(
+                          color: AppColors.navyMuted,
+                          fontSize: 12.5,
+                        ),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-          const SizedBox(height: AppSpacing.sm),
-          const Text(
-            'После оформления менеджер подтвердит заказ и пришлёт ссылку '
-            'на оплату.',
-            style: TextStyle(
-              color: AppColors.navyMuted,
-              fontSize: 13,
-              height: 1.3,
+                const SizedBox(width: AppSpacing.sm),
+                Icon(
+                  selected
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                  color: selected ? AppColors.brandOrange : AppColors.border,
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1286,9 +1455,11 @@ class _BottomBar extends StatelessWidget {
     required this.canPlace,
     required this.recalculating,
     required this.hasAddress,
+    this.payByCard = false,
   });
 
   final CheckoutEstimate estimate;
+  final bool payByCard;
   final VoidCallback onPlaceOrder;
   final bool placing;
   final bool canPlace;
@@ -1345,7 +1516,7 @@ class _BottomBar extends StatelessWidget {
     );
     final button = BrandButton(
       key: const Key('checkout-place-order'),
-      label: 'Оформить заказ',
+      label: payByCard ? 'Перейти к оплате' : 'Оформить заказ',
       loading: placing,
       onPressed: canPlace ? onPlaceOrder : null,
     );

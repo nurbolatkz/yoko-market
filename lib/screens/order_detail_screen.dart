@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../models/checkout_estimate.dart';
 import '../models/order.dart';
+import '../services/checkout_api.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
+import '../widgets/checkout/order_payment_panel.dart';
 import '../widgets/orders/order_widgets.dart';
 import '../widgets/ui/brand_button.dart';
 import '../widgets/ui/section_card.dart';
@@ -14,12 +17,59 @@ import 'reorder_screen.dart';
 /// finished orders. Every number comes from the order as returned by the
 /// API — nothing is recalculated except the items subtotal shown before.
 class OrderDetailScreen extends StatelessWidget {
-  const OrderDetailScreen({super.key, required this.order});
+  const OrderDetailScreen({super.key, required this.order, this.api});
 
   final OrderSummary order;
 
+  /// Injected in tests; the real client otherwise.
+  final CheckoutApi? api;
+
   bool get _completed =>
       order.status == 'delivered' || order.status == 'cancelled';
+
+  bool get _awaitingPayment => order.status == 'pending_payment';
+
+  Future<void> _openPayment(BuildContext context) async {
+    final checkout = api ?? CheckoutApi();
+    List<PaymentMethod> methods = const [];
+    try {
+      methods = (await checkout.getCheckoutSettings()).paymentMethods;
+    } catch (_) {
+      // Offline: the sheet says the manager will confirm payment.
+    }
+    if (!context.mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.peachBottom,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Оплата заказа № ${order.orderNumber}',
+                style: AppType.headline.copyWith(color: AppColors.ink),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              OrderPaymentPanel(
+                key: const Key('order-pay-panel'),
+                orderId: order.id,
+                total: order.totalAmount,
+                methods: methods,
+                api: checkout,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -151,7 +201,26 @@ class OrderDetailScreen extends StatelessWidget {
                 ],
               ),
             ),
-            // «Повторить заказ» pinned above the home indicator.
+            // «Оплатить» / «Повторить заказ» pinned above the home indicator.
+            if (_awaitingPayment)
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: AppColors.surface,
+                  border: Border(top: BorderSide(color: AppColors.border)),
+                ),
+                child: SafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.only(bottom: 8),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                    child: BrandButton(
+                      key: const Key('order-pay'),
+                      label: 'Оплатить ${formatMoney(order.totalAmount)}',
+                      onPressed: () => _openPayment(context),
+                    ),
+                  ),
+                ),
+              ),
             if (_completed)
               DecoratedBox(
                 decoration: const BoxDecoration(
