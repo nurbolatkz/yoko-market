@@ -78,6 +78,25 @@ void main() {
       expect(result.botUsername, isNull);
     });
 
+    test('Django 201 body: total_amount, id, status', () {
+      final result = PlaceOrderResult.fromJson({
+        'id': '8f1c2d3e-0000-4000-8000-000000000001',
+        'order_number': 'YK-0042',
+        'status': 'pending_payment',
+        'total_amount': 12800,
+        'items': [],
+        'address': 'г. Алматы, пр. Абая, 10',
+        'delivery_time_slot': null,
+        'created_at': '2026-12-08T10:00:00+00:00',
+        'promo_code_used': null,
+        'promo_discount': 0,
+        'bonus_used': 0,
+      });
+      expect(result.id, '8f1c2d3e-0000-4000-8000-000000000001');
+      expect(result.total, 12800);
+      expect(result.status, 'pending_payment');
+    });
+
     test('total is always an int (numeric coercion)', () {
       final result = PlaceOrderResult.fromJson({
         'order_number': 'YK-2',

@@ -420,6 +420,17 @@
 #### Запрос — добавить
 Те же поля, что в `estimate`: `promo_code`, `delivery_type`, `pickup_point_id`, `use_gift_balance`.
 
+`payment_method`: `"freedompay"` | `"kaspi"` — способ, выбранный в «Оплата» (код из
+`GET /settings/delivery` → `payment_methods`, только с `enabled: true`). Необязательное:
+без поля — старое поведение. Подробно — `waiting-backend-endpoints/order-payment.md`.
+
+`GET /settings/delivery` → `payment_methods[]`: `{code, name, url?, enabled, test_card?}`.
+`enabled: false` — метод показывается серым, выбрать нельзя.
+
+После 201 с `payment_method: "freedompay"` приложение сразу вызывает
+`POST /payment/init {order_id}` и открывает `payment_url`; статус берёт из
+`GET /my-orders/{id}`.
+
 #### Успешный ответ (201) — добавить
 ```json
 {
@@ -435,6 +446,8 @@
 |---|---|---|
 | 422 | `{"detail": {"code": "express_unavailable", "reason": "…"}}` | Экспресс стал недоступен между estimate и checkout |
 | 422 | `{"detail": {"code": "gift_balance_changed"}}` | Подарочный баланс изменился — клиент повторяет estimate |
+| 400 | `{"detail": "invalid_payment_method"}` | Неизвестный `payment_method` |
+| 400 | `{"detail": "payment_method_disabled"}` | Метод выключен (`enabled: false`) |
 
 ---
 

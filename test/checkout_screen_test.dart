@@ -20,9 +20,10 @@ import 'package:yokomarket/theme/app_theme.dart';
 /// the parts the screen shows (promo YOKO10 = −10 %, bonus ≤ 50 %, free
 /// delivery from 10 000 ₸). Records every request body.
 class _FakeServer extends Interceptor {
-  _FakeServer({this.ordersEnabled = true});
+  _FakeServer({this.ordersEnabled = true, this.methods});
 
   final bool ordersEnabled;
+  final List<Map<String, dynamic>>? methods;
   final estimates = <Map<String, dynamic>>[];
   final orders = <Map<String, dynamic>>[];
 
@@ -82,9 +83,11 @@ class _FakeServer extends Interceptor {
         h.resolve(
           ok({
             'orders_enabled': ordersEnabled,
-            'payment_methods': [
-              {'code': 'kaspi', 'name': 'Kaspi Pay', 'url': 'https://x'},
-            ],
+            'payment_methods':
+                methods ??
+                [
+                  {'code': 'kaspi', 'name': 'Kaspi Pay', 'url': 'https://x'},
+                ],
           }),
         );
       case '/checkout/cities':
@@ -133,13 +136,15 @@ Future<void> _pump(
   bool ordersEnabled = true,
   Size size = const Size(390, 844),
   double scale = 1,
+  List<Map<String, dynamic>>? methods,
+  Map<String, Object> prefs = const {},
 }) async {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(prefs);
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
-  _server = _FakeServer(ordersEnabled: ordersEnabled);
+  _server = _FakeServer(ordersEnabled: ordersEnabled, methods: methods);
   final dio = Dio(BaseOptions(baseUrl: 'https://test.local/api/v1'))
     ..interceptors.add(_server);
   final market = MarketProvider(
@@ -299,6 +304,88 @@ void main() {
     expect(order['address'], 'г. Алматы, пр. Абая, 10');
     expect(order['idempotency_key'], isNotEmpty);
     expect(find.byType(CheckoutScreen), findsNothing);
+  });
+
+  group('payment method', () {
+    final kaspiOff = {
+      'code': 'kaspi',
+      'name': 'Kaspi Pay',
+      'url': 'https://pay.kaspi.kz/pay/x',
+      'enabled': false,
+    };
+    const kaspiOn = {
+      'code': 'kaspi',
+      'name': 'Kaspi Pay',
+      'url': 'https://pay.kaspi.kz/pay/x',
+      'enabled': true,
+    };
+    const card = {
+      'code': 'freedompay',
+      'name': 'Банковская карта',
+      'enabled': true,
+    };
+
+    bool selected(WidgetTester tester, String code) =>
+        find
+            .descendant(
+              of: find.byKey(Key('payment-$code')),
+              matching: find.byIcon(Icons.radio_button_checked_rounded),
+            )
+            .evaluate()
+            .isNotEmpty;
+
+    testWidgets('Kaspi off: card preselected, Kaspi cannot be chosen', (
+      tester,
+    ) async {
+      await _pump(tester, qty: 4, methods: [kaspiOff, card]);
+      expect(selected(tester, 'freedompay'), isTrue);
+      expect(find.text('Временно недоступно'), findsOneWidget);
+
+      await _tapVisible(tester, const Key('payment-kaspi'));
+      expect(selected(tester, 'kaspi'), isFalse);
+      expect(find.text('Перейти к оплате'), findsOneWidget);
+
+      await tester.drag(
+        find.byKey(const Key('checkout-list')),
+        const Offset(0, 2000),
+      );
+      await tester.pumpAndSettle();
+      await _enterAddress(tester);
+      await tester.tap(find.byKey(const Key('checkout-place-order')));
+      await tester.pumpAndSettle();
+      expect(_server.orders.single['payment_method'], 'freedompay');
+    });
+
+    testWidgets('both on: the last used one is preselected, switchable', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        qty: 4,
+        methods: [kaspiOn, card],
+        prefs: {'checkout_payment_method': 'kaspi'},
+      );
+      expect(selected(tester, 'kaspi'), isTrue);
+      expect(find.text('Оформить заказ'), findsOneWidget);
+      expect(find.textContaining('Kaspi Pay — оплатите'), findsOneWidget);
+
+      await _tapVisible(tester, const Key('payment-freedompay'));
+      expect(selected(tester, 'freedompay'), isTrue);
+      expect(find.text('Перейти к оплате'), findsOneWidget);
+    });
+
+    testWidgets('all off: the manager agrees payment, order still possible', (
+      tester,
+    ) async {
+      await _pump(tester, qty: 4, methods: [kaspiOff]);
+      expect(find.textContaining('Онлайн-оплата сейчас недоступна'),
+          findsOneWidget);
+      await _enterAddress(tester);
+      expect(_canOrder(tester), isTrue);
+      await tester.tap(find.byKey(const Key('checkout-place-order')));
+      await tester.pumpAndSettle();
+      expect(_server.orders.single.containsKey('payment_method'), isFalse);
+    });
   });
 
   testWidgets('orders closed → explains and offers support', (tester) async {

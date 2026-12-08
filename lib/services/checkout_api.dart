@@ -52,6 +52,7 @@ class CheckoutApi {
     int? confirmedTotal,
     int bonusUsed = 0,
     String? promoCode,
+    String? paymentMethod,
   }) async {
     final body = <String, dynamic>{
       'items': items
@@ -63,6 +64,9 @@ class CheckoutApi {
               })
           .toList(),
       if (address != null && address.isNotEmpty) 'address': address,
+      // `kaspi` | `freedompay` — see waiting-backend-endpoints/order-payment.md.
+      if (paymentMethod != null && paymentMethod.isNotEmpty)
+        'payment_method': paymentMethod,
       // ignore: use_null_aware_elements
       if (confirmedTotal != null) 'confirmed_total': confirmedTotal,
       if (bonusUsed > 0) 'bonus_used': bonusUsed,
@@ -130,6 +134,17 @@ class CheckoutApi {
     );
     final data = resp.data as Map<String, dynamic>;
     return data['status'] as String? ?? '';
+  }
+
+  /// DELETE /checkout/pending — cancels the customer's unpaid order so a new
+  /// one can be placed. Returns whether an order was cancelled.
+  Future<bool> cancelPendingOrder({required String token}) async {
+    final resp = await _dio.delete<dynamic>(
+      '/checkout/pending',
+      options: Options(headers: {'Authorization': 'Bearer $token'}),
+    );
+    final data = resp.data;
+    return data is Map && data['cancelled'] == true;
   }
 
   /// POST /payment/init — creates a FreedomPay hosted payment page.
