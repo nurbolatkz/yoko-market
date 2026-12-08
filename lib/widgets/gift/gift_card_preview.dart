@@ -43,7 +43,9 @@ class GiftCardPreview extends StatelessWidget {
     // No sticker from the backend → the bundled one, when the designer's
     // `occasion_<id>.png` is in the build.
     final local = image == null && occasion != null
-        ? Illustrations.path(Illustrations.occasion(occasion!.id))
+        ? Illustrations.path(
+            Illustrations.occasion(GiftOccasion.localId(occasion!.id)),
+          )
         : null;
 
     final card = AnimatedContainer(

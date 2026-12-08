@@ -215,9 +215,8 @@ void main() {
     // The tile opens the giveaway screen (tickets, countdown).
     await tester.tap(find.byKey(const Key('home-info-raffle')));
     await tester.pumpAndSettle();
+    // Its content (real API by default) is covered in giveaway_test.dart.
     expect(find.byType(GiveawayScreen), findsOneWidget);
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byKey(const Key('giveaway-prize')), findsOneWidget);
   });
 
   testWidgets('no giveaway → no «Розыгрыш» tile', (tester) async {

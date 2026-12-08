@@ -373,7 +373,11 @@ class _SentRow extends StatelessWidget {
       c.sendAt == null ? 'Запланирован' : 'Отправим ${formatSendAt(c.sendAt!)}',
       AppColors.warn,
     ),
-    'activated' || 'partially_used' || 'used' => ('Получен', AppColors.success),
+    'activated' ||
+    'active' ||
+    'partially_used' ||
+    'used' ||
+    'depleted' => ('Получен', AppColors.success),
     'expired' => ('Истёк', AppColors.navyMuted),
     'pending_payment' => ('Ждёт оплаты', AppColors.warn),
     _ => ('Отправлен', AppColors.brandRed),

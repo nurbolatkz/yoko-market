@@ -56,31 +56,26 @@ Screens with demo data and no network calls:
 flutter run --dart-define=UI_PREVIEW=true
 ```
 
-### Features waiting for the backend
+### Server or mock
 
-Until the Django backend ships an endpoint, the app uses a mock. The wallet,
-gift certificates and giveaways stay hidden in release builds while mocked,
-so real users never see demo balances or tickets. When the backend is ready, build with the flag set to `false` and check the
-«Как проверить» section of the spec.
+Since 08.12.2026 the server has the wallet, gift certificates, giveaways,
+notifications and the monthly cashback rules, and the app uses them by
+default. `UI_PREVIEW=true` builds use demo data; a single feature can be put
+back on its mock with its flag:
 
 | Flag (default) | Feature | Spec |
 |---|---|---|
-| `MOCK_WALLET` (`true`) | Wallet, gift certificates | `waiting-backend-endpoints/gift-cards.md` |
-| `MOCK_GIVEAWAYS` (`true`) | Giveaways and tickets | `waiting-backend-endpoints/giveaways.md` |
-| `MOCK_LOYALTY` (`true`) | Monthly cashback rules | `waiting-backend-endpoints/loyalty-level.md` |
-| `MOCK_NOTIFICATIONS` (`true`) | Notification feed | `waiting-backend-endpoints/notifications.md` |
+| `MOCK_WALLET` (`false`) | Wallet, gift certificates | `waiting-backend-endpoints/gift-cards.md` |
+| `MOCK_GIVEAWAYS` (`false`) | Giveaways and tickets | `waiting-backend-endpoints/giveaways.md` |
+| `MOCK_LOYALTY` (`false`) | Monthly cashback rules | `waiting-backend-endpoints/loyalty-level.md` |
+| `MOCK_NOTIFICATIONS` (`false`) | Notification feed | `waiting-backend-endpoints/notifications.md` |
 | `PASSWORD_AUTH` (`false`), `MOCK_PASSWORD_AUTH` (`true`) | Password sign-in | `waiting-backend-endpoints/password-auth.md` |
 | `OTP_WHATSAPP` (`false`) | Sign-in code via WhatsApp | `waiting-backend-endpoints/whatsapp-otp.md` |
 
-For example:
-
-```bash
-flutter build ios --dart-define=MOCK_WALLET=false --dart-define=MOCK_GIVEAWAYS=false
-```
-
-The full backend task list, in priority order:
-`waiting-backend-endpoints/TZ-launch-2026-12.md`. Endpoint contracts:
-`API_CONTRACT.md`.
+What the server still has to switch on (orders, card payment, stock, a test
+giveaway): `waiting-backend-endpoints/SERVER-TASK-2026-12-08.md`. The full
+backend task list: `waiting-backend-endpoints/TZ-launch-2026-12.md`. Endpoint
+contracts: `API_CONTRACT.md`.
 
 ### Push notifications
 

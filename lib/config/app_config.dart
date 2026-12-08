@@ -4,13 +4,17 @@ abstract final class AppConfig {
   static const uiPreview = bool.fromEnvironment('UI_PREVIEW');
   static const mockAccountRecovery = bool.fromEnvironment('MOCK_RECOVERY', defaultValue: true);
 
+  // Since 2026-12-08 the server has loyalty, wallet, gift cards,
+  // notifications and giveaways: the real API is the default, the mocks
+  // stay for UI_PREVIEW builds and for --dart-define=MOCK_…=true.
+
   /// Loyalty rules (monthly cashback model from Figma, AGENTS.md §9).
-  /// Mock until the backend ships the new rules: --dart-define=MOCK_LOYALTY=false
-  static const mockLoyalty = bool.fromEnvironment('MOCK_LOYALTY', defaultValue: true);
+  static const mockLoyalty =
+      bool.fromEnvironment('MOCK_LOYALTY', defaultValue: uiPreview);
 
   /// Wallet + gift cards (`/wallet`, `/gift-cards/*`, see API_CONTRACT.md).
-  /// Mock until the backend is ready: --dart-define=MOCK_WALLET=false
-  static const mockWallet = bool.fromEnvironment('MOCK_WALLET', defaultValue: true);
+  static const mockWallet =
+      bool.fromEnvironment('MOCK_WALLET', defaultValue: uiPreview);
 
   /// Login code via WhatsApp first, SMS as the reserve
   /// (waiting-backend-endpoints/whatsapp-otp.md). Off until the server has
@@ -30,15 +34,13 @@ abstract final class AppConfig {
   );
 
   /// «Уведомления» feed (`/notifications`, waiting-backend-endpoints/
-  /// notifications.md). Mock until the backend is ready:
-  /// --dart-define=MOCK_NOTIFICATIONS=false
+  /// notifications.md).
   static const mockNotifications =
-      bool.fromEnvironment('MOCK_NOTIFICATIONS', defaultValue: true);
+      bool.fromEnvironment('MOCK_NOTIFICATIONS', defaultValue: uiPreview);
 
   /// «Розыгрыши» (`/giveaways`, waiting-backend-endpoints/giveaways.md).
-  /// Mock until the backend is ready: --dart-define=MOCK_GIVEAWAYS=false
   static const mockGiveaways =
-      bool.fromEnvironment('MOCK_GIVEAWAYS', defaultValue: true);
+      bool.fromEnvironment('MOCK_GIVEAWAYS', defaultValue: uiPreview);
 
   /// Tickets, joining and the Profile «Розыгрыши» list. Hidden in release
   /// builds while mocked — a giveaway banner then opens the plain promotion

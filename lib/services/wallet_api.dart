@@ -51,7 +51,7 @@ abstract class WalletApi {
   });
 
   /// Status after paying on Kaspi (code and link once paid).
-  Future<GiftCardPurchase> getGiftCard(String token, int id);
+  Future<GiftCardPurchase> getGiftCard(String token, String id);
 }
 
 class HttpWalletApi implements WalletApi {
@@ -97,7 +97,10 @@ class HttpWalletApi implements WalletApi {
         throw const GiftCardException(GiftCardError.tooManyAttempts);
       }
       final data = e.response?.data;
-      if (status == 400 && data is Map) {
+      // 400 (contract) or the server's 404 not_found / 409 already_used,
+      // expired / 422 code_required.
+      if ((status == 400 || status == 404 || status == 409 || status == 422) &&
+          data is Map) {
         throw GiftCardException(
           GiftCardError.fromCode(data['detail'] as String?),
         );
@@ -143,7 +146,7 @@ class HttpWalletApi implements WalletApi {
   }
 
   @override
-  Future<GiftCardPurchase> getGiftCard(String token, int id) async {
+  Future<GiftCardPurchase> getGiftCard(String token, String id) async {
     final resp = await _dio.get<dynamic>(
       '/gift-cards/$id',
       options: ApiClient.bearer(token),
@@ -205,7 +208,7 @@ class MockWalletApi implements WalletApi {
   };
 
   final List<SentGiftCard> _sent = [];
-  final Map<int, GiftCardPurchase> _purchases = {};
+  final Map<String, GiftCardPurchase> _purchases = {};
   int _codeSeq = 0;
 
   int _giftBalance = 0;
@@ -350,7 +353,7 @@ class MockWalletApi implements WalletApi {
     return [
       ..._sent.reversed,
       SentGiftCard(
-        id: 314,
+        id: '314',
         amount: 10000,
         recipientLabel: '+7 701 ••• 45 67',
         status: 'activated',
@@ -466,7 +469,7 @@ class MockWalletApi implements WalletApi {
       backgroundId,
       occasionId,
     );
-    final id = 400 + _codeSeq;
+    final id = '${400 + _codeSeq}';
     final label = recipientPhone == null ? null : _mask(recipientPhone);
     final scheduled =
         recipientPhone != null && sendAt != null && sendAt.isAfter(_clock());
@@ -499,7 +502,7 @@ class MockWalletApi implements WalletApi {
   }
 
   @override
-  Future<GiftCardPurchase> getGiftCard(String token, int id) async {
+  Future<GiftCardPurchase> getGiftCard(String token, String id) async {
     await Future<void>.delayed(delay);
     return _purchases[id] ??
         GiftCardPurchase(id: id, amount: 0, status: 'pending_payment');
