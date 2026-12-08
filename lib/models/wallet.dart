@@ -110,7 +110,7 @@ class GiftCardActivation {
         amount: (j['amount'] as num).toInt(),
         giftBalance: (j['gift_balance'] as num?)?.toInt() ?? 0,
         expiresAt: DateTime.tryParse(j['expires_at'] as String? ?? ''),
-        fromName: j['from_name'] as String?,
+        fromName: j['from_name'] as String? ?? j['sender_name'] as String?,
         message: j['message'] as String?,
         background: j['background'] is Map<String, dynamic>
             ? GiftBackground.fromJson(j['background'] as Map<String, dynamic>)
@@ -131,7 +131,8 @@ class SentGiftCard {
     this.sendAt,
   });
 
-  final int id;
+  /// UUID on the server.
+  final String id;
   final int amount;
   final String recipientLabel;
 
@@ -139,14 +140,17 @@ class SentGiftCard {
   final DateTime? sendAt;
 
   /// `issued` | `scheduled` | `sold` | `activated` | `partially_used` |
-  /// `used` | `expired` | `blocked`.
+  /// `used` | `expired` | `blocked`; the server also sends `active`
+  /// (activated) and `depleted` (spent).
   final String status;
   final DateTime createdAt;
 
   factory SentGiftCard.fromJson(Map<String, dynamic> j) => SentGiftCard(
-    id: (j['id'] as num).toInt(),
+    id: '${j['id']}',
     amount: (j['amount'] as num).toInt(),
-    recipientLabel: j['recipient_label'] as String? ?? '',
+    recipientLabel:
+        j['recipient_label'] as String? ??
+        _join([j['recipient_name'], _maskPhone(j['recipient_phone'])]),
     status: j['status'] as String? ?? '',
     createdAt:
         DateTime.tryParse(j['created_at'] as String? ?? '') ??
@@ -173,8 +177,18 @@ enum GiftCardError {
   final String code;
   final String message;
 
-  static GiftCardError fromCode(String? code) => GiftCardError.values
-      .firstWhere((e) => e.code == code, orElse: () => GiftCardError.unknown);
+  static GiftCardError fromCode(String? code) {
+    // The server's names for the same cases.
+    final c = switch (code) {
+      'not_found' || 'code_required' => 'invalid_code',
+      'already_used' => 'already_activated',
+      _ => code,
+    };
+    return GiftCardError.values.firstWhere(
+      (e) => e.code == c,
+      orElse: () => GiftCardError.unknown,
+    );
+  }
 }
 
 class GiftCardException implements Exception {
@@ -199,7 +213,8 @@ class GiftCardPurchase {
     this.recipientLabel,
   });
 
-  final int id;
+  /// UUID on the server.
+  final String id;
   final int amount;
 
   /// `pending_payment` | `sold` | `scheduled` (paid, delivery to the
@@ -222,10 +237,11 @@ class GiftCardPurchase {
   bool get paid => status != 'pending_payment';
 
   factory GiftCardPurchase.fromJson(Map<String, dynamic> j) => GiftCardPurchase(
-    id: (j['gift_card_id'] as num? ?? j['id'] as num).toInt(),
+    id: '${j['gift_card_id'] ?? j['id']}',
     amount: (j['amount'] as num?)?.toInt() ?? 0,
     status: j['status'] as String? ?? 'pending_payment',
-    paymentUrl: j['payment_url'] as String?,
+    paymentUrl:
+        j['payment_url'] as String? ?? j['kaspi_payment_url'] as String?,
     code: j['code'] as String?,
     shareUrl: j['share_url'] as String?,
     recipientLabel: j['recipient_label'] as String?,
@@ -256,12 +272,26 @@ class GiftBackground {
         .map(_hex)
         .nonNulls
         .toList();
+    // The server sends one `bg_color`: the gradient runs from it to a
+    // deeper shade of it.
+    final single = j['bg_color'] is String
+        ? _hex(j['bg_color'] as String)
+        : null;
+    if (colors.isEmpty && single != null) {
+      colors
+        ..add(single)
+        ..add(Color.lerp(single, const Color(0xFF000000), 0.25)!);
+    }
+    final start = colors.isNotEmpty ? colors.first : AppColors.brandOrange;
+    final text = j['text'] as String?;
     return GiftBackground(
-      id: j['id'] as String,
-      label: j['label'] as String? ?? '',
-      start: colors.isNotEmpty ? colors.first : AppColors.brandOrange,
+      id: '${j['id']}',
+      label: j['label'] as String? ?? j['label_ru'] as String? ?? '',
+      start: start,
       end: colors.length > 1 ? colors[1] : AppColors.brandRed,
-      lightText: (j['text'] as String? ?? 'light') == 'light',
+      lightText: text != null
+          ? text == 'light'
+          : start.computeLuminance() < 0.55,
     );
   }
 
@@ -294,12 +324,42 @@ class GiftOccasion {
 
   final String? imageUrl;
 
-  factory GiftOccasion.fromJson(Map<String, dynamic> j) => GiftOccasion(
-    id: j['id'] as String,
-    title: j['title'] as String? ?? '',
-    greeting: j['greeting'] as String?,
-    imageUrl: j['image_url'] as String?,
-  );
+  factory GiftOccasion.fromJson(Map<String, dynamic> j) {
+    final id = '${j['id']}';
+    return GiftOccasion(
+      id: id,
+      title: j['title'] as String? ?? j['label_ru'] as String? ?? '',
+      greeting:
+          j['greeting'] as String? ??
+          j['greeting_ru'] as String? ??
+          _greetings[localId(id)],
+      imageUrl: j['image_url'] as String?,
+    );
+  }
+
+  /// The server's ids carry an `occ_` prefix and a few other names
+  /// (`occ_newborn`); the app's — and the sticker files' — are short:
+  /// `occ_newborn` → `baby`.
+  static String localId(String id) {
+    final s = id.startsWith('occ_') ? id.substring(4) : id;
+    return const {
+          'newborn': 'baby',
+          'navruz': 'nauryz',
+          'no_reason': 'none',
+        }[s] ??
+        s;
+  }
+
+  /// Printed on the card until the server sends `greeting`.
+  static const _greetings = {
+    'birthday': 'С днём рождения!',
+    'birthday_kk': 'Туған күніңмен!',
+    'baby': 'С рождением малыша!',
+    'new_year': 'С Новым годом!',
+    'nauryz': 'Наурыз құтты болсын!',
+    'march8': 'С 8 Марта!',
+    'thanks': 'Спасибо!',
+  };
 }
 
 /// `GET /gift-cards/designs`.
@@ -319,4 +379,18 @@ class GiftDesigns {
         .map(GiftOccasion.fromJson)
         .toList(),
   );
+}
+
+String _join(List<Object?> parts) => parts
+    .whereType<String>()
+    .map((p) => p.trim())
+    .where((p) => p.isNotEmpty)
+    .join(' · ');
+
+/// `+77011234567` → `+7 701 ••• 45 67`.
+String? _maskPhone(Object? phone) {
+  if (phone is! String) return null;
+  final d = phone.replaceAll(RegExp(r'\D'), '');
+  if (d.length != 11) return phone.isEmpty ? null : phone;
+  return '+${d[0]} ${d.substring(1, 4)} ••• ${d.substring(7, 9)} ${d.substring(9)}';
 }

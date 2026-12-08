@@ -201,7 +201,7 @@ class _GiveawayRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = giveaway;
     final (badge, bg, fg) = _badge;
-    final n = g.tickets.length;
+    final n = g.ticketCount;
     final tickets = n == 0
         ? null
         : '$n ${pluralRu(n, 'билет', 'билета', 'билетов')}';
