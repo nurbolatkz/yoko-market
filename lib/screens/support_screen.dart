@@ -87,12 +87,30 @@ class _SupportScreenState extends State<SupportScreen> {
     }).toList();
   }
 
+  /// Shop's work number in WhatsApp. wa.me opens the app, or the web page
+  /// that offers to install it.
+  static const managerPhone = '+7 776 695 00 00';
+  static final managerChat = Uri.parse(
+    'https://wa.me/77766950000?text='
+    '${Uri.encodeComponent('Здравствуйте! Вопрос по приложению YO market')}',
+  );
+
   Future<void> _openManager() async {
-    const url = 'https://t.me/yokosun_bot';
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        managerChat,
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {}
+    if (opened || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Не удалось открыть WhatsApp. Напишите нам: $managerPhone',
+        ),
+      ),
+    );
   }
 
   @override
@@ -207,7 +225,7 @@ class _SupportScreenState extends State<SupportScreen> {
 // ── Contact card ──────────────────────────────────────────────────────────────
 
 /// «Написать менеджеру» — the main way to get help: white card with the
-/// brand icon, Telegram handle and chevron; the whole card is the button.
+/// brand icon, WhatsApp number and chevron; the whole card is the button.
 class _ContactCard extends StatelessWidget {
   const _ContactCard({required this.onTap});
 
@@ -217,7 +235,8 @@ class _ContactCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Написать менеджеру, Telegram @yokosun_bot',
+      label:
+          'Написать менеджеру в WhatsApp, ${_SupportScreenState.managerPhone}',
       excludeSemantics: true,
       child: Material(
         key: const Key('support-contact'),
@@ -255,7 +274,7 @@ class _ContactCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Telegram @yokosun_bot',
+                        'WhatsApp ${_SupportScreenState.managerPhone}',
                         style: AppType.subhead.copyWith(
                           color: AppColors.navyMuted,
                         ),
