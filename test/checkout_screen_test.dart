@@ -334,15 +334,12 @@ void main() {
             .evaluate()
             .isNotEmpty;
 
-    testWidgets('Kaspi off: card preselected, Kaspi cannot be chosen', (
+    testWidgets('Kaspi off: hidden, card preselected', (
       tester,
     ) async {
       await _pump(tester, qty: 4, methods: [kaspiOff, card]);
       expect(selected(tester, 'freedompay'), isTrue);
-      expect(find.text('Временно недоступно'), findsOneWidget);
-
-      await _tapVisible(tester, const Key('payment-kaspi'));
-      expect(selected(tester, 'kaspi'), isFalse);
+      expect(find.byKey(const Key('payment-kaspi')), findsNothing);
       expect(find.text('Перейти к оплате'), findsOneWidget);
 
       await tester.drag(

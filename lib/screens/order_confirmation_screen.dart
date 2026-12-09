@@ -161,18 +161,22 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                         style: TextStyle(fontSize: 16),
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    TextButton(
-                      key: const Key('confirm-done'),
-                      onPressed: () =>
-                          Navigator.of(context).popUntil((r) => r.isFirst),
-                      child: Text(
-                        _payOnline && !paid
-                            ? 'Оплачу позже'
-                            : 'Вернуться в магазин',
-                        style: const TextStyle(fontSize: 16),
+                    // Unpaid: no «later» exit — the order waits in «Мои
+                    // заказы» and is cancelled after 30 minutes anyway.
+                    if (!_payOnline ||
+                        _pay != OrderPayState.idle &&
+                            _pay != OrderPayState.waiting) ...[
+                      const SizedBox(height: 10),
+                      TextButton(
+                        key: const Key('confirm-done'),
+                        onPressed: () =>
+                            Navigator.of(context).popUntil((r) => r.isFirst),
+                        child: const Text(
+                          'Вернуться в магазин',
+                          style: TextStyle(fontSize: 16),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),

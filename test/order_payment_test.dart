@@ -146,7 +146,8 @@ void main() {
     expect(_opened.single.toString(), 'https://bank.test/pay/1');
     expect(find.byKey(const Key('pay-waiting')), findsOneWidget);
     expect(find.text('Заказ создан — осталось оплатить'), findsOneWidget);
-    expect(find.byKey(const Key('pay-test-card')), findsOneWidget);
+    expect(find.textContaining('Тестовая карта'), findsNothing);
+    expect(find.byKey(const Key('confirm-done')), findsNothing);
 
     // Not paid yet: stays waiting.
     await tester.tap(find.byKey(const Key('pay-check')));
@@ -182,7 +183,8 @@ void main() {
     expect(_opened, isEmpty);
     expect(find.text('Оплатить 12 800 ₸ в Kaspi'), findsOneWidget);
     expect(find.byKey(const Key('pay-copy-amount')), findsOneWidget);
-    expect(find.text('Оплачу позже'), findsOneWidget);
+    expect(find.text('Оплачу позже'), findsNothing);
+    expect(find.byKey(const Key('confirm-view-orders')), findsOneWidget);
   });
 
   testWidgets('card: unpaid order was cancelled meanwhile', (tester) async {

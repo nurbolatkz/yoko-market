@@ -275,6 +275,7 @@ class _CartLine extends StatelessWidget {
     messenger.showSnackBar(
       SnackBar(
         content: const Text('Товар удалён из корзины'),
+        persist: false,
         action: SnackBarAction(
           label: 'Вернуть',
           textColor: AppColors.brandAmber,

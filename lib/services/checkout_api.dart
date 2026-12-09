@@ -85,7 +85,19 @@ class CheckoutApi {
         data: body,
         options: Options(headers: headers),
       );
-      return PlaceOrderResult.fromJson(resp.data as Map<String, dynamic>);
+      final result =
+          PlaceOrderResult.fromJson(resp.data as Map<String, dynamic>);
+      // 201 — a new order. 200 is either a replay of this same request
+      // (idempotency key) or, on Django, the customer's earlier unpaid order
+      // returned instead of creating a new one. The lines tell them apart.
+      if (resp.statusCode == 200 && !_sameLines(result.items, items)) {
+        throw PendingOrderException(
+          orderNumber: result.orderNumber,
+          total: result.total,
+          order: result,
+        );
+      }
+      return result;
     } on DioException catch (e) {
       final data = e.response?.data;
       final detail = data is Map ? data['detail'] : null;
@@ -134,6 +146,13 @@ class CheckoutApi {
     );
     final data = resp.data as Map<String, dynamic>;
     return data['status'] as String? ?? '';
+  }
+
+  static bool _sameLines(List<(String, int)> got, List<CartItem> sent) {
+    if (got.isEmpty) return true; // nothing to compare — trust the server
+    final a = {for (final (id, q) in got) id: q};
+    final b = {for (final c in sent) c.product.id: c.quantity};
+    return a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
   }
 
   /// DELETE /checkout/pending — cancels the customer's unpaid order so a new
