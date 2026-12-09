@@ -128,6 +128,13 @@ class EstimateDelivery {
 
   bool get isFree => status == 'free';
 
+  /// Below the free threshold: a fixed fee set in the admin (1 500 ₸ now),
+  /// already inside `order_total`.
+  bool get isPaid => status == 'paid' && fee != null;
+
+  /// The server knows what delivery costs — the order can be placed.
+  bool get isKnown => isFree || isPaid;
+
   factory EstimateDelivery.fromJson(Map<String, dynamic> j) => EstimateDelivery(
         status: j['status'] as String,
         fee: (j['fee'] as num?)?.toInt(),

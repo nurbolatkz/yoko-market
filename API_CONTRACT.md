@@ -427,6 +427,10 @@
 `GET /settings/delivery` → `payment_methods[]`: `{code, name, url?, enabled, test_card?}`.
 `enabled: false` — метод не показывается.
 
+Доставка в `estimate`: `delivery.status` = `free` (fee 0) | `paid` (fee — фиксированная
+цена из админки, сейчас 1 500 ₸ ниже порога 15 000 ₸). `order_total` уже включает `fee`.
+С `paid` заказ можно оформить. `GET /settings/delivery` → `delivery_fee`.
+
 После 201 с `payment_method: "freedompay"` приложение сразу вызывает
 `POST /payment/init {order_id}` и открывает `payment_url`; статус берёт из
 `GET /my-orders/{id}`.

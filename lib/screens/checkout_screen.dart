@@ -180,13 +180,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   // Only allow checkout when:
   //   • A fresh estimate exists (none is being recalculated)
-  //   • Delivery is confirmed free (explicit whitelist, server mirrors this guard)
+  //   • Delivery cost is known: free, or the fixed fee from the server
   //   • An address has been provided
   bool get _canPlace {
     final est = _estimate;
     if (est == null || _loading) return false;
     if (_assembledAddress.isEmpty) return false;
-    return est.delivery.isFree && est.orderTotal != null;
+    return est.delivery.isKnown && est.orderTotal != null;
   }
 
   static String _newUuid() {
@@ -1377,7 +1377,7 @@ class _SummaryCard extends StatelessWidget {
             label: 'Доставка',
             value: d.isFree
                 ? 'Бесплатно'
-                : d.fee != null
+                : d.isPaid
                 ? formatMoney(d.fee!)
                 : 'Не рассчитана',
             valueColor: d.isFree ? AppColors.success : AppColors.ink,
@@ -1390,8 +1390,8 @@ class _SummaryCard extends StatelessWidget {
                 'Ещё ${formatMoney(d.shortfall)} до бесплатной доставки',
                 key: const Key('summary-shortfall'),
                 textAlign: TextAlign.right,
-                style: const TextStyle(
-                  color: AppColors.brandRed,
+                style: TextStyle(
+                  color: d.isPaid ? AppColors.navyMuted : AppColors.brandRed,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1485,11 +1485,7 @@ class _BottomBar extends StatelessWidget {
     if (recalculating) return null;
     if (!hasAddress) return 'Укажите адрес доставки';
     final d = estimate.delivery;
-    if (!d.isFree && d.shortfall > 0) {
-      return 'Добавьте товаров ещё на ${formatMoney(d.shortfall)} — '
-          'доставка станет бесплатной';
-    }
-    if (!d.isFree || estimate.orderTotal == null) {
+    if (!d.isKnown || estimate.orderTotal == null) {
       return 'Стоимость доставки пока не рассчитана';
     }
     return null;
@@ -1497,7 +1493,8 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final totalKnown = estimate.orderTotal != null;
+    final totalKnown =
+        estimate.delivery.isKnown && estimate.orderTotal != null;
     final blocker = canPlace ? null : _blocker;
     final reduce = MediaQuery.disableAnimationsOf(context);
 
