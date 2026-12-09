@@ -1,15 +1,21 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../models/checkout_estimate.dart';
 import '../models/wallet.dart';
 import '../providers/auth_provider.dart';
 import '../services/wallet_api.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
+import '../widgets/checkout/order_payment_panel.dart' show UrlOpener;
+import '../widgets/checkout/payment_method_option.dart';
 import '../widgets/gift/gift_card_preview.dart';
 import '../widgets/profile/profile_menu.dart';
 import '../widgets/ui/brand_button.dart';
@@ -26,15 +32,28 @@ import '../widgets/ui/subpage_header.dart';
 ///    updates live.
 /// 2. **Кому и когда** — a link the buyer sends, or a phone number the
 ///    server texts (now or at a chosen time); names and a greeting.
-/// 3. **Проверка** — summary, then payment via Kaspi; afterwards a shareable
+/// 3. **Проверка** — summary and the payment method (card or Kaspi, the
+///    same list as checkout); the chosen page opens, then a shareable
 ///    link `app.yoko-sun.kz/gift/<code>`.
 ///
 /// Contract: API_CONTRACT.md › GET /gift-cards/designs,
 /// POST /gift-cards/purchase, GET /gift-cards/{id}.
 class GiftPurchaseScreen extends StatefulWidget {
-  const GiftPurchaseScreen({super.key, required this.api, this.now});
+  const GiftPurchaseScreen({
+    super.key,
+    required this.api,
+    this.now,
+    this.openUrl,
+    this.pollEvery = const Duration(seconds: 5),
+  });
 
   final WalletApi api;
+
+  /// Opens the bank / Kaspi page (tests).
+  final UrlOpener? openUrl;
+
+  /// How often an unpaid certificate is re-checked while waiting.
+  final Duration pollEvery;
 
   /// Clock for the «send later» checks (tests).
   final DateTime Function()? now;
@@ -45,7 +64,8 @@ class GiftPurchaseScreen extends StatefulWidget {
 
 enum _To { phone, link }
 
-class _GiftPurchaseScreenState extends State<GiftPurchaseScreen> {
+class _GiftPurchaseScreenState extends State<GiftPurchaseScreen>
+    with WidgetsBindingObserver {
   static const _steps = ['Дизайн и сумма', 'Кому и когда', 'Проверка'];
 
   int _step = 0;
@@ -67,12 +87,25 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen> {
   String? _error;
   GiftCardPurchase? _purchase;
 
+  /// Enabled methods (switched-off ones never arrive); null while loading.
+  List<PaymentMethod>? _methods;
+  String? _payCode;
+  Timer? _poll;
+
+  /// Shared with checkout: the last method used anywhere is preselected.
+  static const _payPref = 'checkout_payment_method';
+
+  PaymentMethod? get _payMethod =>
+      _methods?.where((m) => m.code == _payCode).firstOrNull;
+
   DateTime get _now => (widget.now ?? DateTime.now)();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadDesigns();
+    _loadMethods();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final user = context.read<AuthProvider>().user;
@@ -99,8 +132,71 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen> {
     }
   }
 
+  Future<void> _loadMethods() async {
+    setState(() => _methods = null);
+    List<PaymentMethod> list;
+    try {
+      list = await widget.api.getPaymentMethods();
+    } catch (_) {
+      list = const [];
+    }
+    String? last;
+    try {
+      last = (await SharedPreferences.getInstance()).getString(_payPref);
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _methods = list;
+      _payCode = list.any((m) => m.code == last)
+          ? last
+          : list.firstOrNull?.code;
+    });
+  }
+
+  /// Back from the bank / Kaspi app → ask the server straight away.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _awaitingPayment) _check();
+  }
+
+  bool get _awaitingPayment => _purchase != null && !_purchase!.paid;
+
+  void _startPolling() {
+    _poll?.cancel();
+    _poll = Timer.periodic(widget.pollEvery, (_) {
+      if (!_awaitingPayment) {
+        _poll?.cancel();
+        return;
+      }
+      _check(quiet: true);
+    });
+  }
+
+  Future<void> _open(String url) async {
+    final opener = widget.openUrl ??
+        (Uri u) => launchUrl(u, mode: LaunchMode.externalApplication);
+    var ok = false;
+    try {
+      ok = await opener(Uri.parse(url));
+    } catch (_) {}
+    if (!ok && mounted) {
+      setState(() => _error = 'Не удалось открыть страницу оплаты.');
+    }
+  }
+
+  /// The page to pay on: the server's link for the chosen method; for Kaspi
+  /// also the older `kaspi_payment_url` or the shop's link from settings.
+  /// A card payment never falls back to Kaspi.
+  String? _payUrl(GiftCardPurchase p) {
+    final m = _payMethod;
+    if (m == null || !m.isKaspi) return p.paymentUrl;
+    return p.paymentUrl ?? p.kaspiPaymentUrl ?? m.url;
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _poll?.cancel();
     _phone.dispose();
     _recipientName.dispose();
     _senderName.dispose();
@@ -125,6 +221,7 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen> {
 
   bool get _stepReady => switch (_step) {
     1 => (_to == _To.link || _recipientPhone != null) && _sendAtValid,
+    2 => _payMethod != null,
     _ => true,
   };
 
@@ -167,12 +264,24 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen> {
         recipientName: _trimmed(_recipientName),
         senderName: _trimmed(_senderName),
         sendAt: _to == _To.phone ? _sendAt : null,
+        paymentMethod: _payCode!,
       );
+      try {
+        (await SharedPreferences.getInstance()).setString(_payPref, _payCode!);
+      } catch (_) {}
       if (!mounted) return;
       setState(() => _purchase = p);
-      final url = p.paymentUrl;
-      if (!p.paid && url != null) {
-        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      if (!p.paid) {
+        final url = _payUrl(p);
+        if (url != null) {
+          await _open(url);
+        } else if (mounted) {
+          setState(
+            () => _error = 'Страница оплаты не открылась. Попробуйте ещё раз '
+                'или выберите другой способ.',
+          );
+        }
+        _startPolling();
       }
     } on DioException catch (_) {
       if (mounted) {
@@ -183,19 +292,41 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen> {
     }
   }
 
-  Future<void> _check() async {
+  Future<void> _check({bool quiet = false}) async {
     final p = _purchase;
     if (p == null || _loading) return;
-    setState(() => _loading = true);
+    if (!quiet) setState(() => _loading = true);
     try {
       final token = await context.read<AuthProvider>().getAccessToken() ?? '';
       final next = await widget.api.getGiftCard(token, p.id);
-      if (mounted) setState(() => _purchase = next);
+      if (!mounted || _purchase?.id != p.id) return;
+      setState(() {
+        // Polling only flips to «paid»; a 0-amount stub must not wipe data.
+        if (next.paid) {
+          _purchase = next;
+          _error = null;
+        } else if (!quiet) {
+          _error = 'Оплата ещё не пришла. Если вы оплатили, подождите минуту.';
+        }
+      });
+      if (next.paid) _poll?.cancel();
     } catch (_) {
-      if (mounted) setState(() => _error = 'Не удалось проверить оплату.');
+      if (mounted && !quiet) {
+        setState(() => _error = 'Не удалось проверить оплату.');
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && !quiet) setState(() => _loading = false);
     }
+  }
+
+  /// Waiting on one method → back to the review step to pick another.
+  void _changeMethod() {
+    _poll?.cancel();
+    setState(() {
+      _purchase = null;
+      _error = null;
+      _step = _steps.length - 1;
+    });
   }
 
   Future<void> _pickTime() async {
@@ -297,12 +428,19 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen> {
 
   Widget get _nextButton => BrandButton(
     key: Key(_step == _steps.length - 1 ? 'gift-pay' : 'gift-next'),
-    label: _step == _steps.length - 1
-        ? 'Оплатить ${formatMoney(_amount)} через Kaspi'
-        : 'Далее',
+    label: _step == _steps.length - 1 ? _payLabel : 'Далее',
     loading: _loading,
     onPressed: _stepReady ? _next : null,
   );
+
+  String get _payLabel {
+    final m = _payMethod;
+    final sum = formatMoney(_amount);
+    if (m == null) return 'Оплатить $sum';
+    if (m.isCard) return 'Оплатить $sum картой';
+    if (m.isKaspi) return 'Оплатить $sum через Kaspi';
+    return 'Оплатить $sum · ${m.name}';
+  }
 
   /// The step scrolls; the button stays pinned above the home indicator
   /// (and the keyboard). With large text a pinned bar would eat the screen,
@@ -656,23 +794,82 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen> {
           fontWeight: FontWeight.w400,
         ),
       ),
+      const SizedBox(height: AppSpacing.section),
+      _paymentCard(),
     ];
   }
 
+  Widget _paymentCard() {
+    final methods = _methods;
+    final current = _payMethod;
+    return SectionCard(
+      key: const Key('gift-payment'),
+      title: 'Оплата',
+      children: [
+        if (methods == null)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (methods.isEmpty) ...[
+          Text(
+            'Онлайн-оплата сейчас недоступна.',
+            style: AppType.subhead.copyWith(color: AppColors.navyMuted),
+          ),
+          TextButton(
+            key: const Key('gift-payment-retry'),
+            onPressed: _loadMethods,
+            child: const Text('Повторить'),
+          ),
+        ] else ...[
+          for (final m in methods)
+            PaymentMethodOption(
+              method: m,
+              selected: m.code == _payCode,
+              onTap: _loading ? null : () => setState(() => _payCode = m.code),
+            ),
+          if (current != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              current.isCard
+                  ? 'Откроется защищённая страница банка. Сертификат будет '
+                        'готов сразу после оплаты.'
+                  : current.isKaspi
+                  ? 'Откроется Kaspi — оплатите сумму сертификата и '
+                        'вернитесь в приложение.'
+                  : 'Менеджер подтвердит оплату.',
+              key: const Key('gift-payment-hint'),
+              style: AppType.footnote.copyWith(
+                color: AppColors.navyMuted,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+
   Widget _waiting(GiftCardPurchase p) {
+    final m = _payMethod;
+    final card = m?.isCard ?? false;
+    final where = card ? 'банка' : (m?.name ?? 'Kaspi');
+    final url = _payUrl(p);
     return ListView(
+      key: const Key('gift-waiting'),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
         _preview,
         const SizedBox(height: AppSpacing.section),
         Text(
-          'Ждём оплату в Kaspi',
+          card ? 'Ждём оплату картой' : 'Ждём оплату в ${m?.name ?? 'Kaspi'}',
           textAlign: TextAlign.center,
           style: AppType.title2,
         ),
         const SizedBox(height: 4),
         Text(
-          'Оплатите в открывшемся Kaspi и вернитесь сюда.',
+          'Оплатите ${formatMoney(p.amount > 0 ? p.amount : _amount)} на '
+          'открывшейся странице $where и вернитесь сюда — проверим сами.',
           textAlign: TextAlign.center,
           style: AppType.subhead.copyWith(color: AppColors.navyMuted),
         ),
@@ -691,13 +888,19 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen> {
           loading: _loading,
           onPressed: _check,
         ),
-        if (p.paymentUrl != null)
+        if (url != null)
           TextButton(
-            onPressed: () => launchUrl(
-              Uri.parse(p.paymentUrl!),
-              mode: LaunchMode.externalApplication,
+            key: const Key('gift-reopen'),
+            onPressed: () => _open(url),
+            child: Text(
+              card ? 'Открыть страницу банка ещё раз' : 'Открыть $where ещё раз',
             ),
-            child: const Text('Открыть Kaspi ещё раз'),
+          ),
+        if ((_methods?.length ?? 0) > 1)
+          TextButton(
+            key: const Key('gift-change-method'),
+            onPressed: _loading ? null : _changeMethod,
+            child: const Text('Выбрать другой способ оплаты'),
           ),
       ],
     );

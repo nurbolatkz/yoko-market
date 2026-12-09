@@ -208,6 +208,7 @@ class GiftCardPurchase {
     required this.amount,
     required this.status,
     this.paymentUrl,
+    this.kaspiPaymentUrl,
     this.code,
     this.shareUrl,
     this.recipientLabel,
@@ -221,8 +222,13 @@ class GiftCardPurchase {
   /// phone waits for `send_at`) | `activated` | `used` | `expired`.
   final String status;
 
-  /// Kaspi page to pay on; null when already paid.
+  /// Page for the chosen `payment_method` (card: the bank's hosted page);
+  /// null when already paid.
   final String? paymentUrl;
+
+  /// Older servers: a Kaspi Pay link whatever was chosen. Used only when
+  /// Kaspi was chosen — never opened for a card payment.
+  final String? kaspiPaymentUrl;
 
   /// Only after payment and only when the buyer sends it themselves.
   final String? code;
@@ -240,8 +246,8 @@ class GiftCardPurchase {
     id: '${j['gift_card_id'] ?? j['id']}',
     amount: (j['amount'] as num?)?.toInt() ?? 0,
     status: j['status'] as String? ?? 'pending_payment',
-    paymentUrl:
-        j['payment_url'] as String? ?? j['kaspi_payment_url'] as String?,
+    paymentUrl: j['payment_url'] as String?,
+    kaspiPaymentUrl: j['kaspi_payment_url'] as String?,
     code: j['code'] as String?,
     shareUrl: j['share_url'] as String?,
     recipientLabel: j['recipient_label'] as String?,

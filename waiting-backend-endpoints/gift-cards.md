@@ -48,13 +48,14 @@ POST /gift-cards/activate, GET /gift-cards/designs, POST /gift-cards/purchase, G
    «От кого» (подставляется имя покупателя), «+ Добавить поздравление» (до 120 символов).
    Для номера — «Сразу после оплаты» или «Выбрать время» (дата + время, `send_at`).
 3. **Проверка.** Карта и сводка (сумма, повод, кому, когда, от кого, поздравление) →
-   «Оплатить N ₸ через Kaspi».
+   выбор оплаты (карта или Kaspi — тот же список, что в заказе) →
+   «Оплатить N ₸ картой» / «… через Kaspi».
 
 Дальше:
 1. `POST /gift-cards/purchase` (поля `background_id`, `occasion_id`, `recipient_name`,
-   `sender_name`, `send_at`) → `status: pending_payment` и `payment_url`. Приложение
-   открывает Kaspi.
-2. После оплаты (webhook Kaspi) карта → `sold`, а если указан будущий `send_at` —
+   `sender_name`, `send_at`, `payment_method`) → `status: pending_payment` и `payment_url`.
+   Приложение открывает страницу банка (карта) или Kaspi.
+2. После оплаты (webhook FreedomPay / подтверждение Kaspi) карта → `sold`, а если указан будущий `send_at` —
    `scheduled`. Приложение спрашивает `GET /gift-cards/{id}` при возврате и по кнопке
    «Я оплатил — проверить».
 3. **Без телефона:** в ответе `code` и `share_url`

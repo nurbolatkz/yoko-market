@@ -780,7 +780,7 @@ Query: `?cursor=<id>&limit=20`
   "amount": 20000,
   "recipient_phone": "+77011234567",
   "message": "С днём рождения малыша!",
-  "payment_method": "kaspi",
+  "payment_method": "freedompay",
   "background_id": "berry",
   "occasion_id": "baby",
   "recipient_name": "Асель",
@@ -789,6 +789,7 @@ Query: `?cursor=<id>&limit=20`
 }
 ```
 - `amount` — один из номиналов: `5000`, `10000`, `20000`, `50000`.
+- `payment_method` — `freedompay` (карта) или `kaspi`, из `GET /settings/delivery` › `payment_methods` (как в `POST /checkout`). Выключенный → 422 `payment_method_disabled`.
 - `recipient_phone` необязателен: без него покупатель получает код, чтобы отправить сам.
 - `background_id`, `occasion_id` — из `GET /gift-cards/designs`; необязательны (по умолчанию фирменный фон, без повода). Дизайн показывается получателю на странице подарка и в приложении при активации.
 - `recipient_name`, `sender_name` — до 30 символов, необязательны. Попадают в сообщение получателю («Асель, Айгерим дарит вам сертификат…») и в `from_name` при активации.
@@ -796,9 +797,9 @@ Query: `?cursor=<id>&limit=20`
 
 #### Успешный ответ (201)
 ```json
-{"gift_card_id": 314, "status": "pending_payment", "payment_url": "https://…", "code": null, "share_url": null, "recipient_label": null}
+{"gift_card_id": 314, "status": "pending_payment", "amount": 20000, "payment_method": "freedompay", "payment_url": "https://…", "code": null, "share_url": null, "recipient_label": null}
 ```
-> Приложение открывает `payment_url` (Kaspi). После оплаты статус меняется на `sold` — приложение узнаёт это через `GET /gift-cards/{id}`.
+> Приложение открывает `payment_url`: страница банка для `freedompay`, Kaspi Pay для `kaspi`. При выборе карты `kaspi_payment_url` не используется. После оплаты статус меняется на `sold` — приложение узнаёт это через `GET /gift-cards/{id}`.
 > `code` и `share_url` возвращаются только после оплаты и только если `recipient_phone` не указан. Получатель с номером телефона получает SMS/push, баланс зачисляется при входе.
 
 #### Коды ошибок
@@ -817,7 +818,7 @@ Query: `?cursor=<id>&limit=20`
 
 **Статус:** awaiting-backend  
 **Авторизация:** Bearer token (только покупатель карты)  
-**Используется в:** GiftPurchaseScreen — после возврата из Kaspi и по кнопке «Я оплатил — проверить»  
+**Используется в:** GiftPurchaseScreen — каждые 5 с, после возврата из банка / Kaspi и по кнопке «Я оплатил — проверить»  
 **Mock-флаг:** `MOCK_WALLET=true`
 
 #### Успешный ответ (200)

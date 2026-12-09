@@ -189,7 +189,7 @@ class _GiftCardScreenState extends State<GiftCardScreen> {
           title: 'Как это работает',
           children: [
             _Step(n: 1, text: 'Выберите сумму и кому подарить'),
-            _Step(n: 2, text: 'Оплатите через Kaspi'),
+            _Step(n: 2, text: 'Оплатите картой или через Kaspi'),
             _Step(
               n: 3,
               text:
