@@ -152,6 +152,7 @@ void showPushBanner(
         key: const Key('push-banner'),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 5),
+        persist: false,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

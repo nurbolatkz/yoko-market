@@ -139,9 +139,17 @@ class EstimateDelivery {
 // Thrown by CheckoutApi.placeOrder when the server returns 409 — an active
 // pending order already exists within the 30-minute TTL window.
 class PendingOrderException implements Exception {
-  const PendingOrderException({required this.orderNumber, required this.total});
+  const PendingOrderException({
+    required this.orderNumber,
+    required this.total,
+    this.order,
+  });
   final String orderNumber;
   final int total;
+
+  /// The unpaid order itself, when the server sent it (Django answers
+  /// `POST /checkout` with 200 and that order) — it can be paid right away.
+  final PlaceOrderResult? order;
 }
 
 // Thrown when the server recalculates a different total than the client confirmed.
@@ -166,9 +174,13 @@ class PlaceOrderResult {
     required this.notified,
     this.botUsername,
     this.status = '',
+    this.items = const [],
   });
 
   final String id;
+
+  /// `(product_id, qty)` of the order's lines, as the server stored them.
+  final List<(String, int)> items;
   /// `pending_payment` right after checkout.
   final String status;
   final String orderNumber;
@@ -183,6 +195,11 @@ class PlaceOrderResult {
         // Django sends `total_amount`; the contract says `total`.
         total: ((j['total'] ?? j['total_amount']) as num?)?.toInt() ?? 0,
         status: j['status'] as String? ?? '',
+        items: [
+          for (final i in j['items'] as List<dynamic>? ?? const [])
+            if (i is Map && i['product_id'] != null)
+              ('${i['product_id']}', (i['qty'] as num?)?.toInt() ?? 0),
+        ],
         notified: j['notified'] as bool? ?? false,
         botUsername: j['bot_username'] as String?,
       );

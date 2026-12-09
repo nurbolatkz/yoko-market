@@ -213,6 +213,41 @@ void main() {
     });
   });
 
+  group('CheckoutApi.placeOrder — 200 with an earlier unpaid order', () {
+    Map<String, dynamic> order(String productId, int qty) => {
+          'id': 'old-1',
+          'order_number': 'A-1112',
+          'status': 'pending_payment',
+          'total_amount': 43012,
+          'items': [
+            {'product_id': productId, 'qty': qty, 'price': 100},
+          ],
+        };
+
+    test('other lines → PendingOrderException with that order', () async {
+      final api = _api(_respond(order('prod-9', 5)));
+      await expectLater(
+        () => api.placeOrder(token: 'tok', items: _oneItem(), address: ''),
+        throwsA(
+          isA<PendingOrderException>()
+              .having((e) => e.orderNumber, 'orderNumber', 'A-1112')
+              .having((e) => e.total, 'total', 43012)
+              .having((e) => e.order?.id, 'order.id', 'old-1'),
+        ),
+      );
+    });
+
+    test('same lines → replay of this request, accepted', () async {
+      final api = _api(_respond(order('prod-1', 2)));
+      final r = await api.placeOrder(
+        token: 'tok',
+        items: _oneItem(),
+        address: '',
+      );
+      expect(r.orderNumber, 'A-1112');
+    });
+  });
+
   group('CheckoutApi.placeOrder — 409 pending order', () {
     test('throws PendingOrderException with order details', () {
       final api = _api(_error(409, {

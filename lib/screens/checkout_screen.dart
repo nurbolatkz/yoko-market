@@ -538,7 +538,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
     } on PendingOrderException catch (p) {
       if (!mounted) return;
-      _showPendingOrderDialog(p.orderNumber, p.total);
+      _showPendingOrderDialog(p.orderNumber, p.total, p.order);
     } on PriceChangedException catch (p) {
       if (!mounted) return;
       _idempotencyKey = null;
@@ -570,9 +570,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
     } on DioException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_placeErrorMessage(e))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_placeErrorMessage(e))));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -597,11 +596,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       'invalid_payment_method' || 'payment_method_disabled' =>
         'Этот способ оплаты сейчас недоступен — выберите другой.',
       'empty_cart' || 'items_required' => 'Корзина пуста.',
-      _ => (e.response?.statusCode ?? 0) >= 500
-          ? 'Сервер временно недоступен. Корзина сохранена — '
-                'попробуйте через минуту.'
-          : 'Не удалось оформить заказ. Проверьте корзину и попробуйте '
-                'ещё раз.',
+      _ =>
+        (e.response?.statusCode ?? 0) >= 500
+            ? 'Сервер временно недоступен. Корзина сохранена — '
+                  'попробуйте через минуту.'
+            : 'Не удалось оформить заказ. Проверьте корзину и попробуйте '
+                  'ещё раз.',
     };
   }
 
@@ -636,7 +636,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     await _onPlaceOrder();
   }
 
-  void _showPendingOrderDialog(String orderNumber, int total) {
+  void _showPendingOrderDialog(
+    String orderNumber,
+    int total, [
+    PlaceOrderResult? order,
+  ]) {
     final which = orderNumber.isEmpty
         ? 'У вас уже есть заказ, который ожидает оплаты.'
         : 'Заказ № $orderNumber на сумму ${formatMoney(total)} ожидает оплаты.';
@@ -645,8 +649,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Уже есть активный заказ'),
         content: Text(
-          '$which\n\nОплатите его в «Мои заказы» или отмените, чтобы '
-          'оформить этот.',
+          '$which\n\nОплатите его или отмените, чтобы оформить этот. '
+          'Корзина сохранится.',
         ),
         actions: [
           TextButton(
@@ -665,10 +669,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               Navigator.pop(ctx);
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const OrdersScreen()),
+                MaterialPageRoute(
+                  builder: (_) => order != null && order.id.isNotEmpty
+                      ? OrderConfirmationScreen(
+                          result: order,
+                          paymentMethods: _paymentMethods,
+                          paymentMethod: _payCode,
+                        )
+                      : const OrdersScreen(),
+                ),
               );
             },
-            child: const Text('К оплате'),
+            child: const Text('Оплатить его'),
           ),
         ],
       ),
@@ -751,9 +763,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         _PaymentCard(
           methods: _paymentMethods,
           selected: _payCode,
-          onSelect: _placing
-              ? null
-              : (code) => setState(() => _payCode = code),
+          onSelect: _placing ? null : (code) => setState(() => _payCode = code),
         ),
         const SizedBox(height: AppSpacing.md),
         BrandCard(
@@ -1091,7 +1101,7 @@ class _ItemRow extends StatelessWidget {
 // ── Payment card ───────────────────────────────────────────────────────────────
 
 /// Methods from `/settings/delivery`. One is preselected (last used, else
-/// the first enabled); switched-off ones are shown greyed out. The choice
+/// the first enabled); switched-off ones are hidden. The choice
 /// goes to `POST /checkout` as `payment_method` and decides what happens
 /// after the order: card opens the bank page, Kaspi opens Kaspi Pay.
 class _PaymentCard extends StatelessWidget {
@@ -1109,13 +1119,16 @@ class _PaymentCard extends StatelessWidget {
     final current = methods.where((m) => m.code == selected).firstOrNull;
     final String hint;
     if (current == null) {
-      hint = 'Онлайн-оплата сейчас недоступна. Менеджер свяжется с вами и '
+      hint =
+          'Онлайн-оплата сейчас недоступна. Менеджер свяжется с вами и '
           'подтвердит заказ и способ оплаты.';
     } else if (current.isCard) {
-      hint = 'После оформления откроется защищённая страница банка. '
+      hint =
+          'После оформления откроется защищённая страница банка. '
           'Заказ уйдёт в сборку сразу после оплаты.';
     } else if (current.isKaspi) {
-      hint = 'После оформления откроем Kaspi Pay — оплатите сумму заказа. '
+      hint =
+          'После оформления откроем Kaspi Pay — оплатите сумму заказа. '
           'Менеджер проверит перевод и подтвердит заказ.';
     } else {
       hint = 'Менеджер свяжется с вами и подтвердит оплату.';
@@ -1126,7 +1139,8 @@ class _PaymentCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final m in methods)
+          // Switched off on the server → not offered at all.
+          for (final m in methods.where((m) => m.enabled))
             _PaymentOption(
               method: m,
               selected: m.code == selected,
@@ -2028,9 +2042,7 @@ class _SavedAddressPicker extends StatelessWidget {
                     text.isEmpty ? 'Адрес не заполнен' : text,
                     style: TextStyle(
                       fontSize: 14,
-                      color: text.isEmpty
-                          ? AppColors.navyMuted
-                          : AppColors.ink,
+                      color: text.isEmpty ? AppColors.navyMuted : AppColors.ink,
                     ),
                   ),
                   trailing: addr.isDefault

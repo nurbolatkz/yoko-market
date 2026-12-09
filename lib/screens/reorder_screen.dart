@@ -222,22 +222,26 @@ class _ReorderScreenState extends State<ReorderScreen> {
     if (!mounted) return;
 
     final n = ready.length;
+    // This screen closes right away: keep the navigator, not its context.
+    final nav = Navigator.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Добавлено $n ${_itemWord(n)} в корзину'),
+        // With an action Flutter keeps the bar until tapped; let it go.
+        persist: false,
+        duration: const Duration(seconds: 4),
         action: SnackBarAction(
           label: 'Открыть',
-          onPressed: () => Navigator.push(
-            context,
+          onPressed: () => nav.push(
             MaterialPageRoute(
-              builder: (_) =>
-                  CartScreen(onGoToCatalog: () => Navigator.pop(context)),
+              builder: (c) =>
+                  CartScreen(onGoToCatalog: () => Navigator.pop(c)),
             ),
           ),
         ),
       ),
     );
-    Navigator.pop(context);
+    nav.pop();
   }
 
   void _openReplacement() {

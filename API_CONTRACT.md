@@ -425,7 +425,7 @@
 без поля — старое поведение. Подробно — `waiting-backend-endpoints/order-payment.md`.
 
 `GET /settings/delivery` → `payment_methods[]`: `{code, name, url?, enabled, test_card?}`.
-`enabled: false` — метод показывается серым, выбрать нельзя.
+`enabled: false` — метод не показывается.
 
 После 201 с `payment_method: "freedompay"` приложение сразу вызывает
 `POST /payment/init {order_id}` и открывает `payment_url`; статус берёт из
