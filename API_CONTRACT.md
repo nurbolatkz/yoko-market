@@ -29,6 +29,7 @@
 | POST | `/profile/referral-code` | Bearer | InviteScreen, Profile | ready (нужен формат кода из 4 символов) |
 | GET | `/profile/referral-stats` | Bearer | InviteScreen | ready |
 | POST | `/profile/activate-referral` | Bearer | InviteCodeScreen, Cart | ready |
+| GET | `/referral/invite/{code}` | — | InviteWelcomeScreen | awaiting-backend |
 | GET | `/banners` | нет | Home (hero, «Специальные предложения») | partial (нет `placement`, `image_kind`, `illustration_url` — ожидает бэкенд) |
 | GET | `/products` — sort/фильтры каталога | нет | CategoryProductsScreen, Home («Хиты продаж», «Новинки») | partial (только `sort=popular`; фильтров нет) |
 | GET | `/products/facets` | нет | CategoryProductsScreen (фильтр) | ожидает бэкенд |
@@ -520,6 +521,30 @@
 ```
 
 > Суммы `bonus_referrer` / `bonus_user` — источник правды для текста «+1 000 YoCoin вам и другу». Клиент не хардкодит цифры.
+
+---
+
+### GET /referral/invite/{code}
+
+**Статус:** awaiting-backend (SERVER-TASK-2026-12-09 › 7)  
+**Авторизация:** нет  
+**Используется в:** InviteWelcomeScreen — экран приглашённого после ссылки `/invite/<код>`
+
+#### Успешный ответ (200)
+```json
+{"code": "AB12CD", "valid": true, "referrer_name": "Асель", "bonus_user": 1000, "bonus_referrer": 300}
+```
+> Нет ответа или старый сервер → приложение показывает «Друг» и 1 000 / 300.
+
+#### Коды ошибок
+| Код | Тело | Когда |
+|---|---|---|
+| 404 | `{"detail": "invalid_code"}` | Код не существует — приложение пишет «ссылка больше не действует» и не обещает бонус |
+
+### Push `referral_bonus`
+`data: {"type": "referral_bonus", "amount": "300", "friend_name": "Асель"}` — пригласившему после
+**оплаты** первого заказа друга. Приложение показывает анимацию «+300 YoCoin» (и при открытом
+приложении, и по нажатию на push).
 
 ---
 

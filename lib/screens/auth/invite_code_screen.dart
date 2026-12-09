@@ -8,6 +8,7 @@ import '../../config/app_config.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/referral_api.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/referral/reward_celebration.dart';
 import '../../widgets/ui/app_button.dart';
 import 'fast_login_setup_screen.dart';
 import 'profile_setup_screen.dart';
@@ -69,12 +70,15 @@ class _InviteCodeScreenState extends State<InviteCodeScreen> {
       final bonus = await _referralApi.activateReferral(token, code);
       if (!mounted) return;
       if (bonus > 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Код принят! +$bonus бонусов начислено'),
-            duration: const Duration(seconds: 3),
-          ),
+        await showRewardCelebration(
+          context,
+          amount: bonus,
+          title: 'Добро пожаловать в нашу заботу!',
+          subtitle: 'Бонус от друга уже на вашем счёте: 1 YoCoin = 1 ₸. '
+              'Потратьте его на первый заказ — и друг тоже получит подарок.',
+          button: 'Продолжить',
         );
+        if (!mounted) return;
       }
       _proceed();
     } on DioException catch (e) {
