@@ -127,6 +127,8 @@ void main() {
     testWidgets('contact card, FAQ expands to nested answers', (tester) async {
       await _pump(tester, SupportScreen(api: FakeSupportApi()));
       expect(find.byKey(const Key('support-contact')), findsOneWidget);
+      expect(find.text('WhatsApp +7 776 695 00 00'), findsOneWidget);
+      expect(find.textContaining('Telegram'), findsNothing);
       expect(find.text('Сколько стоит доставка?'), findsNothing);
       await tester.tap(find.text('Доставка'));
       await tester.pumpAndSettle();

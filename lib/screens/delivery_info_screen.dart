@@ -326,8 +326,8 @@ class _PaymentRow extends StatelessWidget {
                   ),
                   if (kaspi)
                     Text(
-                      'После оформления заказа менеджер отправит ссылку для '
-                      'оплаты в Telegram',
+                      'После оформления откроется Kaspi Pay — оплатите сумму '
+                      'заказа, менеджер подтвердит',
                       style: AppType.subhead.copyWith(
                         color: AppColors.navyMuted,
                       ),
