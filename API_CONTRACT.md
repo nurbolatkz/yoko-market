@@ -548,6 +548,19 @@
 
 ---
 
+### GET /products/{id}/reviews/eligibility
+
+**Статус:** awaiting-backend (SERVER-TASK-2026-12-09 › 9)  
+**Авторизация:** Bearer  
+**Используется в:** ProductReviews (карточка товара) — форма отзыва только при `can_review: true`
+
+```json
+{"can_review": false, "reason": "not_delivered"}
+```
+`reason`: `not_purchased` | `not_delivered` | `already_reviewed`. `POST /products/{id}/reviews` — только с Bearer и доставленной покупкой: иначе 401 `auth_required` / 403 `not_purchased` | `not_delivered`.
+
+---
+
 ### GET /banners — форматы для Home (YO market)
 
 **Статус:** ожидает бэкенд. Проверено по коду `yoko-backend-django` (только чтение, 2026-11-27): модель `apps/banners/models.Banner` (`managed=False`, таблица `banner`) **не содержит** ни `placement`, ни `image_kind`, ни `illustration_url`; размещение задаётся только `is_active`, `sort_order`, `valid_from/valid_until`, `promo_type`.  

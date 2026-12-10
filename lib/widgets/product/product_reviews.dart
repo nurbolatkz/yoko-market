@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../services/reviews_api.dart';
@@ -8,7 +7,9 @@ import '../../theme/app_theme.dart';
 import '../ui/brand_button.dart';
 
 /// Product reviews: rating summary, list (first three, then «Показать все»),
-/// and the review form for signed-in shoppers. Data from `ReviewsApi`.
+/// and the review form — only for customers whose order with this product
+/// was delivered (the server decides: `GET …/reviews/eligibility`). Others
+/// see why they can't review yet. Data from `ReviewsApi`.
 
 // ── Review data ────────────────────────────────────────────────────────────────
 
@@ -71,15 +72,21 @@ class RatingStars extends StatelessWidget {
 // ── Reviews section ────────────────────────────────────────────────────────────
 
 class ProductReviews extends StatefulWidget {
-  const ProductReviews({super.key, required this.productId});
+  const ProductReviews({super.key, required this.productId, this.api});
   final String productId;
+
+  /// Injected in tests.
+  final ReviewsApi? api;
 
   @override
   State<ProductReviews> createState() => _ProductReviewsState();
 }
 
 class _ProductReviewsState extends State<ProductReviews> {
-  final _api = ReviewsApi();
+  late final ReviewsApi _api = widget.api ?? ReviewsApi();
+  ReviewEligibility? _eligibility;
+  AuthProvider? _auth;
+  bool _wasSignedIn = false;
 
   List<_ReviewItem> _reviews = [];
   bool _loading = true;
@@ -93,25 +100,46 @@ class _ProductReviewsState extends State<ProductReviews> {
   @override
   void initState() {
     super.initState();
+    _auth = context.read<AuthProvider>()..addListener(_onAuth);
+    _wasSignedIn = _auth!.isAuthenticated;
     _load();
+  }
+
+  /// Signed in from the hint → ask the server again.
+  void _onAuth() {
+    final now = _auth?.isAuthenticated ?? false;
+    if (now != _wasSignedIn) {
+      _wasSignedIn = now;
+      _loadEligibility();
+    }
+  }
+
+  Future<void> _loadEligibility() async {
+    final auth = context.read<AuthProvider>();
+    if (!auth.isAuthenticated) {
+      if (mounted) setState(() => _eligibility = null);
+      return;
+    }
+    final token = await auth.getAccessToken();
+    if (token == null || !mounted) return;
+    final e = await _api.eligibility(widget.productId, token);
+    if (mounted) setState(() => _eligibility = e);
   }
 
   @override
   void dispose() {
+    _auth?.removeListener(_onAuth);
     _textCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
+    _loadEligibility();
     try {
       final list = await _api.list(widget.productId);
-      final prefs = await SharedPreferences.getInstance();
-      final hasReviewed =
-          prefs.getBool('reviewed_${widget.productId}') ?? false;
       if (!mounted) return;
       setState(() {
         _reviews = list.map(_ReviewItem.fromJson).toList();
-        _hasReviewed = hasReviewed;
         _loading = false;
       });
     } catch (_) {
@@ -124,23 +152,31 @@ class _ProductReviewsState extends State<ProductReviews> {
     if (_selectedRating == 0 || _submitting) return;
     setState(() => _submitting = true);
     try {
-      final auth = context.read<AuthProvider>();
-      final token = auth.isAuthenticated ? await auth.getAccessToken() : null;
+      final token = await context.read<AuthProvider>().getAccessToken();
+      if (token == null) {
+        if (mounted) setState(() => _submitting = false);
+        return;
+      }
       final alreadyReviewed = await _api.submit(
         widget.productId,
         rating: _selectedRating,
         text: _textCtrl.text.trim(),
         token: token,
       );
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('reviewed_${widget.productId}', true);
       if (!mounted) return;
       setState(() {
         _hasReviewed = true;
+        _eligibility = ReviewEligibility.alreadyReviewed;
         _success = !alreadyReviewed;
         _submitting = false;
       });
       if (!alreadyReviewed) _load();
+    } on ReviewRefused catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _eligibility = e.reason;
+        _submitting = false;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() => _submitting = false);
@@ -153,7 +189,10 @@ class _ProductReviewsState extends State<ProductReviews> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final canReview = auth.isAuthenticated;
+    final signedIn = auth.isAuthenticated;
+    final eligibility = _eligibility;
+    final reviewed =
+        _hasReviewed || eligibility == ReviewEligibility.alreadyReviewed;
     final visibleReviews = _showAll ? _reviews : _reviews.take(3).toList();
     final hasMore = _reviews.length > 3;
 
@@ -221,7 +260,7 @@ class _ProductReviewsState extends State<ProductReviews> {
           ] else ...[
             const SizedBox(height: 10),
             const Text(
-              'Пока нет отзывов. Будьте первым!',
+              'Пока нет отзывов.',
               style: TextStyle(color: AppColors.navyMuted, fontSize: 13),
             ),
             const SizedBox(height: 16),
@@ -258,11 +297,36 @@ class _ProductReviewsState extends State<ProductReviews> {
               ),
             ),
 
-          // Review form
-          if (canReview) ...[
+          // Review form — only for a delivered purchase.
+          if (!signedIn) ...[
+            const Divider(color: AppColors.border),
+            const SizedBox(height: 12),
+            const _ReviewHint(
+              key: Key('review-hint-guest'),
+              text: 'Отзывы оставляют покупатели: войдите, и после доставки '
+                  'заказа здесь появится форма.',
+            ),
+          ] else if (!reviewed &&
+              eligibility != null &&
+              eligibility != ReviewEligibility.allowed) ...[
+            const Divider(color: AppColors.border),
+            const SizedBox(height: 12),
+            _ReviewHint(
+              key: Key('review-hint-${eligibility.name}'),
+              text: switch (eligibility) {
+                ReviewEligibility.notDelivered =>
+                  'Оставите отзыв, когда заказ с этим товаром будет '
+                      'доставлен.',
+                ReviewEligibility.notPurchased =>
+                  'Отзыв можно оставить после покупки этого товара.',
+                _ => 'Отзыв можно оставить после доставки заказа с этим '
+                    'товаром.',
+              },
+            ),
+          ] else if (reviewed || eligibility == ReviewEligibility.allowed) ...[
             const Divider(color: AppColors.border),
             const SizedBox(height: 16),
-            if (_hasReviewed)
+            if (reviewed)
               _success
                   ? _SuccessState()
                   : Container(
@@ -300,6 +364,37 @@ class _ProductReviewsState extends State<ProductReviews> {
               ),
           ],
         ],
+      ],
+    );
+  }
+}
+
+/// Why there is no form: a guest, not bought, not delivered yet.
+class _ReviewHint extends StatelessWidget {
+  const _ReviewHint({super.key, required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(
+          Icons.verified_user_outlined,
+          color: AppColors.navyMuted,
+          size: 18,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              color: AppColors.navyMuted,
+              fontSize: 13,
+              height: 1.3,
+            ),
+          ),
+        ),
       ],
     );
   }
