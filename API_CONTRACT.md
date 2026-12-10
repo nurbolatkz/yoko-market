@@ -548,6 +548,19 @@
 
 ---
 
+### GET /products/{id}/reviews/eligibility
+
+**Статус:** awaiting-backend (SERVER-TASK-2026-12-09 › 9)  
+**Авторизация:** Bearer  
+**Используется в:** ProductReviews (карточка товара) — форма отзыва только при `can_review: true`
+
+```json
+{"can_review": false, "reason": "not_delivered"}
+```
+`reason`: `not_purchased` | `not_delivered` | `already_reviewed`. `POST /products/{id}/reviews` — только с Bearer и доставленной покупкой: иначе 401 `auth_required` / 403 `not_purchased` | `not_delivered`.
+
+---
+
 ### GET /banners — форматы для Home (YO market)
 
 **Статус:** ожидает бэкенд. Проверено по коду `yoko-backend-django` (только чтение, 2026-11-27): модель `apps/banners/models.Banner` (`managed=False`, таблица `banner`) **не содержит** ни `placement`, ни `image_kind`, ни `illustration_url`; размещение задаётся только `is_active`, `sort_order`, `valid_from/valid_until`, `promo_type`.  
@@ -836,6 +849,30 @@ Query: `?cursor=<id>&limit=20`
 | 422 | `{"detail": "invalid_design"}` | Неизвестный `background_id` / `occasion_id` |
 | 422 | `{"detail": "invalid_send_at"}` | `send_at` в прошлом, дальше 365 дней или без `recipient_phone` |
 | 422 | `{"detail": "name_too_long"}` | `recipient_name` / `sender_name` длиннее 30 символов |
+
+---
+
+### GET /gift-cards/received
+
+**Статус:** awaiting-backend (SERVER-TASK-2026-12-09 › 8)  
+**Авторизация:** Bearer  
+**Используется в:** MainScreen (при входе), GiftCardScreen › «Вам подарили», ReceivedGiftScreen
+
+```json
+[{"id": "0b6f…", "amount": 20000, "from_name": "Айгерим", "message": "С днём рождения!", "recipient_name": "Асель", "background": {"id": "berry", "colors": ["#CC0966", "#E3222F"], "text": "light"}, "occasion": {"id": "birthday", "title": "День рождения"}, "created_at": "2026-12-10T09:00:00Z"}]
+```
+> Только оплаченные и ещё не полученные, на номер текущего пользователя. 404 (старый сервер) → приложение считает список пустым.
+
+### POST /gift-cards/{id}/claim
+
+**Статус:** awaiting-backend  
+**Авторизация:** Bearer (только получатель)  
+Ответ — как у `POST /gift-cards/activate`. Ошибки: 409 `already_claimed`, 403 `not_recipient`, 422 `expired`.
+
+### Push `gift_received`
+`data: {"type": "gift_received", "gift_id": "<uuid>"}` → экран «Вам подарок».
+
+`POST /gift-cards/purchase`: свой номер в `recipient_phone` → 422 `{"detail": "self_gift"}`.
 
 ---
 

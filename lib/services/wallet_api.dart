@@ -31,6 +31,14 @@ abstract class WalletApi {
 
   Future<List<SentGiftCard>> getSentGiftCards(String token);
 
+  /// Unclaimed certificates bought for this customer's phone. Never throws
+  /// for a missing endpoint (older server) — an empty list.
+  Future<List<ReceivedGift>> getReceivedGifts(String token);
+
+  /// Puts a received certificate on the gift balance. Throws
+  /// [GiftCardException] (already claimed, expired, not this number).
+  Future<GiftCardActivation> claimGift(String token, String id);
+
   /// Gift nominals (API_CONTRACT.md › POST /gift-cards/purchase).
   static const nominals = [5000, 10000, 20000, 50000];
 
@@ -114,6 +122,45 @@ class HttpWalletApi implements WalletApi {
         );
       }
       rethrow; // network / 401 / 5xx — handled by the caller's ErrorState
+    }
+  }
+
+  @override
+  Future<List<ReceivedGift>> getReceivedGifts(String token) async {
+    try {
+      final resp = await _dio.get<dynamic>(
+        '/gift-cards/received',
+        options: ApiClient.bearer(token),
+      );
+      final data = resp.data;
+      final list = data is Map ? data['results'] : data;
+      return (list as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(ReceivedGift.fromJson)
+          .toList();
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return const [];
+      rethrow;
+    }
+  }
+
+  @override
+  Future<GiftCardActivation> claimGift(String token, String id) async {
+    try {
+      final resp = await _dio.post<dynamic>(
+        '/gift-cards/$id/claim',
+        options: ApiClient.bearer(token),
+      );
+      return GiftCardActivation.fromJson(resp.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      final status = e.response?.statusCode ?? 0;
+      if (status >= 400 && status < 500 && data is Map) {
+        throw GiftCardException(
+          GiftCardError.fromCode(data['detail'] as String?),
+        );
+      }
+      rethrow;
     }
   }
 
@@ -360,6 +407,51 @@ class MockWalletApi implements WalletApi {
       background: designs.backgrounds.where((b) => b.id == bgId).firstOrNull,
       occasion: designs.occasions.where((o) => o.id == occasionId).firstOrNull,
     );
+  }
+
+  /// id → code of certificates «bought for this phone» (demo and tests).
+  final _received = <String, String>{};
+
+  /// Pretends someone bought [code] (a demo code) for this customer.
+  void addReceived(String code, {String? id}) {
+    _received[id ?? 'r${_received.length + 1}'] = Codes.normalize(code);
+  }
+
+  @override
+  Future<List<ReceivedGift>> getReceivedGifts(String token) async {
+    await Future<void>.delayed(delay);
+    return [
+      for (final MapEntry(key: id, value: code) in _received.entries)
+        if (_cards[code] case (
+          final amount,
+          final from,
+          final message,
+          final bgId,
+          final occasionId,
+        ))
+          ReceivedGift(
+            id: id,
+            amount: amount,
+            fromName: from,
+            message: message,
+            background: designs.backgrounds
+                .where((b) => b.id == bgId)
+                .firstOrNull,
+            occasion: designs.occasions
+                .where((o) => o.id == occasionId)
+                .firstOrNull,
+          ),
+    ];
+  }
+
+  @override
+  Future<GiftCardActivation> claimGift(String token, String id) async {
+    final code = _received.remove(id);
+    if (code == null) {
+      await Future<void>.delayed(delay);
+      throw const GiftCardException(GiftCardError.alreadyActivated);
+    }
+    return activateGiftCard(token, code);
   }
 
   @override

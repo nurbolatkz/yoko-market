@@ -15,6 +15,7 @@ import '../widgets/ui/skeleton.dart';
 import '../widgets/ui/subpage_header.dart';
 import 'auth/phone_screen.dart';
 import 'gift_purchase_screen.dart';
+import 'received_gift_screen.dart';
 import '../widgets/ui/motion.dart';
 
 /// «Подарочный сертификат» — from the Home tile, the wallet and the
@@ -38,6 +39,7 @@ class _GiftCardScreenState extends State<GiftCardScreen> {
   late final WalletApi _api = widget.api ?? WalletApi();
   Wallet? _wallet;
   List<SentGiftCard> _sent = const [];
+  List<ReceivedGift> _received = const [];
   bool _loading = true;
   bool _failed = false;
   String? _pendingCode;
@@ -87,11 +89,13 @@ class _GiftCardScreenState extends State<GiftCardScreen> {
       final results = await Future.wait([
         _api.getWallet(token),
         _api.getSentGiftCards(token),
+        _api.getReceivedGifts(token).catchError((_) => <ReceivedGift>[]),
       ]);
       if (!mounted) return;
       setState(() {
         _wallet = results[0] as Wallet;
         _sent = results[1] as List<SentGiftCard>;
+        _received = results[2] as List<ReceivedGift>;
         _loading = false;
       });
     } catch (_) {
@@ -114,6 +118,15 @@ class _GiftCardScreenState extends State<GiftCardScreen> {
       initialCode: initialCode,
     );
     if (result != null) _load();
+  }
+
+  Future<void> _openReceived(ReceivedGift g) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ReceivedGiftScreen(gift: g, api: _api),
+      ),
+    );
+    _load();
   }
 
   Future<void> _gift() async {
@@ -184,6 +197,24 @@ class _GiftCardScreenState extends State<GiftCardScreen> {
           onActivate: () => _activate(),
           onGift: _gift,
         ),
+        if (signedIn && _received.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.section),
+          SectionCard(
+            key: const Key('gift-received'),
+            title: 'Вам подарили',
+            padding: EdgeInsets.zero,
+            children: [
+              for (var i = 0; i < _received.length; i++) ...[
+                if (i > 0)
+                  const Divider(height: 1, indent: 60, color: AppColors.border),
+                _ReceivedRow(
+                  gift: _received[i],
+                  onClaim: () => _openReceived(_received[i]),
+                ),
+              ],
+            ],
+          ),
+        ],
         const SizedBox(height: AppSpacing.section),
         const SectionCard(
           title: 'Как это работает',
@@ -218,6 +249,34 @@ class _GiftCardScreenState extends State<GiftCardScreen> {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _ReceivedRow extends StatelessWidget {
+  const _ReceivedRow({required this.gift, required this.onClaim});
+  final ReceivedGift gift;
+  final VoidCallback onClaim;
+
+  @override
+  Widget build(BuildContext context) {
+    // Own Material: the section card's background would hide the ripple.
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+      key: Key('gift-received-${gift.id}'),
+      onTap: onClaim,
+      leading: const CircleAvatar(
+        backgroundColor: AppColors.peachSoft,
+        child: Icon(Icons.redeem_rounded, color: AppColors.brandRed),
+      ),
+      title: Text(formatMoney(gift.amount), style: AppType.headline),
+      subtitle: Text(
+        gift.fromName != null ? 'от ${gift.fromName}' : 'Подарочный сертификат',
+        style: AppType.footnote.copyWith(color: AppColors.navyMuted),
+      ),
+      trailing: TextButton(onPressed: onClaim, child: const Text('Забрать')),
+      ),
     );
   }
 }

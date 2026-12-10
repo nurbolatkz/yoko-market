@@ -121,6 +121,45 @@ class GiftCardActivation {
       );
 }
 
+/// A certificate someone bought for this customer's phone number, not
+/// claimed yet (`GET /gift-cards/received`). Claiming puts it on the gift
+/// balance (`POST /gift-cards/{id}/claim`).
+class ReceivedGift {
+  const ReceivedGift({
+    required this.id,
+    required this.amount,
+    this.fromName,
+    this.message,
+    this.background,
+    this.occasion,
+    this.recipientName,
+  });
+
+  final String id;
+  final int amount;
+  final String? fromName;
+  final String? message;
+  final GiftBackground? background;
+  final GiftOccasion? occasion;
+
+  /// How the giver addressed them («Асель»), shown on the card.
+  final String? recipientName;
+
+  factory ReceivedGift.fromJson(Map<String, dynamic> j) => ReceivedGift(
+    id: '${j['id'] ?? j['gift_card_id']}',
+    amount: (j['amount'] as num?)?.toInt() ?? 0,
+    fromName: j['from_name'] as String? ?? j['sender_name'] as String?,
+    message: j['message'] as String?,
+    recipientName: j['recipient_name'] as String?,
+    background: j['background'] is Map<String, dynamic>
+        ? GiftBackground.fromJson(j['background'] as Map<String, dynamic>)
+        : null,
+    occasion: j['occasion'] is Map<String, dynamic>
+        ? GiftOccasion.fromJson(j['occasion'] as Map<String, dynamic>)
+        : null,
+  );
+}
+
 class SentGiftCard {
   const SentGiftCard({
     required this.id,
@@ -164,6 +203,7 @@ enum GiftCardError {
   invalidCode('invalid_code', 'Карта не найдена — проверьте код'),
   alreadyActivated('already_activated', 'Карта уже активирована'),
   notSold('not_sold', 'Карта ещё не активна — обратитесь к продавцу'),
+  notYours('not_recipient', 'Этот подарок предназначен другому номеру'),
   expired('expired', 'Срок действия карты истёк'),
   blocked('blocked', 'Карта заблокирована'),
   tooManyAttempts(
@@ -181,7 +221,7 @@ enum GiftCardError {
     // The server's names for the same cases.
     final c = switch (code) {
       'not_found' || 'code_required' => 'invalid_code',
-      'already_used' => 'already_activated',
+      'already_used' || 'already_claimed' => 'already_activated',
       _ => code,
     };
     return GiftCardError.values.firstWhere(

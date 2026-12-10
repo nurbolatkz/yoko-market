@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../config/app_config.dart';
 import '../models/order.dart';
+import '../models/wallet.dart';
 import '../providers/auth_provider.dart';
 import '../providers/market_provider.dart';
 import '../providers/notifications_provider.dart';
@@ -15,6 +16,9 @@ import '../services/pending_gift.dart';
 import '../services/pending_invite.dart';
 import '../widgets/referral/reward_celebration.dart';
 import 'referral/invite_welcome_screen.dart';
+import 'received_gift_screen.dart';
+import '../services/wallet_api.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../services/pending_promo.dart';
 import '../theme/app_theme.dart';
 import '../providers/wishlist_provider.dart';
@@ -55,6 +59,8 @@ class _MainScreenState extends State<MainScreen> {
     PendingPromo.incoming.addListener(_onPromoLink);
     PushService.incoming.addListener(_onPushTap);
     _pushSub = PushService.instance?.foreground.listen(_onForegroundPush);
+    _auth = context.read<AuthProvider>()..addListener(_onAuthChanged);
+    _wasSignedIn = _auth!.isAuthenticated;
     // Cold start from a /gift/<code> or /promo/<id> link.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // Cold start from a friend's /invite/<code> link.
@@ -67,6 +73,7 @@ class _MainScreenState extends State<MainScreen> {
       final push = PushService.instance?.takeInitial();
       if (push != null) _openPushTarget(push);
       _syncPushToken();
+      _checkReceivedGifts();
     });
   }
 
@@ -74,6 +81,7 @@ class _MainScreenState extends State<MainScreen> {
   void dispose() {
     PendingGift.incoming.removeListener(_onGiftLink);
     PendingInvite.incoming.removeListener(_onInviteLink);
+    _auth?.removeListener(_onAuthChanged);
     PendingPromo.incoming.removeListener(_onPromoLink);
     PushService.incoming.removeListener(_onPushTap);
     _pushSub?.cancel();
@@ -97,6 +105,68 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   bool _inviteOpen = false;
+
+  AuthProvider? _auth;
+  bool _wasSignedIn = false;
+
+  /// Just signed in (or registered): a gift bought for this number shows up
+  /// even if the SMS link was lost.
+  void _onAuthChanged() {
+    final now = _auth?.isAuthenticated ?? false;
+    if (now && !_wasSignedIn) _checkReceivedGifts();
+    _wasSignedIn = now;
+  }
+
+  static const _seenGiftsPref = 'received_gifts_seen';
+  bool _checkingGifts = false;
+
+  /// Shows «Вам подарок» once for each certificate not seen yet; unclaimed
+  /// ones stay under «Вам подарили» on the certificate screen.
+  Future<void> _checkReceivedGifts() async {
+    if (_checkingGifts || !AppConfig.walletVisible) return;
+    final auth = context.read<AuthProvider>();
+    if (!auth.isAuthenticated) return;
+    _checkingGifts = true;
+    try {
+      final token = await auth.getAccessToken();
+      if (token == null || !mounted) return;
+      final gifts = await WalletApi().getReceivedGifts(token);
+      if (gifts.isEmpty || !mounted) return;
+      final prefs = await SharedPreferences.getInstance();
+      final seen = prefs.getStringList(_seenGiftsPref) ?? const [];
+      final fresh = gifts.where((g) => !seen.contains(g.id)).firstOrNull;
+      if (fresh == null || !mounted) return;
+      await prefs.setStringList(_seenGiftsPref, [...seen, fresh.id]);
+      if (!mounted) return;
+      _push(ReceivedGiftScreen(gift: fresh));
+    } catch (_) {
+      // A gift is never lost: it waits under «Вам подарили».
+    } finally {
+      _checkingGifts = false;
+    }
+  }
+
+  /// `gift_received` push: that gift (or the first unclaimed one); already
+  /// claimed or not found → the certificate screen.
+  Future<void> _openReceivedGift(String? id) async {
+    if (!AppConfig.walletVisible) return;
+    final auth = context.read<AuthProvider>();
+    if (!auth.isAuthenticated) {
+      _push(const GiftCardScreen());
+      return;
+    }
+    List<ReceivedGift> gifts = const [];
+    try {
+      final token = await auth.getAccessToken();
+      if (token != null) gifts = await WalletApi().getReceivedGifts(token);
+    } catch (_) {}
+    if (!mounted) return;
+    final gift =
+        gifts.where((g) => id == null || g.id == id).firstOrNull;
+    _push(
+      gift != null ? ReceivedGiftScreen(gift: gift) : const GiftCardScreen(),
+    );
+  }
 
   /// `/invite/<code>`: a newcomer sees the welcome and signs up (the code is
   /// applied after OTP). A signed-in customer is told the invite is for new
@@ -183,6 +253,8 @@ class _MainScreenState extends State<MainScreen> {
         _openPromo(id);
       case OrderTarget():
         _openOrder(target);
+      case ReceivedGiftTarget(:final id):
+        _openReceivedGift(id);
       case ReferralBonusTarget(:final amount, :final friendName):
         showRewardCelebration(
           context,
