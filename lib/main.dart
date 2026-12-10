@@ -268,7 +268,10 @@ class _StartScreenState extends State<_StartScreen> {
     try {
       AppLinks().uriLinkStream.listen((uri) async {
         final code = _codeFromUri(uri);
-        if (code != null) await PendingInvite.save(code);
+        if (code != null) {
+          await PendingInvite.save(code);
+          PendingInvite.incoming.value = code;
+        }
         final gift = PendingGift.codeFromUri(uri);
         if (gift != null) {
           await PendingGift.save(gift);

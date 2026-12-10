@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Persists a pending referral invite code across cold starts and screen transitions.
@@ -10,6 +11,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Uses SharedPreferences so the code survives process restarts.
 abstract final class PendingInvite {
   static const _key = 'pending_invite_code';
+
+  /// A `/invite/<code>` link opened while the app runs; [MainScreen] shows
+  /// the welcome for the invited person and resets it to null.
+  static final incoming = ValueNotifier<String?>(null);
+
+  /// The stored code without removing it (the welcome screen shows it;
+  /// the code is used up only after sign-up).
+  static Future<String?> peek() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_key);
+  }
 
   static Future<void> save(String code) async {
     final prefs = await SharedPreferences.getInstance();

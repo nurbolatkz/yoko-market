@@ -29,6 +29,7 @@
 | POST | `/profile/referral-code` | Bearer | InviteScreen, Profile | ready (нужен формат кода из 4 символов) |
 | GET | `/profile/referral-stats` | Bearer | InviteScreen | ready |
 | POST | `/profile/activate-referral` | Bearer | InviteCodeScreen, Cart | ready |
+| GET | `/referral/invite/{code}` | — | InviteWelcomeScreen | awaiting-backend |
 | GET | `/banners` | нет | Home (hero, «Специальные предложения») | partial (нет `placement`, `image_kind`, `illustration_url` — ожидает бэкенд) |
 | GET | `/products` — sort/фильтры каталога | нет | CategoryProductsScreen, Home («Хиты продаж», «Новинки») | partial (только `sort=popular`; фильтров нет) |
 | GET | `/products/facets` | нет | CategoryProductsScreen (фильтр) | ожидает бэкенд |
@@ -427,6 +428,10 @@
 `GET /settings/delivery` → `payment_methods[]`: `{code, name, url?, enabled, test_card?}`.
 `enabled: false` — метод не показывается.
 
+Доставка в `estimate`: `delivery.status` = `free` (fee 0) | `paid` (fee — фиксированная
+цена из админки, сейчас 1 500 ₸ ниже порога 15 000 ₸). `order_total` уже включает `fee`.
+С `paid` заказ можно оформить. `GET /settings/delivery` → `delivery_fee`.
+
 После 201 с `payment_method: "freedompay"` приложение сразу вызывает
 `POST /payment/init {order_id}` и открывает `payment_url`; статус берёт из
 `GET /my-orders/{id}`.
@@ -516,6 +521,30 @@
 ```
 
 > Суммы `bonus_referrer` / `bonus_user` — источник правды для текста «+1 000 YoCoin вам и другу». Клиент не хардкодит цифры.
+
+---
+
+### GET /referral/invite/{code}
+
+**Статус:** awaiting-backend (SERVER-TASK-2026-12-09 › 7)  
+**Авторизация:** нет  
+**Используется в:** InviteWelcomeScreen — экран приглашённого после ссылки `/invite/<код>`
+
+#### Успешный ответ (200)
+```json
+{"code": "AB12CD", "valid": true, "referrer_name": "Асель", "bonus_user": 1000, "bonus_referrer": 300}
+```
+> Нет ответа или старый сервер → приложение показывает «Друг» и 1 000 / 300.
+
+#### Коды ошибок
+| Код | Тело | Когда |
+|---|---|---|
+| 404 | `{"detail": "invalid_code"}` | Код не существует — приложение пишет «ссылка больше не действует» и не обещает бонус |
+
+### Push `referral_bonus`
+`data: {"type": "referral_bonus", "amount": "300", "friend_name": "Асель"}` — пригласившему после
+**оплаты** первого заказа друга. Приложение показывает анимацию «+300 YoCoin» (и при открытом
+приложении, и по нажатию на push).
 
 ---
 
@@ -776,7 +805,7 @@ Query: `?cursor=<id>&limit=20`
   "amount": 20000,
   "recipient_phone": "+77011234567",
   "message": "С днём рождения малыша!",
-  "payment_method": "kaspi",
+  "payment_method": "freedompay",
   "background_id": "berry",
   "occasion_id": "baby",
   "recipient_name": "Асель",
@@ -785,6 +814,7 @@ Query: `?cursor=<id>&limit=20`
 }
 ```
 - `amount` — один из номиналов: `5000`, `10000`, `20000`, `50000`.
+- `payment_method` — `freedompay` (карта) или `kaspi`, из `GET /settings/delivery` › `payment_methods` (как в `POST /checkout`). Выключенный → 422 `payment_method_disabled`.
 - `recipient_phone` необязателен: без него покупатель получает код, чтобы отправить сам.
 - `background_id`, `occasion_id` — из `GET /gift-cards/designs`; необязательны (по умолчанию фирменный фон, без повода). Дизайн показывается получателю на странице подарка и в приложении при активации.
 - `recipient_name`, `sender_name` — до 30 символов, необязательны. Попадают в сообщение получателю («Асель, Айгерим дарит вам сертификат…») и в `from_name` при активации.
@@ -792,9 +822,9 @@ Query: `?cursor=<id>&limit=20`
 
 #### Успешный ответ (201)
 ```json
-{"gift_card_id": 314, "status": "pending_payment", "payment_url": "https://…", "code": null, "share_url": null, "recipient_label": null}
+{"gift_card_id": 314, "status": "pending_payment", "amount": 20000, "payment_method": "freedompay", "payment_url": "https://…", "code": null, "share_url": null, "recipient_label": null}
 ```
-> Приложение открывает `payment_url` (Kaspi). После оплаты статус меняется на `sold` — приложение узнаёт это через `GET /gift-cards/{id}`.
+> Приложение открывает `payment_url`: страница банка для `freedompay`, Kaspi Pay для `kaspi`. При выборе карты `kaspi_payment_url` не используется. После оплаты статус меняется на `sold` — приложение узнаёт это через `GET /gift-cards/{id}`.
 > `code` и `share_url` возвращаются только после оплаты и только если `recipient_phone` не указан. Получатель с номером телефона получает SMS/push, баланс зачисляется при входе.
 
 #### Коды ошибок
@@ -813,7 +843,7 @@ Query: `?cursor=<id>&limit=20`
 
 **Статус:** awaiting-backend  
 **Авторизация:** Bearer token (только покупатель карты)  
-**Используется в:** GiftPurchaseScreen — после возврата из Kaspi и по кнопке «Я оплатил — проверить»  
+**Используется в:** GiftPurchaseScreen — каждые 5 с, после возврата из банка / Kaspi и по кнопке «Я оплатил — проверить»  
 **Mock-флаг:** `MOCK_WALLET=true`
 
 #### Успешный ответ (200)

@@ -12,6 +12,9 @@ import '../providers/orders_provider.dart';
 import '../services/push_service.dart';
 import '../widgets/push/push_prompt.dart';
 import '../services/pending_gift.dart';
+import '../services/pending_invite.dart';
+import '../widgets/referral/reward_celebration.dart';
+import 'referral/invite_welcome_screen.dart';
 import '../services/pending_promo.dart';
 import '../theme/app_theme.dart';
 import '../providers/wishlist_provider.dart';
@@ -48,11 +51,15 @@ class _MainScreenState extends State<MainScreen> {
   void initState() {
     super.initState();
     PendingGift.incoming.addListener(_onGiftLink);
+    PendingInvite.incoming.addListener(_onInviteLink);
     PendingPromo.incoming.addListener(_onPromoLink);
     PushService.incoming.addListener(_onPushTap);
     _pushSub = PushService.instance?.foreground.listen(_onForegroundPush);
     // Cold start from a /gift/<code> or /promo/<id> link.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // Cold start from a friend's /invite/<code> link.
+      final invite = await PendingInvite.peek();
+      if (invite != null) _openInvite(invite);
       final code = await PendingGift.consume();
       if (code != null) _openGift(code);
       final promo = await PendingPromo.consume();
@@ -66,6 +73,7 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void dispose() {
     PendingGift.incoming.removeListener(_onGiftLink);
+    PendingInvite.incoming.removeListener(_onInviteLink);
     PendingPromo.incoming.removeListener(_onPromoLink);
     PushService.incoming.removeListener(_onPushTap);
     _pushSub?.cancel();
@@ -79,6 +87,46 @@ class _MainScreenState extends State<MainScreen> {
     PendingGift.incoming.value = null;
     PendingGift.consume();
     _openGift(code);
+  }
+
+  void _onInviteLink() {
+    final code = PendingInvite.incoming.value;
+    if (code == null) return;
+    PendingInvite.incoming.value = null;
+    _openInvite(code);
+  }
+
+  bool _inviteOpen = false;
+
+  /// `/invite/<code>`: a newcomer sees the welcome and signs up (the code is
+  /// applied after OTP). A signed-in customer is told the invite is for new
+  /// customers.
+  Future<void> _openInvite(String code) async {
+    final auth = context.read<AuthProvider>();
+    // The session may still be restoring on a cold start.
+    for (var i = 0; i < 50 && auth.state == AuthState.unknown; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (!mounted) return;
+    }
+    if (!mounted || _inviteOpen) return;
+    if (auth.isAuthenticated) {
+      await PendingInvite.clear();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Приглашение — для новых покупателей. Вы уже с нами: '
+            'приглашайте друзей в профиле.',
+          ),
+        ),
+      );
+      return;
+    }
+    _inviteOpen = true;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => InviteWelcomeScreen(code: code)),
+    );
+    _inviteOpen = false;
   }
 
   void _onPromoLink() {
@@ -112,7 +160,12 @@ class _MainScreenState extends State<MainScreen> {
   /// A push while the app is open: banner + fresh notification feed.
   Future<void> _onForegroundPush(PushMessage m) async {
     if (!mounted) return;
-    showPushBanner(context, m, onOpen: () => _openPushTarget(m.target));
+    final target = m.target;
+    if (target is ReferralBonusTarget) {
+      _openPushTarget(target);
+    } else {
+      showPushBanner(context, m, onOpen: () => _openPushTarget(target));
+    }
     final auth = context.read<AuthProvider>();
     final feed = context.read<NotificationsProvider>();
     final token = await auth.getAccessToken();
@@ -130,6 +183,15 @@ class _MainScreenState extends State<MainScreen> {
         _openPromo(id);
       case OrderTarget():
         _openOrder(target);
+      case ReferralBonusTarget(:final amount, :final friendName):
+        showRewardCelebration(
+          context,
+          amount: amount,
+          title: 'Бонус за друга',
+          subtitle:
+              '${friendName ?? 'Ваш друг'}: первый заказ оплачен. YoCoin уже '
+              'на вашем счёте — спасибо, что делитесь заботой!',
+        );
       case WalletTarget() when AppConfig.walletVisible:
         _push(const WalletScreen());
       case WalletTarget():

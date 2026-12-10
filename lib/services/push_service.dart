@@ -39,6 +39,12 @@ sealed class PushTarget {
       case 'promo':
         final id = str('promo_id');
         if (id != null) return PromoTarget(id);
+      case 'referral_bonus':
+        final amount = int.tryParse(str('amount') ?? '');
+        if (amount != null && amount > 0) {
+          return ReferralBonusTarget(amount, friendName: str('friend_name'));
+        }
+        return const WalletTarget();
       case 'cashback':
       case 'gift_card':
         return const WalletTarget();
@@ -61,6 +67,13 @@ class GiftTarget extends PushTarget {
 class PromoTarget extends PushTarget {
   const PromoTarget(this.id);
   final String id;
+}
+
+/// The inviter is paid for a friend's first order: «+N YoCoin» celebration.
+class ReferralBonusTarget extends PushTarget {
+  const ReferralBonusTarget(this.amount, {this.friendName});
+  final int amount;
+  final String? friendName;
 }
 
 class WalletTarget extends PushTarget {

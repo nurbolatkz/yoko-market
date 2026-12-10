@@ -1,10 +1,12 @@
 import 'package:dio/dio.dart';
 
 import '../config/app_config.dart';
+import '../models/checkout_estimate.dart';
 import '../models/loyalty.dart';
 import '../models/wallet.dart';
 import '../utils/codes.dart';
 import 'api_client.dart';
+import 'checkout_api.dart';
 import 'loyalty_api.dart';
 
 /// «Мой кошелёк»: gift balance, YoCoin, monthly cashback, history and
@@ -48,9 +50,15 @@ abstract class WalletApi {
     String? recipientName,
     String? senderName,
     DateTime? sendAt,
+    String paymentMethod,
   });
 
-  /// Status after paying on Kaspi (code and link once paid).
+  /// Payment methods offered for a certificate — the same list (and the
+  /// same on/off switches) as checkout: `GET /settings/delivery` ›
+  /// `payment_methods`. Switched-off ones are dropped.
+  Future<List<PaymentMethod>> getPaymentMethods();
+
+  /// Status after paying (code and link once paid) (code and link once paid).
   Future<GiftCardPurchase> getGiftCard(String token, String id);
 }
 
@@ -120,6 +128,7 @@ class HttpWalletApi implements WalletApi {
     String? recipientName,
     String? senderName,
     DateTime? sendAt,
+    String paymentMethod = PaymentMethod.kaspi,
   }) async {
     final resp = await _dio.post<dynamic>(
       '/gift-cards/purchase',
@@ -132,11 +141,17 @@ class HttpWalletApi implements WalletApi {
         'recipient_name': ?recipientName,
         'sender_name': ?senderName,
         'send_at': ?sendAt?.toUtc().toIso8601String(),
-        'payment_method': 'kaspi',
+        'payment_method': paymentMethod,
       },
       options: ApiClient.bearer(token),
     );
     return GiftCardPurchase.fromJson(resp.data as Map<String, dynamic>);
+  }
+
+  @override
+  Future<List<PaymentMethod>> getPaymentMethods() async {
+    final s = await CheckoutApi(dio: _dio).getCheckoutSettings();
+    return s.paymentMethods.where((m) => m.enabled).toList();
   }
 
   @override
@@ -425,6 +440,15 @@ class MockWalletApi implements WalletApi {
   });
 
   @override
+  Future<List<PaymentMethod>> getPaymentMethods() async {
+    await Future<void>.delayed(delay);
+    return const [
+      PaymentMethod(code: PaymentMethod.card, name: 'Банковская карта'),
+      PaymentMethod(code: PaymentMethod.kaspi, name: 'Kaspi Pay'),
+    ];
+  }
+
+  @override
   Future<GiftDesigns> getGiftDesigns() async {
     await Future<void>.delayed(delay);
     return designs;
@@ -443,6 +467,7 @@ class MockWalletApi implements WalletApi {
     String? recipientName,
     String? senderName,
     DateTime? sendAt,
+    String paymentMethod = PaymentMethod.kaspi,
   }) async {
     await Future<void>.delayed(delay);
     if (!WalletApi.nominals.contains(amount)) {

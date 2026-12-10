@@ -13,7 +13,7 @@ import '../providers/market_provider.dart';
 import '../services/checkout_api.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
-import '../widgets/checkout/order_payment_panel.dart';
+import '../widgets/checkout/payment_method_option.dart';
 import '../widgets/checkout/promo_code_field.dart';
 import '../widgets/ui/brand_button.dart';
 import '../widgets/ui/brand_card.dart';
@@ -180,13 +180,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   // Only allow checkout when:
   //   • A fresh estimate exists (none is being recalculated)
-  //   • Delivery is confirmed free (explicit whitelist, server mirrors this guard)
+  //   • Delivery cost is known: free, or the fixed fee from the server
   //   • An address has been provided
   bool get _canPlace {
     final est = _estimate;
     if (est == null || _loading) return false;
     if (_assembledAddress.isEmpty) return false;
-    return est.delivery.isFree && est.orderTotal != null;
+    return est.delivery.isKnown && est.orderTotal != null;
   }
 
   static String _newUuid() {
@@ -1141,7 +1141,7 @@ class _PaymentCard extends StatelessWidget {
         children: [
           // Switched off on the server → not offered at all.
           for (final m in methods.where((m) => m.enabled))
-            _PaymentOption(
+            PaymentMethodOption(
               method: m,
               selected: m.code == selected,
               onTap: m.enabled && onSelect != null
@@ -1159,93 +1159,6 @@ class _PaymentCard extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PaymentOption extends StatelessWidget {
-  const _PaymentOption({
-    required this.method,
-    required this.selected,
-    required this.onTap,
-  });
-  final PaymentMethod method;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final m = method;
-    final on = m.enabled;
-    return Semantics(
-      inMutuallyExclusiveGroup: true,
-      checked: selected,
-      enabled: on,
-      button: true,
-      child: InkWell(
-        key: Key('payment-${m.code}'),
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadii.field),
-        child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 150),
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          constraints: const BoxConstraints(minHeight: AppSpacing.minTouch),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.peachSoft : AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadii.field),
-            border: Border.all(
-              color: selected ? AppColors.brandOrange : AppColors.border,
-              width: selected ? 1.5 : 1,
-            ),
-          ),
-          child: Opacity(
-            opacity: on ? 1 : 0.45,
-            child: Row(
-              children: [
-                Icon(
-                  paymentMethodIcon(m),
-                  size: 22,
-                  color: on ? AppColors.brandRed : AppColors.navyMuted,
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        m.name,
-                        style: const TextStyle(
-                          color: AppColors.ink,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        paymentMethodSubtitle(m),
-                        style: const TextStyle(
-                          color: AppColors.navyMuted,
-                          fontSize: 12.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Icon(
-                  selected
-                      ? Icons.radio_button_checked_rounded
-                      : Icons.radio_button_off_rounded,
-                  color: selected ? AppColors.brandOrange : AppColors.border,
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -1377,7 +1290,7 @@ class _SummaryCard extends StatelessWidget {
             label: 'Доставка',
             value: d.isFree
                 ? 'Бесплатно'
-                : d.fee != null
+                : d.isPaid
                 ? formatMoney(d.fee!)
                 : 'Не рассчитана',
             valueColor: d.isFree ? AppColors.success : AppColors.ink,
@@ -1390,8 +1303,8 @@ class _SummaryCard extends StatelessWidget {
                 'Ещё ${formatMoney(d.shortfall)} до бесплатной доставки',
                 key: const Key('summary-shortfall'),
                 textAlign: TextAlign.right,
-                style: const TextStyle(
-                  color: AppColors.brandRed,
+                style: TextStyle(
+                  color: d.isPaid ? AppColors.navyMuted : AppColors.brandRed,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1485,11 +1398,7 @@ class _BottomBar extends StatelessWidget {
     if (recalculating) return null;
     if (!hasAddress) return 'Укажите адрес доставки';
     final d = estimate.delivery;
-    if (!d.isFree && d.shortfall > 0) {
-      return 'Добавьте товаров ещё на ${formatMoney(d.shortfall)} — '
-          'доставка станет бесплатной';
-    }
-    if (!d.isFree || estimate.orderTotal == null) {
+    if (!d.isKnown || estimate.orderTotal == null) {
       return 'Стоимость доставки пока не рассчитана';
     }
     return null;
@@ -1497,7 +1406,8 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final totalKnown = estimate.orderTotal != null;
+    final totalKnown =
+        estimate.delivery.isKnown && estimate.orderTotal != null;
     final blocker = canPlace ? null : _blocker;
     final reduce = MediaQuery.disableAnimationsOf(context);
 

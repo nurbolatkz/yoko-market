@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yokomarket/models/checkout_estimate.dart';
 import 'package:yokomarket/models/wallet.dart';
 import 'package:yokomarket/providers/auth_provider.dart';
 import 'package:yokomarket/screens/gift_card_screen.dart';
@@ -12,6 +13,80 @@ import 'package:yokomarket/services/preview_auth.dart';
 import 'package:yokomarket/services/wallet_api.dart';
 import 'package:yokomarket/theme/app_theme.dart';
 import 'package:yokomarket/utils/format.dart';
+
+/// Server-like purchase: unpaid until [paid] is set; records the method.
+class _PendingApi extends MockWalletApi {
+  _PendingApi() : super(delay: Duration.zero);
+
+  String? method;
+  bool paid = false;
+
+  @override
+  Future<List<PaymentMethod>> getPaymentMethods() async => const [
+    PaymentMethod(code: PaymentMethod.card, name: 'Банковская карта'),
+    PaymentMethod(
+      code: PaymentMethod.kaspi,
+      name: 'Kaspi Pay',
+      url: 'https://pay.kaspi.kz/pay/yo',
+    ),
+  ];
+
+  @override
+  Future<GiftCardPurchase> purchaseGiftCard(
+    String token, {
+    required int amount,
+    String? recipientPhone,
+    String? message,
+    String? backgroundId,
+    String? occasionId,
+    String? recipientName,
+    String? senderName,
+    DateTime? sendAt,
+    String paymentMethod = PaymentMethod.kaspi,
+  }) async {
+    method = paymentMethod;
+    return GiftCardPurchase(
+      id: 'g1',
+      amount: amount,
+      status: 'pending_payment',
+      paymentUrl: paymentMethod == PaymentMethod.card
+          ? 'https://bank.example/pay/g1'
+          : null,
+    );
+  }
+
+  @override
+  Future<GiftCardPurchase> getGiftCard(String token, String id) async =>
+      GiftCardPurchase(
+        id: id,
+        amount: 10000,
+        status: paid ? 'sold' : 'pending_payment',
+        code: paid ? 'K7QM-29XT-H4PB' : null,
+        shareUrl: paid ? 'https://app.yoko-sun.kz/gift/K7QM-29XT-H4PB' : null,
+      );
+}
+
+/// Today's server: ignores `payment_method`, always a Kaspi link.
+class _OldServerApi extends _PendingApi {
+  @override
+  Future<GiftCardPurchase> purchaseGiftCard(
+    String token, {
+    required int amount,
+    String? recipientPhone,
+    String? message,
+    String? backgroundId,
+    String? occasionId,
+    String? recipientName,
+    String? senderName,
+    DateTime? sendAt,
+    String paymentMethod = PaymentMethod.kaspi,
+  }) async => GiftCardPurchase.fromJson({
+    'id': 'g2',
+    'status': 'pending_payment',
+    'amount': amount,
+    'kaspi_payment_url': 'https://pay.kaspi.kz/pay/x?amount=$amount',
+  });
+}
 
 class _Guest extends AuthService {
   @override
@@ -245,6 +320,10 @@ void main() {
       find.descendant(of: review, matching: find.text('«Ура!»')),
       findsOneWidget,
     );
+    // Same methods as checkout; the card is preselected (nothing used yet).
+    expect(find.byKey(const Key('gift-payment')), findsOneWidget);
+    expect(find.text('Оплатить 10 000 ₸ картой'), findsOneWidget);
+    await press(tester, 'payment-kaspi');
     expect(find.text('Оплатить 10 000 ₸ через Kaspi'), findsOneWidget);
     await press(tester, 'gift-pay');
 
@@ -283,6 +362,97 @@ void main() {
     await tester.tap(find.byTooltip('Назад'));
     await tester.pumpAndSettle();
     expect(find.byType(GiftPurchaseScreen), findsNothing);
+  });
+
+  group('payment method', () {
+    Future<List<Uri>> toReview(
+      WidgetTester tester,
+      _PendingApi api, {
+      Map<String, Object> prefs = const {},
+    }) async {
+      SharedPreferences.setMockInitialValues(prefs);
+      final opened = <Uri>[];
+      await pump(
+        tester,
+        home: GiftPurchaseScreen(
+          api: api,
+          pollEvery: const Duration(seconds: 1),
+          openUrl: (u) async {
+            opened.add(u);
+            return true;
+          },
+        ),
+      );
+      await press(tester, 'gift-next');
+      await press(tester, 'gift-next');
+      return opened;
+    }
+
+    testWidgets('card: the bank page opens, polling flips to the code', (
+      tester,
+    ) async {
+      final api = _PendingApi();
+      final opened = await toReview(tester, api);
+      await press(tester, 'gift-pay');
+      expect(api.method, 'freedompay');
+      expect(opened.single.toString(), 'https://bank.example/pay/g1');
+      expect(find.text('Ждём оплату картой'), findsOneWidget);
+      expect(find.byKey(const Key('gift-change-method')), findsOneWidget);
+
+      api.paid = true;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('gift-done')), findsOneWidget);
+      expect(find.byKey(const Key('gift-code')), findsOneWidget);
+    });
+
+    testWidgets('Kaspi (last used) is preselected; the shop link opens and '
+        'the method can be changed', (tester) async {
+      final api = _PendingApi();
+      final opened = await toReview(
+        tester,
+        api,
+        prefs: {'checkout_payment_method': 'kaspi'},
+      );
+      expect(find.text('Оплатить 10 000 ₸ через Kaspi'), findsOneWidget);
+      await press(tester, 'gift-pay');
+      expect(api.method, 'kaspi');
+      expect(opened.single.toString(), 'https://pay.kaspi.kz/pay/yo');
+      expect(find.text('Ждём оплату в Kaspi Pay'), findsOneWidget);
+
+      await press(tester, 'gift-check');
+      expect(find.textContaining('Оплата ещё не пришла'), findsOneWidget);
+
+      await press(tester, 'gift-change-method');
+      expect(find.text('3 из 3 · Проверка'), findsOneWidget);
+      await press(tester, 'payment-freedompay');
+      expect(find.text('Оплатить 10 000 ₸ картой'), findsOneWidget);
+    });
+  });
+
+  testWidgets('card on an older server (only kaspi_payment_url): Kaspi is '
+      'not opened, the buyer can switch', (tester) async {
+    final api = _OldServerApi();
+    final opened = <Uri>[];
+    await pump(
+      tester,
+      home: GiftPurchaseScreen(
+        api: api,
+        openUrl: (u) async {
+          opened.add(u);
+          return true;
+        },
+      ),
+    );
+    await press(tester, 'gift-next');
+    await press(tester, 'gift-next');
+    await press(tester, 'gift-pay');
+    expect(opened, isEmpty);
+    expect(find.textContaining('Страница оплаты не открылась'), findsOneWidget);
+    await press(tester, 'gift-change-method');
+    await press(tester, 'payment-kaspi');
+    await press(tester, 'gift-pay');
+    expect(opened.single.toString(), 'https://pay.kaspi.kz/pay/x?amount=10000');
   });
 
   testWidgets('gift by phone needs 10 digits and shows no code', (

@@ -60,7 +60,8 @@ void main() {
       'share_url': null,
     });
     expect(p.id, '0b6f4e0c-7a1e-4f53-9d3e-1c2b3a4d5e6f');
-    expect(p.paymentUrl, 'https://pay.kaspi.kz/pay/x');
+    expect(p.kaspiPaymentUrl, 'https://pay.kaspi.kz/pay/x');
+    expect(p.paymentUrl, isNull, reason: 'never opened for a card payment');
 
     final sent = SentGiftCard.fromJson({
       'id': '0b6f4e0c-7a1e-4f53-9d3e-1c2b3a4d5e6f',

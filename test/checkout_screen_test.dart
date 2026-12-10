@@ -65,12 +65,12 @@ class _FakeServer extends Interceptor {
       'bonus_applied': bonus,
       'items_total': total,
       'delivery': {
-        'status': free ? 'free' : 'below_threshold',
-        'fee': free ? 0 : null,
+        'status': free ? 'free' : 'paid',
+        'fee': free ? 0 : 1500,
         'free_above': 10000,
         'shortfall': free ? 0 : 10000 - subtotal,
       },
-      'order_total': free ? total : null,
+      'order_total': free ? total : total + 1500,
     };
   }
 
@@ -246,13 +246,20 @@ void main() {
     expect(_canOrder(tester), isTrue);
   });
 
-  testWidgets('below the free-delivery threshold: says how much is missing', (
+  testWidgets('below the free threshold: fixed delivery fee, order allowed', (
     tester,
   ) async {
-    await _pump(tester, qty: 2); // 6 400 ₸
+    await _pump(tester, qty: 2); // 6 400 ₸ + 1 500 ₸ delivery
     await _enterAddress(tester);
-    expect(_canOrder(tester), isFalse);
-    expect(find.byKey(const Key('checkout-blocker')), findsOneWidget);
+    expect(_canOrder(tester), isTrue);
+    expect(find.byKey(const Key('checkout-blocker')), findsNothing);
+    expect(_total(tester), '7 900 ₸');
+    await tester.drag(
+      find.byKey(const Key('checkout-list')),
+      const Offset(0, -2000),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1 500 ₸'), findsOneWidget);
     expect(find.textContaining('3 600 ₸'), findsWidgets);
   });
 
