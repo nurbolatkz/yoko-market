@@ -839,6 +839,30 @@ Query: `?cursor=<id>&limit=20`
 
 ---
 
+### GET /gift-cards/received
+
+**Статус:** awaiting-backend (SERVER-TASK-2026-12-09 › 8)  
+**Авторизация:** Bearer  
+**Используется в:** MainScreen (при входе), GiftCardScreen › «Вам подарили», ReceivedGiftScreen
+
+```json
+[{"id": "0b6f…", "amount": 20000, "from_name": "Айгерим", "message": "С днём рождения!", "recipient_name": "Асель", "background": {"id": "berry", "colors": ["#CC0966", "#E3222F"], "text": "light"}, "occasion": {"id": "birthday", "title": "День рождения"}, "created_at": "2026-12-10T09:00:00Z"}]
+```
+> Только оплаченные и ещё не полученные, на номер текущего пользователя. 404 (старый сервер) → приложение считает список пустым.
+
+### POST /gift-cards/{id}/claim
+
+**Статус:** awaiting-backend  
+**Авторизация:** Bearer (только получатель)  
+Ответ — как у `POST /gift-cards/activate`. Ошибки: 409 `already_claimed`, 403 `not_recipient`, 422 `expired`.
+
+### Push `gift_received`
+`data: {"type": "gift_received", "gift_id": "<uuid>"}` → экран «Вам подарок».
+
+`POST /gift-cards/purchase`: свой номер в `recipient_phone` → 422 `{"detail": "self_gift"}`.
+
+---
+
 ### GET /gift-cards/{id}
 
 **Статус:** awaiting-backend  

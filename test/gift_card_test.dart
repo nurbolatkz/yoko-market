@@ -7,9 +7,11 @@ import 'package:yokomarket/models/wallet.dart';
 import 'package:yokomarket/providers/auth_provider.dart';
 import 'package:yokomarket/screens/gift_card_screen.dart';
 import 'package:yokomarket/screens/gift_purchase_screen.dart';
+import 'package:yokomarket/screens/received_gift_screen.dart';
 import 'package:yokomarket/services/auth_service.dart';
 import 'package:yokomarket/services/pending_gift.dart';
 import 'package:yokomarket/services/preview_auth.dart';
+import 'package:yokomarket/services/push_service.dart';
 import 'package:yokomarket/services/wallet_api.dart';
 import 'package:yokomarket/theme/app_theme.dart';
 import 'package:yokomarket/utils/format.dart';
@@ -455,6 +457,63 @@ void main() {
     expect(opened.single.toString(), 'https://pay.kaspi.kz/pay/x?amount=10000');
   });
 
+  testWidgets('the buyer\'s own number is refused before paying', (
+    tester,
+  ) async {
+    await pump(tester, home: GiftPurchaseScreen(api: api));
+    await press(tester, 'gift-next');
+    await press(tester, 'gift-to-phone');
+    await tester.enterText(find.byKey(const Key('gift-phone')), '7012345678');
+    await tester.pumpAndSettle();
+    expect(find.text('Это ваш номер — подарить себе нельзя'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('gift-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('2 из 3 · Кому и когда'), findsOneWidget);
+  });
+
+  testWidgets('a gift bought for my number: «Вам подарили» → «Вам подарок» '
+      '→ claim → balance; gone from the list', (tester) async {
+    api.addReceived('K7QM-29XT-H4PB', id: 'r1');
+    await pump(tester, home: GiftCardScreen(api: api));
+    expect(find.byKey(const Key('gift-received')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('gift-received-r1')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Вам подарок!'), findsOneWidget);
+    expect(find.text('Забрать 20 000 ₸ на баланс'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('received-claim')));
+    await tester.pumpAndSettle();
+    expect(find.text('Сертификат на 20 000 ₸ ваш'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('received-balance'))).data,
+      formatMoney(20000),
+    );
+    await tester.tap(find.byKey(const Key('received-done')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('gift-received')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('claiming twice says it is already taken', (tester) async {
+    api.addReceived('DEMA-5555-CARD', id: 'r2');
+    final gifts = (await tester.runAsync(() => api.getReceivedGifts('t')))!;
+    await tester.runAsync(() => api.claimGift('t', 'r2'));
+    await pump(tester, home: ReceivedGiftScreen(gift: gifts.single, api: api));
+    await tester.tap(find.byKey(const Key('received-claim')));
+    await tester.pumpAndSettle();
+    expect(find.text('Карта уже активирована'), findsOneWidget);
+  });
+
+  test('push gift_received → «Вам подарок» target', () {
+    final t = PushTarget.fromData({'type': 'gift_received', 'gift_id': '77'});
+    expect(t, isA<ReceivedGiftTarget>());
+    expect((t as ReceivedGiftTarget).id, '77');
+    expect(
+      (PushTarget.fromData({'type': 'gift_received'}) as ReceivedGiftTarget).id,
+      isNull,
+    );
+  });
+
   testWidgets('gift by phone needs 10 digits and shows no code', (
     tester,
   ) async {
@@ -468,7 +527,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2 из 3 · Кому и когда'), findsOneWidget);
 
-    await tester.enterText(find.byKey(const Key('gift-phone')), '7012345678');
+    await tester.enterText(find.byKey(const Key('gift-phone')), '7079876543');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.byKey(const Key('gift-when-now')),
@@ -483,7 +542,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.textContaining('+7 701 234 56 78'), findsOneWidget);
+    expect(find.textContaining('+7 707 987 65 43'), findsOneWidget);
     await press(tester, 'gift-pay');
     expect(find.byKey(const Key('gift-done')), findsOneWidget);
     expect(find.text('Подарок отправлен'), findsOneWidget);
@@ -553,7 +612,7 @@ void main() {
         await press(tester, 'gift-to-phone');
         await tester.enterText(
           find.byKey(const Key('gift-phone')),
-          '7012345678',
+          '7079876543',
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);

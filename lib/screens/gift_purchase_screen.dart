@@ -219,8 +219,21 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen>
   bool get _sendAtValid =>
       _sendAt == null || _sendAt!.isAfter(_now.add(const Duration(minutes: 5)));
 
+  /// The buyer's own number: a certificate for yourself is just a top-up,
+  /// so the server refuses it (`self_gift`) — said here before paying.
+  bool get _toSelf {
+    final p = _recipientPhone;
+    if (p == null) return false;
+    final mine = (context.read<AuthProvider>().user?.phone ?? '')
+        .replaceAll(RegExp(r'\D'), '');
+    return mine.length >= 10 &&
+        p.replaceAll(RegExp(r'\D'), '').endsWith(mine.substring(mine.length - 10));
+  }
+
   bool get _stepReady => switch (_step) {
-    1 => (_to == _To.link || _recipientPhone != null) && _sendAtValid,
+    1 =>
+      (_to == _To.link || (_recipientPhone != null && !_toSelf)) &&
+          _sendAtValid,
     2 => _payMethod != null,
     _ => true,
   };
@@ -283,9 +296,15 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen>
         }
         _startPolling();
       }
-    } on DioException catch (_) {
+    } on DioException catch (e) {
       if (mounted) {
-        setState(() => _error = 'Не удалось оформить. Попробуйте ещё раз.');
+        final d = e.response?.data;
+        final detail = d is Map ? d['detail'] : null;
+        setState(
+          () => _error = detail == 'self_gift'
+              ? 'Это ваш номер — подарить себе нельзя.'
+              : 'Не удалось оформить. Попробуйте ещё раз.',
+        );
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -651,9 +670,14 @@ class _GiftPurchaseScreenState extends State<GiftPurchaseScreen>
                 'Номер получателя',
                 hint: '701 234 56 78',
                 helper:
-                    'Ссылка на подарок придёт в WhatsApp, если его нет — '
-                    'по SMS',
-              ).copyWith(prefixText: '+7 '),
+                    'Есть приложение — подарок придёт в него, нет — '
+                    'ссылка в WhatsApp или по SMS',
+              ).copyWith(
+                prefixText: '+7 ',
+                errorText: _toSelf
+                    ? 'Это ваш номер — подарить себе нельзя'
+                    : null,
+              ),
             )
           else
             Text(

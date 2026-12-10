@@ -45,6 +45,8 @@ sealed class PushTarget {
           return ReferralBonusTarget(amount, friendName: str('friend_name'));
         }
         return const WalletTarget();
+      case 'gift_received':
+        return ReceivedGiftTarget(str('gift_id'));
       case 'cashback':
       case 'gift_card':
         return const WalletTarget();
@@ -74,6 +76,14 @@ class ReferralBonusTarget extends PushTarget {
   const ReferralBonusTarget(this.amount, {this.friendName});
   final int amount;
   final String? friendName;
+}
+
+/// Someone bought a certificate for this customer's number: «Вам подарок».
+class ReceivedGiftTarget extends PushTarget {
+  const ReceivedGiftTarget(this.id);
+
+  /// Null → the first unclaimed gift.
+  final String? id;
 }
 
 class WalletTarget extends PushTarget {
