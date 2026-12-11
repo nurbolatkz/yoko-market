@@ -20,8 +20,11 @@ class ReferralInfo {
     final code = j['referral_code'] as String? ?? '';
     return ReferralInfo(
       code: code,
-      inviteLink: j['invite_link'] as String? ??
-          (code.isNotEmpty ? '${AppConfig.inviteDomain}/invite/$code' : ''),
+      // Built here, not taken from the server: the app owns the link domain
+      // (the server sent the old yoko-sun.kz, which the app doesn't catch).
+      inviteLink: code.isNotEmpty
+          ? '${AppConfig.inviteDomain}/invite/$code'
+          : j['invite_link'] as String? ?? '',
       bonusReferrer: (j['bonus_referrer'] as num?)?.toInt() ?? 300,
       bonusUser: (j['bonus_user'] as num?)?.toInt() ?? 1000,
     );

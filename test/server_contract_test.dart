@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:yokomarket/services/referral_api.dart';
 import 'package:yokomarket/models/giveaway.dart';
 import 'package:yokomarket/models/wallet.dart';
 
@@ -153,5 +154,13 @@ void main() {
       });
       expect(g.canJoin, isTrue);
     });
+  });
+
+  test('invite link: built on the app domain, never the server\'s', () {
+    final info = ReferralInfo.fromJson({
+      'referral_code': 'RQKYRG',
+      'invite_link': 'https://yoko-sun.kz/invite/RQKYRG',
+    });
+    expect(info.inviteLink, 'https://app.yoko-sun.kz/invite/RQKYRG');
   });
 }
