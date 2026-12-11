@@ -1,6 +1,6 @@
 {% comment %}
   Страница https://app.yoko-sun.kz/invite/<код> для тех, у кого нет приложения.
-   Django-шаблон. Контекст (см. README.md рядом):
+  Django-шаблон. Контекст (см. README.md рядом):
      code            "RQKYRG"
      valid           True / False (кода нет в базе)
      referrer_name   "Асель" или None — только имя
@@ -15,196 +15,297 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{% if valid %}{% if referrer_name %}{{ referrer_name }} дарит вам {{ bonus_user }} ₸{% else %}Вам подарок — {{ bonus_user }} ₸{% endif %} · YO market{% else %}YO market{% endif %}</title>
-<meta name="description" content="Бонус {{ bonus_user }} YoCoin на первые покупки в YO market. 1 YoCoin = 1 ₸.">
-<meta property="og:title" content="{% if referrer_name %}{{ referrer_name }} дарит вам {{ bonus_user }} ₸ в YO market{% else %}Вам подарок — {{ bonus_user }} ₸ в YO market{% endif %}">
-<meta property="og:description" content="Установите приложение и получите бонус на первые покупки.">
+<meta name="description" content="Приветственный бонус {{ bonus_user }} YoCoin на первые покупки в YO market. 1 YoCoin = 1 ₸.">
+<meta property="og:title" content="{% if referrer_name %}{{ referrer_name }} дарит вам {{ bonus_user }} ₸ в YO market{% else %}Первые покупки в YO market — с подарком{% endif %}">
+<meta property="og:description" content="Установите приложение и получите {{ bonus_user }} ₸ бонусами на первые покупки.">
 <meta property="og:image" content="{{ logo_url }}">
-<meta name="theme-color" content="#FEF7F5">
+<meta name="theme-color" content="#FFF2E9">
 <meta name="apple-itunes-app" content="app-id={{ app_store_id }}, app-argument=https://app.yoko-sun.kz/invite/{{ code }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800;6..12,900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  /* Токены приложения (lib/theme/app_theme.dart) */
   :root {
-    --peach: #FEF7F5;      /* peachBottom */
-    --peach-top: #FBE1CE;  /* peachTop */
-    --peach-soft: #FCE9DF; /* peachSoft */
-    --surface: #FFFFFF;
-    --ink: #2B2A30;
-    --muted: #66637A;      /* navyMuted */
-    --line: #EEECF3;       /* border */
-    --red: #E3222F;        /* brandRed — единственный акцент */
-    --orange: #F25A1D;     /* brandOrange — только в градиенте кнопки */
-    --success: #23804A;
-    --r-card: 20px; --r-btn: 14px; --r-chip: 999px;
+    --font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+
+    --color-primary: #F52238;
+    --color-accent: #FF711C;
+    --color-hero: #FFF2E9;
+    --color-background: #FAF9F7;
+    --color-surface: #FFFFFF;
+    --color-text: #222126;
+    --color-muted: #777480;
+    --color-border: #F0E8E2;
+    --color-success: #1F8A4C;
+    --color-success-soft: #E9F6EE;
+    --color-primary-soft: #FFEDEF;
+
+    --gradient-primary: linear-gradient(110deg, #FF711C, #F52238);
+
+    --radius-card: 24px;
+    --radius-button: 16px;
+    --radius-pill: 999px;
+
+    /* 8-point scale */
+    --space-xs: 4px;
+    --space-sm: 8px;
+    --space-md: 16px;
+    --space-lg: 24px;
+    --space-xl: 32px;
+    --space-2xl: 48px;
+
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
   body {
-    margin: 0; min-height: 100dvh; color: var(--ink);
-    font: 400 16px/1.45 "Nunito Sans", system-ui, -apple-system, sans-serif;
-    background: linear-gradient(180deg, var(--peach-top) 0, var(--peach) 340px);
+    margin: 0; min-height: 100dvh;
+    font: 400 15px/1.5 var(--font-family);
+    color: var(--color-text); background: var(--color-background);
     -webkit-font-smoothing: antialiased;
   }
-  main { max-width: 440px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom)); }
-  .logo { display: block; height: 34px; width: auto; margin: 4px 0 28px; }
+  .wrap { max-width: 440px; margin: 0 auto; padding: 0 var(--space-md); }
 
-  .eyebrow { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--red); }
-  h1 { margin: 0; font-size: 32px; line-height: 1.08; font-weight: 900; letter-spacing: -0.02em; text-wrap: balance; }
-  .lead { margin: 12px 0 0; font-size: 17px; color: var(--muted); max-width: 34ch; text-wrap: pretty; }
-  .lead b { color: var(--ink); font-weight: 800; }
+  /* ── Hero ── */
+  .hero {
+    background: var(--color-hero);
+    padding: max(var(--space-md), env(safe-area-inset-top)) 0 96px;
+  }
+  .logo { display: block; height: 32px; width: auto; margin: var(--space-sm) 0 var(--space-xl); }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: var(--space-sm); margin: 0 0 var(--space-md);
+    padding: 6px 12px 6px 6px; border-radius: var(--radius-pill); background: var(--color-surface);
+    font-size: 13px; font-weight: 600; color: var(--color-text);
+  }
+  .avatar {
+    width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
+    background: var(--gradient-primary); color: #fff; font-size: 12px; font-weight: 700;
+  }
+  h1 {
+    margin: 0; font-size: clamp(28px, 8vw, 32px); font-weight: 800; line-height: 1.15;
+    letter-spacing: -0.035em; text-wrap: balance;
+  }
+  .lead { margin: var(--space-sm) 0 0; font-size: 16px; color: var(--color-muted); max-width: 32ch; text-wrap: pretty; }
+  .lead strong { font-weight: 600; color: var(--color-text); }
 
-  /* Купон: один предмет — сумма сверху, код снизу, вырезы по линии отрыва */
+  /* ── Coupon ── */
   .ticket {
-    position: relative; margin: 26px 0 0; background: var(--surface);
-    border-radius: var(--r-card); box-shadow: 0 1px 0 rgba(43,42,48,.04), 0 12px 32px -16px rgba(227,34,47,.28);
-    --notch: 13px; --cut: 104px;
+    position: relative; margin: -72px 0 0; background: var(--color-surface);
+    border-radius: var(--radius-card);
+    filter: drop-shadow(0 12px 24px rgba(245, 34, 56, 0.12)) drop-shadow(0 1px 1px rgba(34, 33, 38, 0.04));
+  }
+  .ticket-body {
+    --notch: 12px; --cut: 136px;
+    border-radius: var(--radius-card); background: var(--color-surface);
     -webkit-mask: radial-gradient(circle var(--notch) at 0 var(--cut), #0000 98%, #000) 0 0/51% 100% no-repeat,
                   radial-gradient(circle var(--notch) at 100% var(--cut), #0000 98%, #000) 100% 0/51% 100% no-repeat;
             mask: radial-gradient(circle var(--notch) at 0 var(--cut), #0000 98%, #000) 0 0/51% 100% no-repeat,
                   radial-gradient(circle var(--notch) at 100% var(--cut), #0000 98%, #000) 100% 0/51% 100% no-repeat;
   }
-  .amount { height: 104px; padding: 18px 22px 0; display: flex; align-items: baseline; gap: 10px; }
-  .amount strong { font-size: 52px; line-height: 1; font-weight: 900; letter-spacing: -0.03em; color: var(--red); font-variant-numeric: tabular-nums; }
-  .amount span { font-size: 15px; font-weight: 700; color: var(--muted); }
-  .amount small { display: block; font-size: 13px; font-weight: 600; color: var(--muted); }
-  .tear { margin: 0 22px; border-top: 2px dashed var(--line); }
+  .bonus { position: relative; height: 136px; padding: var(--space-lg) var(--space-lg) 0; }
+  .bonus-text { min-width: 0; }
+  .kicker { margin: 0 72px var(--space-xs) 0; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-muted); }
+  .amount { display: flex; align-items: baseline; gap: var(--space-sm); }
+  .amount strong { font-size: 52px; line-height: 1; font-weight: 800; letter-spacing: -0.04em; color: var(--color-primary); font-variant-numeric: tabular-nums; }
+  .amount span { font-size: 16px; font-weight: 600; }
+  .rate { margin: var(--space-xs) 0 0; font-size: 13px; color: var(--color-muted); }
+  .coin { position: absolute; top: var(--space-lg); right: var(--space-lg); width: 56px; height: 56px; }
+  .tear { margin: 0 var(--space-lg); border-top: 1.5px dashed var(--color-border); }
   .code {
-    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 16px 22px 18px; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left;
-    border-radius: 0 0 var(--r-card) var(--r-card); -webkit-tap-highlight-color: transparent;
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--space-md);
+    padding: var(--space-md) var(--space-lg) var(--space-lg); border: 0; background: none; color: inherit;
+    font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
   }
-  .code .label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
-  .code .value { display: block; font-size: 26px; font-weight: 900; letter-spacing: 0.14em; font-variant-numeric: tabular-nums; }
+  .code-label { display: block; font-size: 13px; color: var(--color-muted); }
+  .code-value { display: block; margin-top: 2px; font-size: 24px; font-weight: 700; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
   .copy {
-    flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px;
-    border-radius: var(--r-chip); background: var(--peach-soft); color: var(--red); font-size: 14px; font-weight: 800;
+    flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 var(--space-md);
+    border-radius: var(--radius-pill); background: var(--color-primary-soft); color: var(--color-primary);
+    font-size: 14px; font-weight: 600;
     transition: transform 160ms var(--ease-out), background-color 200ms ease, color 200ms ease;
   }
   .code:active .copy { transform: scale(0.97); }
-  .code[data-copied] .copy { background: #EAF7EF; color: var(--success); }
-  .copy svg { width: 18px; height: 18px; }
-  .copy .done { display: none; }
-  .code[data-copied] .copy .idle { display: none; }
-  .code[data-copied] .copy .done { display: inline; }
+  .copy svg { width: 16px; height: 16px; }
+  .code[data-copied] .copy { background: var(--color-success-soft); color: var(--color-success); }
+  .done, .code[data-copied] .idle { display: none; }
+  .code[data-copied] .done { display: inline; }
 
-  .actions { margin: 22px 0 0; display: grid; gap: 10px; }
+  /* ── CTA ── */
+  .cta { margin: var(--space-lg) 0 0; }
   .btn {
-    display: flex; align-items: center; justify-content: center; gap: 10px; height: 56px; padding: 0 20px;
-    border-radius: var(--r-btn); font-size: 17px; font-weight: 800; text-decoration: none;
-    transition: transform 160ms var(--ease-out), box-shadow 200ms ease; -webkit-tap-highlight-color: transparent;
+    display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 64px; padding: 10px var(--space-lg);
+    border-radius: var(--radius-button); text-decoration: none; color: #fff; background: var(--gradient-primary);
+    box-shadow: 0 10px 24px -12px rgba(245, 34, 56, 0.7);
+    transition: transform 160ms var(--ease-out); -webkit-tap-highlight-color: transparent;
   }
   .btn:active { transform: scale(0.97); }
-  .btn svg { width: 22px; height: 22px; flex-shrink: 0; }
-  .btn-primary { color: #fff; background: linear-gradient(90deg, var(--orange), var(--red)); box-shadow: 0 8px 20px -10px rgba(227,34,47,.6); }
-  .btn-secondary { color: var(--ink); background: var(--surface); border: 1px solid var(--line); }
-  .other { text-align: center; font-size: 14px; color: var(--muted); }
-  .other a { color: var(--ink); font-weight: 700; }
-
-  .steps-wrap { margin: 30px 0 0; }
-  .steps-title { margin: 0 0 6px; font-size: 13px; font-weight: 800; color: var(--muted); }
-  .steps { margin: 0; padding: 0; list-style: none; counter-reset: s; }
-  .steps li { counter-increment: s; position: relative; padding: 12px 0 12px 44px; border-top: 1px solid var(--line); font-size: 15px; }
-  .steps li:first-of-type { border-top: 0; }
-  .steps li::before {
-    content: counter(s); position: absolute; left: 0; top: 10px; width: 28px; height: 28px; border-radius: 50%;
-    display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line);
-    font-size: 14px; font-weight: 800; color: var(--red);
+  .btn svg { width: 24px; height: 24px; flex-shrink: 0; }
+  .btn-text { display: flex; flex-direction: column; line-height: 1.2; }
+  .btn-title { font-size: 16px; font-weight: 700; }
+  .btn-sub { font-size: 13px; font-weight: 500; opacity: 0.9; }
+  .btn-secondary {
+    margin-top: var(--space-sm); color: var(--color-text); background: var(--color-surface);
+    border: 1px solid var(--color-border); box-shadow: none; min-height: 56px;
   }
-  .steps li b { font-weight: 800; }
-  .steps li span { display: block; color: var(--muted); font-size: 14px; }
-  .friend { margin: 18px 0 0; padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; color: var(--muted); }
-  .friend b { color: var(--ink); }
+  .other { margin: var(--space-md) 0 0; text-align: center; font-size: 14px; color: var(--color-muted); }
+  .other a { color: var(--color-text); font-weight: 600; text-underline-offset: 3px; }
+  .note:empty { display: none; }
+  .note { margin: var(--space-sm) 0 0; text-align: center; font-size: 13px; color: var(--color-success); }
 
-  footer { margin: 34px 0 0; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 12px; }
+  /* ── Steps ── */
+  section h2 { margin: var(--space-xl) 0 var(--space-md); font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .steps { margin: 0; padding: 0; list-style: none; background: var(--color-surface); border-radius: var(--radius-card); border: 1px solid var(--color-border); }
+  .steps li { display: flex; align-items: center; gap: var(--space-md); padding: var(--space-md); }
+  .steps li + li { border-top: 1px solid var(--color-border); }
+  .step-icon {
+    width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0;
+    background: var(--color-hero); color: var(--color-primary);
+  }
+  .step-icon svg { width: 20px; height: 20px; }
+  .step-text { flex: 1; min-width: 0; }
+  .step-title { display: block; font-size: 15px; font-weight: 600; }
+  .step-sub { display: block; font-size: 14px; color: var(--color-muted); }
+  .step-sub b { color: var(--color-text); font-weight: 600; letter-spacing: 0.04em; }
+  .step-num { font-size: 13px; font-weight: 600; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+  .hint { margin: var(--space-sm) var(--space-xs) 0; font-size: 13px; color: var(--color-muted); }
+
+  /* ── Friend ── */
+  .friend {
+    display: flex; gap: var(--space-md); align-items: flex-start; margin: var(--space-lg) 0 0;
+    padding: var(--space-md); border-radius: var(--radius-card); background: var(--color-hero);
+  }
+  .friend .step-icon { background: var(--color-surface); }
+  .friend-title { display: block; font-size: 15px; font-weight: 600; }
+  .friend-sub { display: block; font-size: 14px; color: var(--color-muted); }
+
+  footer {
+    margin: var(--space-xl) 0 0; padding: var(--space-md) 0 calc(var(--space-lg) + env(safe-area-inset-bottom));
+    display: flex; justify-content: space-between; gap: var(--space-md); font-size: 12px; color: var(--color-muted);
+    border-top: 1px solid var(--color-border);
+  }
   footer a { color: inherit; }
 
-  /* Появление: один раз, ease-out, короткая лесенка. Без конфетти. */
+  /* Появление: один раз, ease-out, короткая лесенка */
   @media (prefers-reduced-motion: no-preference) {
-    .in { animation: rise 520ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
-    .ticket.in { animation-name: lift; animation-duration: 620ms; }
-    @keyframes rise { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } }
-    @keyframes lift { from { opacity: 0; transform: translateY(16px) scale(0.98); filter: blur(4px); } }
+    .in { animation: rise 480ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
+    .ticket.in { animation-name: lift; animation-duration: 600ms; }
+    .coin { animation: spin-in 700ms var(--ease-out) 380ms both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); filter: blur(3px); } }
+    @keyframes lift { from { opacity: 0; transform: translateY(16px) scale(0.98); } }
+    @keyframes spin-in { from { opacity: 0; transform: scale(0.85) rotate(-18deg); } }
   }
-  /* Узкие телефоны (320–359): кнопка копирования — только значок */
+  /* Узкие телефоны */
   @media (max-width: 359px) {
-    .code .value { font-size: 22px; letter-spacing: 0.1em; }
-    .copy { width: 44px; padding: 0; justify-content: center; }
+    .coin { display: none; }
+    .code-value { font-size: 22px; letter-spacing: 0.08em; }
+    .copy { width: 40px; padding: 0; justify-content: center; }
     .copy .txt { display: none !important; }
-    .amount strong { font-size: 44px; }
-  }
-  @media (min-width: 700px) {
-    main { padding-top: 56px; }
-    h1 { font-size: 40px; }
   }
 </style>
 </head>
 <body>
-<main>
-  <img class="logo in" src="{{ logo_url }}" alt="YO market" width="99" height="34">
+<header class="hero">
+  <div class="wrap">
+    <img class="logo in" src="{{ logo_url }}" alt="YO market" width="94" height="32">
+    {% if valid %}
+    <p class="eyebrow in" style="--d:40ms"><span class="avatar" aria-hidden="true">{% if referrer_name %}{{ referrer_name|slice:":1" }}{% else %}Y{% endif %}</span>{% if referrer_name %}Персональное приглашение от {{ referrer_name }}{% else %}Персональное приглашение{% endif %}</p>
+    <h1 class="in" style="--d:80ms">Первые покупки&nbsp;— с&nbsp;подарком!</h1>
+    <p class="lead in" style="--d:130ms">{% if referrer_name %}{{ referrer_name }} дарит{% else %}Друг дарит{% endif %} вам <strong>{{ bonus_user }} ₸</strong> бонусами на покупки в YO market.</p>
+    {% else %}
+    <h1 class="in" style="--d:60ms">Эта ссылка больше не действует</h1>
+    <p class="lead in" style="--d:110ms">Но вы всё равно можете присоединиться: установите YO market и войдите по номеру телефона.</p>
+    {% endif %}
+  </div>
+</header>
 
+<main class="wrap">
   {% if valid %}
-  <p class="eyebrow in" style="--d:40ms">{% if referrer_name %}Приглашение от {{ referrer_name }}{% else %}Вас пригласили{% endif %}</p>
-  <h1 class="in" style="--d:80ms">Вы — новый участник нашей заботы</h1>
-  <p class="lead in" style="--d:140ms">{% if referrer_name %}{{ referrer_name }} дарит{% else %}Друг дарит{% endif %} вам <b>{{ bonus_user }} ₸</b> бонусами на первые покупки.</p>
-
-  <section class="ticket in" style="--d:200ms" aria-label="Ваш бонус">
-    <div class="amount">
-      <strong>+{{ bonus_user }}</strong>
-      <span>YoCoin<small>1 YoCoin = 1 ₸</small></span>
+  <section class="ticket in" style="--d:180ms" aria-label="Ваш бонус">
+    <div class="ticket-body">
+      <div class="bonus">
+        <div class="bonus-text">
+          <p class="kicker">Ваш приветственный бонус</p>
+          <div class="amount"><strong>+{{ bonus_user }}</strong><span>YoCoin</span></div>
+          <p class="rate">1 YoCoin = 1 ₸</p>
+        </div>
+        <svg class="coin" viewBox="0 0 64 64" aria-hidden="true">
+          <defs>
+            <linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFC24B"/><stop offset="1" stop-color="#FF8A1C"/></linearGradient>
+            <linearGradient id="ce" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F59A12"/><stop offset="1" stop-color="#E06A0E"/></linearGradient>
+          </defs>
+          <ellipse cx="32" cy="35" rx="26" ry="26" fill="url(#ce)"/>
+          <circle cx="32" cy="31" r="26" fill="url(#cg)"/>
+          <circle cx="32" cy="31" r="20" fill="none" stroke="#FFF2D6" stroke-opacity=".7" stroke-width="2"/>
+          <path d="M24 21l8 11 8-11M32 32v10" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M14 22a20 20 0 0 1 9-9" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="tear" aria-hidden="true"></div>
+      <button class="code" type="button" id="copy" data-code="{{ code }}" aria-label="Скопировать код {{ code }}">
+        <span><span class="code-label">Ваш код приглашения</span><span class="code-value">{{ code }}</span></span>
+        <span class="copy" aria-live="polite">
+          <svg class="idle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>
+          <svg class="done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          <span class="idle txt">Копировать</span><span class="done txt">Код скопирован</span>
+        </span>
+      </button>
     </div>
-    <div class="tear" aria-hidden="true"></div>
-    <button class="code" type="button" id="copy" data-code="{{ code }}" aria-label="Скопировать код {{ code }}">
-      <span><span class="label">Код приглашения</span><span class="value">{{ code }}</span></span>
-      <span class="copy" aria-live="polite">
-        <svg class="idle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>
-        <svg class="done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-        <span class="idle txt">Скопировать</span><span class="done txt">Скопировано</span>
-      </span>
-    </button>
   </section>
-  {% else %}
-  <h1 class="in" style="--d:60ms">Эта ссылка больше не действует</h1>
-  <p class="lead in" style="--d:120ms">Но вы всё равно можете присоединиться: установите YO market и войдите по номеру телефона.</p>
   {% endif %}
 
-  <div class="actions in" style="--d:280ms">
+  <div class="cta in" style="--d:260ms">
     {% if platform == "android" %}
-    <a class="btn btn-primary" href="{{ play_store_url }}">
+    <a class="btn js-install" href="{{ play_store_url }}">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.2 2.6c-.3.3-.4.7-.4 1.2v16.4c0 .5.1.9.4 1.2l9.3-9.4L4.2 2.6zm10.4 10.5 2.6 2.6-11 6.3 8.4-8.9zm0-2.2L6.2 2 17.2 8.3l-2.6 2.6zm3.8 4L21 13.4c.8-.5.8-1.3 0-1.8l-2.6-1.5-2.8 2.9 2.8 2.9z"/></svg>
-      Установить из Google Play
+      <span class="btn-text"><span class="btn-title">Установить YO market</span><span class="btn-sub">Бесплатно в Google Play</span></span>
     </a>
-    <p class="other">Есть iPhone? <a href="{{ app_store_url }}">App Store</a></p>
+    <p class="other">У вас iPhone? <a class="js-install" href="{{ app_store_url }}">App Store</a></p>
     {% elif platform == "ios" %}
-    <a class="btn btn-primary" href="{{ app_store_url }}">
+    <a class="btn js-install" href="{{ app_store_url }}">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.5 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.3.8 1.4 0 2.3-1.2 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.8-1.1-2.8-4zM13.9 5.1c.7-.8 1.2-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg>
-      Установить из App Store
+      <span class="btn-text"><span class="btn-title">Установить YO market</span><span class="btn-sub">Бесплатно в App Store</span></span>
     </a>
-    <p class="other">Есть Android? <a href="{{ play_store_url }}">Google Play</a></p>
+    <p class="other">У вас Android? <a class="js-install" href="{{ play_store_url }}">Google Play</a></p>
     {% else %}
-    <a class="btn btn-primary" href="{{ app_store_url }}">
+    <a class="btn js-install" href="{{ app_store_url }}">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.5 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.3.8 1.4 0 2.3-1.2 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.8-1.1-2.8-4zM13.9 5.1c.7-.8 1.2-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg>
-      App Store
+      <span class="btn-text"><span class="btn-title">Установить YO market</span><span class="btn-sub">Бесплатно в App Store</span></span>
     </a>
-    <a class="btn btn-secondary" href="{{ play_store_url }}">
+    <a class="btn btn-secondary js-install" href="{{ play_store_url }}">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.2 2.6c-.3.3-.4.7-.4 1.2v16.4c0 .5.1.9.4 1.2l9.3-9.4L4.2 2.6zm10.4 10.5 2.6 2.6-11 6.3 8.4-8.9zm0-2.2L6.2 2 17.2 8.3l-2.6 2.6zm3.8 4L21 13.4c.8-.5.8-1.3 0-1.8l-2.6-1.5-2.8 2.9 2.8 2.9z"/></svg>
-      Google Play
+      <span class="btn-text"><span class="btn-title">Google Play</span></span>
     </a>
     {% endif %}
+    {% if valid %}<p class="note" id="note" aria-live="polite"></p>{% endif %}
   </div>
 
   {% if valid %}
-  <section class="steps-wrap in" style="--d:340ms">
-  <h2 class="steps-title">Как получить бонус</h2>
-  <ol class="steps">
-    <li><b>Установите YO market</b><span>Бесплатно, пара минут</span></li>
-    <li><b>Войдите по номеру телефона</b><span>Придёт код в SMS или WhatsApp</span></li>
-    <li><b>Вставьте код {{ code }}</b><span>В поле «Есть код приглашения?» — бонус придёт сразу. Если после установки снова открыть эту ссылку, код подставится сам.</span></li>
-  </ol>
+  <section class="in" style="--d:320ms">
+    <h2>Как получить бонус?</h2>
+    <ol class="steps">
+      <li>
+        <span class="step-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5"/><path d="M5 17v1.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V17"/></svg></span>
+        <span class="step-text"><span class="step-title">Установите приложение</span><span class="step-sub">Скачайте YO market бесплатно</span></span>
+        <span class="step-num">01</span>
+      </li>
+      <li>
+        <span class="step-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></span>
+        <span class="step-text"><span class="step-title">Войдите по номеру телефона</span><span class="step-sub">Подтвердите номер кодом из SMS</span></span>
+        <span class="step-num">02</span>
+      </li>
+      <li>
+        <span class="step-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="8" width="17" height="12.5" rx="2"/><path d="M12 8v12.5M3.5 12.5h17M12 8C10.5 5 7.5 4.5 7 6.5S10 8 12 8zm0 0c1.5-3 4.5-3.5 5-1.5S14 8 12 8z"/></svg></span>
+        <span class="step-text"><span class="step-title">Активируйте подарок</span><span class="step-sub">Введите код <b>{{ code }}</b></span></span>
+        <span class="step-num">03</span>
+      </li>
+    </ol>
+    <p class="hint">Код вводится в поле «Есть код приглашения?» после входа. Если после установки снова открыть эту ссылку, он подставится сам.</p>
   </section>
-  <p class="friend in" style="--d:400ms">{% if referrer_name %}<b>{{ referrer_name }}</b> получит{% else %}Друг получит{% endif %} {{ bonus_referrer }} YoCoin, когда вы оплатите первый заказ — так мы говорим спасибо за рекомендацию.</p>
+
+  <aside class="friend in" style="--d:380ms">
+    <span class="step-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.6.8 2.7 2.6 3 5.2"/></svg></span>
+    <span><span class="friend-title">Выгодно вам и вашим друзьям</span><span class="friend-sub">{% if referrer_name %}{{ referrer_name }} получит{% else %}Друг получит{% endif %} {{ bonus_referrer }} YoCoin после оплаты вашего первого заказа.</span></span>
+  </aside>
   {% endif %}
 
   <footer>
@@ -216,23 +317,34 @@
   (function () {
     var b = document.getElementById('copy');
     if (!b) return;
+    var code = b.getAttribute('data-code');
     var t;
-    b.addEventListener('click', function () {
-      var code = b.getAttribute('data-code');
-      var done = function () {
-        b.setAttribute('data-copied', '');
-        clearTimeout(t);
-        t = setTimeout(function () { b.removeAttribute('data-copied'); }, 2200);
-      };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(code).then(done, fallback);
-      } else { fallback(); }
+    function write(onDone) {
       function fallback() {
         var i = document.createElement('input');
-        i.value = code; document.body.appendChild(i); i.select();
-        try { document.execCommand('copy'); done(); } catch (e) {}
+        i.value = code; i.setAttribute('readonly', ''); i.style.position = 'fixed'; i.style.opacity = '0';
+        document.body.appendChild(i); i.select();
+        try { if (document.execCommand('copy')) onDone(); } catch (e) {}
         document.body.removeChild(i);
       }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(onDone, fallback);
+      } else { fallback(); }
+    }
+    b.addEventListener('click', function () {
+      write(function () {
+        b.setAttribute('data-copied', '');
+        clearTimeout(t);
+        t = setTimeout(function () { b.removeAttribute('data-copied'); }, 2400);
+      });
+    });
+    // Без SDK код не переживает установку — копируем его при переходе в магазин,
+    // чтобы после входа его можно было просто вставить.
+    var note = document.getElementById('note');
+    Array.prototype.forEach.call(document.querySelectorAll('.js-install'), function (a) {
+      a.addEventListener('click', function () {
+        write(function () { if (note) note.textContent = 'Код ' + code + ' скопирован — вставьте его после входа ✓'; });
+      });
     });
   })();
 </script>
