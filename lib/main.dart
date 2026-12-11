@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
+import 'package:play_install_referrer/play_install_referrer.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,6 +24,7 @@ import 'services/fast_login_service.dart';
 import 'services/firebase_push_messaging.dart';
 import 'services/pending_gift.dart';
 import 'services/pending_promo.dart';
+import 'services/install_referrer_invite.dart';
 import 'services/pending_invite.dart';
 import 'services/preview_auth.dart';
 import 'services/push_service.dart';
@@ -50,6 +52,17 @@ bool _isRunningUnderTest() {
   }
 }
 
+Future<InstallReferrerData> _readPlayReferrer() async {
+  final d = await PlayInstallReferrer.installReferrer;
+  final begin = d.installBeginTimestampSeconds;
+  return (
+    referrer: d.installReferrer,
+    installBegin: begin > 0
+        ? DateTime.fromMillisecondsSinceEpoch(begin * 1000)
+        : null,
+  );
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -68,6 +81,12 @@ void main() async {
         if (promo != null) await PendingPromo.save(promo);
       }
     } catch (_) {}
+    // Android, first launch after installing from a friend's invite page:
+    // the code comes through Google Play's install referrer.
+    if (Platform.isAndroid) {
+      await InstallReferrerInvite.captureOnce(read: _readPlayReferrer)
+          .timeout(const Duration(seconds: 3), onTimeout: () => null);
+    }
   }
 
   // intro_shown: true after user dismisses WelcomeScreen for the first time.
