@@ -90,6 +90,9 @@ class MockGiveawayApi implements GiveawayApi {
     return Giveaway(
       id: id,
       title: 'Новогодний розыгрыш',
+      subtitle:
+          'Покупайте подарки к празднику — и выиграйте годовой '
+          'запас подгузников',
       status: 'active',
       prize: 'Годовой запас подгузников',
       description:
@@ -103,6 +106,7 @@ class MockGiveawayApi implements GiveawayApi {
         12,
       ).add(const Duration(days: 10)),
       joinRequired: true,
+      ticketPerAmount: 10000,
       joined: joined,
       tickets: joined ? const [_firstTicket] : const [],
       rules: _rules,

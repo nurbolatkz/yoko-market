@@ -5,12 +5,15 @@ class Giveaway {
     required this.id,
     required this.title,
     required this.status,
+    this.subtitle,
     this.prize,
     this.imageUrl,
     this.description,
     this.endsAt,
     this.drawAt,
     this.joinRequired = false,
+    this.ticketPerAmount,
+    this.steps = const [],
     this.joined = false,
     this.tickets = const [],
     this.myTicketCount,
@@ -25,6 +28,10 @@ class Giveaway {
   /// `active` — tickets are being collected; `drawing` — closed, results
   /// pending; `finished` — winners announced.
   final String status;
+
+  /// One line under the title on the landing: «Купите от 10 000 ₸ —
+  /// и выиграйте годовой запас подгузников». Banner `subtitle`.
+  final String? subtitle;
 
   /// «Годовой запас подгузников».
   final String? prize;
@@ -41,6 +48,14 @@ class Giveaway {
   /// tickets. False — every qualifying order takes part automatically.
   final bool joinRequired;
   final bool joined;
+
+  /// One ticket for every this many ₸ in a paid order (null — orders give
+  /// no tickets).
+  final int? ticketPerAmount;
+
+  /// «Как участвовать» cards from the server. Empty — the app builds them
+  /// from [rules] / [joinRequired] / [ticketPerAmount] ([landingSteps]).
+  final List<GiveawayStep> steps;
 
   /// The signed-in customer's ticket numbers; empty for guests.
   final List<String> tickets;
@@ -59,6 +74,27 @@ class Giveaway {
 
   /// Joining is offered while tickets are collected and not yet joined.
   bool get canJoin => isActive && joinRequired && !joined;
+
+  /// The cards of «Как участвовать»: the server's [steps]; else each of
+  /// [rules]; else built from [joinRequired] and [ticketPerAmount].
+  List<GiveawayStep> get landingSteps {
+    if (steps.isNotEmpty) return steps;
+    if (rules.isNotEmpty) {
+      return [for (final r in rules) GiveawayStep(title: r)];
+    }
+    return [
+      if (joinRequired)
+        const GiveawayStep(
+          title: 'Нажмите «Участвовать»',
+          text: 'Первый билет — сразу',
+        ),
+      if (ticketPerAmount case final a? when a > 0)
+        GiveawayStep(
+          title: 'Оформите заказ',
+          text: '+1 билет за каждые ${_money(a)} в оплаченном заказе',
+        ),
+    ];
+  }
 
   factory Giveaway.fromJson(Map<String, dynamic> j) {
     // Tickets come as numbers or as `{number, is_winner}`.
@@ -79,7 +115,14 @@ class Giveaway {
         description: j['description'] as String?,
         endsAt: _date(j['ends_at']),
         drawAt: _date(j['draw_at']),
+        subtitle: _text(j['subtitle']),
         joinRequired: j['join_required'] as bool? ?? false,
+        ticketPerAmount: (j['ticket_per_amount'] as num?)?.toInt(),
+        steps: (j['steps'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(GiveawayStep.fromJson)
+            .where((s) => s.title.isNotEmpty)
+            .toList(),
         // No `joined` from the server: having tickets means taking part.
         joined: j['joined'] as bool? ?? tickets.isNotEmpty,
         tickets: tickets,
@@ -98,12 +141,15 @@ class Giveaway {
     id: id,
     title: title,
     status: status,
+    subtitle: subtitle,
     prize: prize,
     imageUrl: imageUrl,
     description: description,
     endsAt: endsAt,
     drawAt: drawAt,
     joinRequired: joinRequired,
+    ticketPerAmount: ticketPerAmount,
+    steps: steps,
     joined: joined ?? this.joined,
     tickets: tickets ?? this.tickets,
     myTicketCount: tickets == null ? myTicketCount : null,
@@ -130,6 +176,37 @@ class GiveawayWinner {
       prize: j['prize'] as String?,
     );
   }
+}
+
+/// A «Как участвовать» card: «Шаг 1 · Оформите заказ от 10 000 ₸».
+class GiveawayStep {
+  const GiveawayStep({required this.title, this.text, this.imageUrl});
+
+  final String title;
+  final String? text;
+
+  /// Photo for the card; none — an icon tile.
+  final String? imageUrl;
+
+  factory GiveawayStep.fromJson(Map<String, dynamic> j) => GiveawayStep(
+    title: _text(j['title']) ?? '',
+    text: _text(j['text']),
+    imageUrl: _text(j['image_url']),
+  );
+}
+
+String? _text(Object? v) =>
+    v is String && v.trim().isNotEmpty ? v.trim() : null;
+
+/// 10000 → «10 000 ₸».
+String _money(int v) {
+  final s = '$v';
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write('\u00A0');
+    b.write(s[i]);
+  }
+  return '$b ₸';
 }
 
 DateTime? _date(Object? v) =>

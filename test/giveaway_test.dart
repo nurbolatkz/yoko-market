@@ -116,19 +116,72 @@ void main() {
     });
   });
 
-  testWidgets('guest: prize, countdown, rules and «Войти»', (tester) async {
+  testWidgets('guest: landing with prize, countdown, steps and pinned CTA', (
+    tester,
+  ) async {
     await pump(
       tester,
       GiveawayScreen(id: MockGiveawayApi.activeId, api: api),
       guest: true,
     );
+    expect(find.text('Новогодний розыгрыш'), findsOneWidget);
+    expect(find.textContaining('Покупайте подарки'), findsOneWidget);
     expect(find.text('Приз: Годовой запас подгузников'), findsOneWidget);
     expect(find.byType(FlipCountdown), findsOneWidget);
     expect(find.textContaining('Итоги — '), findsOneWidget);
-    await reveal(tester, find.byKey(const Key('giveaway-sign-in')));
+    // One pinned action: sign in and take part.
+    final cta = find.byKey(const Key('giveaway-sign-in'));
+    expect(cta.hitTestable(), findsOneWidget);
+    expect(find.text('Войти и участвовать'), findsOneWidget);
     expect(find.byKey(const Key('giveaway-join')), findsNothing);
-    await reveal(tester, find.text('Как получить билеты'));
+    await reveal(tester, find.byKey(const Key('giveaway-step-2')));
+    expect(find.text('Как участвовать'), findsOneWidget);
     expect(find.text('+1 билет за каждые 10 000 ₸ в заказе'), findsOneWidget);
+    expect(find.text('Шаг 2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('steps: server cards win; else built from the ticket rules', (
+    tester,
+  ) async {
+    final g = Giveaway.fromJson({
+      'id': 'g1',
+      'title': 'Розыгрыш',
+      'status': 'active',
+      'join_required': true,
+      'ticket_per_amount': 15000,
+      'rules': <String>[],
+    });
+    expect(g.landingSteps.map((s) => s.title), [
+      'Нажмите «Участвовать»',
+      'Оформите заказ',
+    ]);
+    expect(g.landingSteps.last.text, contains('15\u00A0000 ₸'));
+    final server = Giveaway.fromJson({
+      'id': 'g2',
+      'title': 'Розыгрыш',
+      'status': 'active',
+      'subtitle': '  ',
+      'rules': ['Только оплаченные заказы'],
+      'steps': [
+        {'title': 'Купите от 10 000 ₸', 'image_url': 'https://x/1.jpg'},
+        {'title': ''},
+      ],
+    });
+    expect(server.subtitle, isNull);
+    expect(server.landingSteps, hasLength(1));
+    expect(server.landingSteps.single.imageUrl, 'https://x/1.jpg');
+  });
+
+  testWidgets('landing fits 320 pt at 1.5× text', (tester) async {
+    await pump(
+      tester,
+      GiveawayScreen(id: MockGiveawayApi.activeId, api: api),
+      size: const Size(320, 640),
+      scale: 1.5,
+    );
+    await reveal(tester, find.byKey(const Key('giveaway-tickets')));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('«Участвовать» → the ticket pops in with confetti', (
@@ -136,14 +189,20 @@ void main() {
   ) async {
     await pump(tester, GiveawayScreen(id: MockGiveawayApi.activeId, api: api));
     final join = find.byKey(const Key('giveaway-join'));
-    await reveal(tester, join);
+    expect(join.hitTestable(), findsOneWidget);
     expect(find.byType(ConfettiBurst), findsNothing);
     await tester.tap(join);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(join, findsNothing);
+    // The pinned button now sends to the catalog for more tickets.
+    expect(find.text('Получить ещё билеты'), findsOneWidget);
     expect(find.byType(ConfettiBurst), findsOneWidget);
+    await reveal(tester, find.byKey(const Key('giveaway-ticket-004217')));
+    // Out from under the pinned button.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+    await tester.pump(const Duration(milliseconds: 100));
     // Touches still reach the page under the confetti.
     expect(
       find.byKey(const Key('giveaway-ticket-004217')).hitTestable(),
@@ -172,7 +231,10 @@ void main() {
     expect(find.byKey(const Key('giveaway-you-won')), findsNothing);
     await reveal(tester, find.text('У вас 2 билета'));
     expect(find.byKey(const Key('giveaway-ticket-003105')), findsOneWidget);
-    expect(find.text('Как получить билеты'), findsNothing);
+    expect(find.text('Как участвовать'), findsNothing);
+    // Nothing to do once drawn: no pinned button.
+    expect(find.byKey(const Key('giveaway-shop')), findsNothing);
+    expect(find.byKey(const Key('giveaway-join')), findsNothing);
   });
 
   testWidgets('not found and network error states', (tester) async {

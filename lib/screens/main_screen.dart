@@ -37,6 +37,7 @@ import 'categories_screen.dart';
 import 'category_products_screen.dart';
 import 'product_catalog_screen.dart';
 import 'profile_screen.dart';
+import '../services/tab_requests.dart';
 import '../widgets/yo_bottom_nav.dart';
 import '../widgets/ui/cart_flight.dart';
 
@@ -58,6 +59,7 @@ class _MainScreenState extends State<MainScreen> {
     PendingInvite.incoming.addListener(_onInviteLink);
     PendingPromo.incoming.addListener(_onPromoLink);
     PushService.incoming.addListener(_onPushTap);
+    TabRequests.catalog.addListener(_onCatalogRequest);
     _pushSub = PushService.instance?.foreground.listen(_onForegroundPush);
     _auth = context.read<AuthProvider>()..addListener(_onAuthChanged);
     _wasSignedIn = _auth!.isAuthenticated;
@@ -84,6 +86,7 @@ class _MainScreenState extends State<MainScreen> {
     _auth?.removeListener(_onAuthChanged);
     PendingPromo.incoming.removeListener(_onPromoLink);
     PushService.incoming.removeListener(_onPushTap);
+    TabRequests.catalog.removeListener(_onCatalogRequest);
     _pushSub?.cancel();
     _catalogHeroes.dispose();
     super.dispose();
@@ -328,6 +331,11 @@ class _MainScreenState extends State<MainScreen> {
 
   /// Nested navigators need their own controller for photo Hero flights.
   final _catalogHeroes = HeroController();
+
+  /// A pushed page (the giveaway's «Выбрать товары») asked for the Catalog.
+  void _onCatalogRequest() {
+    if (mounted) _openInCatalog();
+  }
 
   /// Switch to the Catalog tab at its root, then optionally push [page].
   void _openInCatalog([Widget? page]) {
